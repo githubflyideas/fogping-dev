@@ -1,0 +1,2254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>FOGPING</title>
+<script>
+  // Theme before first paint, so a dark-theme user never sees a light flash.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('fp_theme'); } catch (e) {}
+    // dusk is the registered theme; the page drops it once it learns this
+    // instance is not registered.
+    document.documentElement.dataset.theme = t === 'dark' || t === 'dusk' ? t : 'light';
+  })();
+</script>
+<style>
+  /* Tokens: the FOGPING design system (tokens.css), copied as is. One accent
+     colour, --signal, is both the brand and the data colour; the state colours
+     only ever mean a state. */
+  :root, [data-theme="light"] {
+    --surface-0:#f5f6f7; --surface-1:#ffffff; --surface-2:#eceff1;
+    --line:#dde1e5; --grid:#e8ebee; --control-border:#848d96;
+    --ink:#1b1f23; --ink-muted:#5a636c;
+    --signal:#0b6e75; --signal-text:#0b6e75; --on-signal:#ffffff; --signal-soft:#d3e8e9;
+    --fog-outer:#0b6e7524; --fog-inner:#0b6e7552; --focus:#0b6e75;
+    --ok:#2e7a4e; --warn-text:#8a5300; --warn-bg:#fdf0d3; --crit-text:#b3261e; --crit-bg:#fce4e1;
+    --loss-1:#f6d98a; --loss-2:#c47414; --loss-3:#b8391f; --loss-4:#7d1616;
+    --down:#1b1f23; --shadow-popover:0 4px 12px rgba(16,24,32,0.14);
+  }
+  [data-theme="dark"] {
+    --surface-0:#0d1113; --surface-1:#151a1d; --surface-2:#1e252a;
+    --line:#2a3338; --grid:#20282c; --control-border:#66727a;
+    --ink:#e5eaed; --ink-muted:#97a3ab;
+    --signal:#3ec4bf; --signal-text:#5fd3cf; --on-signal:#0d1113; --signal-soft:#14393b;
+    --fog-outer:#3ec4bf26; --fog-inner:#3ec4bf55; --focus:#5fd3cf;
+    --ok:#4cc38a; --warn-text:#f0b44c; --warn-bg:#33270d; --crit-text:#ff8a7a; --crit-bg:#3b1613;
+    --loss-1:#5e5022; --loss-2:#94691f; --loss-3:#f26b3f; --loss-4:#ff9d8c;
+    --down:#e5eaed; --shadow-popover:0 4px 16px rgba(0,0,0,0.55);
+  }
+  /* Dusk: the registered extra theme. Slate surfaces, a copper signal; the
+     state colours keep their meanings and stay apart from the signal. */
+  [data-theme="dusk"] {
+    --surface-0:#1b1f2a; --surface-1:#232836; --surface-2:#2c3242;
+    --line:#363d4f; --grid:#2a3040; --control-border:#7a8296;
+    --ink:#ece8df; --ink-muted:#aaa79f;
+    --signal:#d99a5b; --signal-text:#e8b27c; --on-signal:#1b1f2a; --signal-soft:#47372a;
+    --fog-outer:#d99a5b26; --fog-inner:#d99a5b5c; --focus:#e8b27c;
+    --ok:#7cc79a; --warn-text:#e6d36a; --warn-bg:#38341a; --crit-text:#ff8f86; --crit-bg:#3f1d22;
+    --loss-1:#5a5428; --loss-2:#a07b2a; --loss-3:#ec7357; --loss-4:#ffa094;
+    --down:#ece8df; --shadow-popover:0 4px 16px rgba(0,0,0,0.5);
+  }
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-6:24px; --space-8:32px;
+    --radius-sm:2px; --radius-md:4px; --radius-lg:6px;
+    --row-height:28px; --nav-width:208px; --topbar-height:44px;
+    --font-sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Microsoft YaHei UI","Yu Gothic UI","Noto Sans CJK SC",sans-serif;
+    --font-mono:"Cascadia Mono",Consolas,"SF Mono",ui-monospace,Menlo,monospace;
+  }
+
+  * { box-sizing:border-box; margin:0; }
+  html, body { background:var(--surface-0); color:var(--ink); }
+  body { font-family:var(--font-sans); font-size:13px; line-height:20px; -webkit-font-smoothing:antialiased; }
+  .mono { font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+  a { color:var(--signal-text); }
+  :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
+             clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+  .skip { position:absolute; left:12px; top:-60px; z-index:50; background:var(--surface-1); color:var(--signal-text);
+          border:2px solid var(--signal); border-radius:var(--radius-md); padding:6px 12px; font-weight:600; text-decoration:none; }
+  .skip:focus { top:8px; }
+  [hidden] { display:none !important; }
+
+  /* Controls */
+  button, input, select { font:inherit; color:inherit; }
+  .btn { display:inline-flex; align-items:center; gap:var(--space-1); height:var(--row-height); padding:0 10px;
+         background:var(--surface-1); color:var(--ink); border:1px solid var(--control-border);
+         border-radius:var(--radius-md); cursor:pointer; white-space:nowrap; text-decoration:none; font-size:13px; }
+  .btn:hover { border-color:var(--signal); color:var(--signal-text); }
+  .btn.primary { background:var(--signal); border-color:var(--signal); color:var(--on-signal); }
+  .btn.danger { color:var(--crit-text); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .seg button:disabled { opacity:.45; cursor:not-allowed; }
+  .field { height:var(--row-height); padding:0 8px; background:var(--surface-1); border:1px solid var(--control-border);
+           border-radius:var(--radius-md); font-size:13px; }
+  .field:disabled { background:var(--surface-2); color:var(--ink-muted); cursor:not-allowed; }
+  .field:focus { outline:none; border-color:var(--focus); box-shadow:0 0 0 1px var(--focus); }
+  .seg { display:inline-flex; border:1px solid var(--control-border); border-radius:var(--radius-md); overflow:hidden; }
+  .seg button { border:0; background:var(--surface-1); padding:0 10px; height:26px; cursor:pointer;
+                font-family:var(--font-mono); font-size:12px; color:var(--ink-muted); }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background:var(--signal); color:var(--on-signal); }
+
+  /* Top bar */
+  .topbar { position:sticky; top:0; z-index:30; height:var(--topbar-height); display:flex; align-items:center;
+            gap:var(--space-4); padding:0 var(--space-4); background:var(--surface-1); border-bottom:1px solid var(--line); }
+  .brand-logo { display:block; max-height:24px; max-width:200px; object-fit:contain; }
+  .logo-prev { display:flex; align-items:center; min-height:40px; padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-2); min-width:200px; }
+  .logo-prev img { max-height:32px; max-width:240px; }
+  .wordmark { font-size:16px; font-weight:700; letter-spacing:.04em; color:var(--ink); line-height:1; }
+  .probe { font-family:var(--font-mono); font-size:12px; color:var(--ink-muted); }
+  .search { width:min(320px, 32vw); margin-left:var(--space-4); }
+  .topbar .sp { flex:1; }
+  .run { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-muted); white-space:nowrap; }
+  .run i { width:8px; height:8px; border-radius:4px; background:var(--ok); }
+  .run.bad { color:var(--crit-text); }
+  .run.bad i { background:var(--crit-text); }
+  .refused { margin:0; padding:10px 16px; background:var(--crit-bg); color:var(--crit-text); font-size:13px; overflow-wrap:anywhere; }
+
+  /* Shell: nav + main */
+  .shell { display:flex; min-height:calc(100vh - var(--topbar-height)); }
+  .side { width:var(--nav-width); flex:none; background:var(--surface-1); border-right:1px solid var(--line);
+          display:flex; flex-direction:column; position:sticky; top:var(--topbar-height);
+          height:calc(100vh - var(--topbar-height)); padding:var(--space-3) var(--space-2); }
+  .side a.nav { display:flex; align-items:center; gap:var(--space-2); height:32px; padding:0 var(--space-3);
+                border-radius:var(--radius-md); color:var(--ink); text-decoration:none; font-size:13px; }
+  .side a.nav:hover { background:var(--surface-2); }
+  .side a.nav[aria-current="page"] { background:var(--signal-soft); color:var(--signal-text); font-weight:600; }
+  .side .nav-row { display:flex; align-items:center; }
+  .side .nav-row a.nav { flex:1; min-width:0; }
+  .side .nav-toggle { flex:none; width:28px; height:28px; margin-right:2px; border:0; border-radius:var(--radius-md);
+                      background:none; color:var(--ink-muted); cursor:pointer; font-size:16px; line-height:1; }
+  .side .nav-toggle:hover { background:var(--surface-2); color:var(--ink); }
+  .side .site-list { display:flex; flex-direction:column; margin:2px 0 4px 12px; padding-left:8px; border-left:1px solid var(--line); }
+  .side .site-item { display:flex; align-items:center; gap:6px; height:28px; padding:0 8px; border:0; border-radius:var(--radius-md);
+                     background:none; color:var(--ink); cursor:pointer; font-size:13px; text-align:left; min-width:0; }
+  .side .site-item:hover { background:var(--surface-2); }
+  .side .site-item[aria-current="true"] { background:var(--signal-soft); color:var(--signal-text); font-weight:600; }
+  .side .site-item .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .side .site-item .st { margin-left:auto; font-size:11px; color:var(--ink-muted); white-space:nowrap; }
+  .side .count { margin-left:auto; font-family:var(--font-mono); font-size:12px; padding:0 6px; border-radius:var(--radius-sm);
+                 background:var(--crit-bg); color:var(--crit-text); }
+  .side .foot { margin-top:auto; padding:var(--space-3); border-top:1px solid var(--line);
+                font-size:12px; color:var(--ink-muted); display:flex; flex-direction:column; gap:2px; }
+  .side .foot b { font-family:var(--font-mono); font-weight:500; color:var(--ink); }
+  .side .foot a { margin-top:var(--space-2); text-decoration:none; }
+  .side .foot a:hover { text-decoration:underline; }
+  main { flex:1; min-width:0; padding:var(--space-4) var(--space-6) var(--space-8); }
+  main:focus { outline:none; }
+
+  /* Page head: title, one-line summary; legend and time range once per page */
+  .head { display:flex; align-items:flex-end; gap:var(--space-4); flex-wrap:wrap; margin-bottom:var(--space-4); }
+  .head h1 { font-size:18px; line-height:24px; font-weight:600; }
+  .head .sum { color:var(--ink-muted); font-size:13px; }
+  .head .right { margin-left:auto; display:flex; align-items:center; gap:var(--space-4); flex-wrap:wrap; }
+  .legend { display:flex; gap:var(--space-3); font-size:12px; color:var(--ink-muted); align-items:center; flex-wrap:wrap; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .legend i { display:inline-block; width:14px; height:10px; }
+  .legend .lo { background:var(--fog-outer); }
+  .legend .li { background:var(--fog-inner); }
+  .legend .lm { height:2px; background:var(--signal); }
+  .legend .ll { height:8px; background:linear-gradient(90deg, var(--loss-1) 0 25%, var(--loss-2) 25% 50%, var(--loss-3) 50% 75%, var(--loss-4) 75%); }
+
+  /* FogPanel */
+  .panels { display:flex; flex-direction:column; gap:var(--space-3); }
+  .fp-wrap { position:relative; }
+  .fp-wrap.open { z-index:40; }
+  .fp { position:relative; z-index:1; background:var(--surface-1); border:1px solid var(--line); border-radius:var(--radius-md);
+        padding:12px 16px 8px; display:flex; flex-direction:column; gap:8px; }
+  .fp-wrap.open .fp { border-color:transparent; }
+  /* The panel shows only the target's name, centred, and the chart: status,
+     address and numbers live in the hover card. */
+  .fp-head { text-align:center; }
+  .fp-head h2 { font-size:17px; line-height:24px; font-weight:600; }
+  /* Charts are drawn in a fixed left-to-right coordinate system: text-anchor and the
+     axes must not flip when the page is right-to-left. */
+  svg { direction:ltr; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+  .fp svg { display:block; width:100%; height:212px; }
+  .fp .note { height:212px; display:flex; align-items:center; justify-content:center; color:var(--ink-muted); font-size:12px; }
+  /* Hover card: sits behind the chart (z-index 0 under the panel's 1) and
+     reaches above and below it, over the neighbours, never into the flow. */
+  .fp-pop { position:absolute; z-index:0; left:-12px; right:-12px; background:var(--surface-1);
+            border:1px solid var(--signal); border-radius:var(--radius-lg); box-shadow:var(--shadow-popover);
+            display:flex; flex-direction:column; }
+  .fp-pop .top { display:flex; gap:var(--space-6); align-items:flex-start; padding:12px 16px; flex-wrap:wrap; }
+  .fp-pop .hole { flex:none; }
+  .fp-pop .bottom { display:flex; gap:var(--space-8); padding:12px 16px 14px; flex-wrap:wrap; }
+  .m { min-width:96px; }
+  .m .l { font-size:12px; line-height:16px; font-weight:500; color:var(--ink-muted); white-space:nowrap; }
+  .m .v { font-family:var(--font-mono); font-size:24px; line-height:28px; font-weight:500; }
+  .m .v.warn { color:var(--warn-text); }
+  .m .v.crit { color:var(--crit-text); }
+  .m .s { font-size:12px; line-height:16px; color:var(--ink-muted); white-space:nowrap; }
+  .fp-pop .acts { margin-left:auto; display:flex; gap:var(--space-2); align-self:center; }
+  .fp-pop h3 { font-size:14px; line-height:20px; font-weight:600; margin-bottom:var(--space-1); }
+  .fp-pop .ev { flex:2 1 420px; min-width:0; }
+  .fp-pop .cfg { flex:1 1 260px; }
+
+  /* Tables */
+  table.t { width:100%; border-collapse:collapse; font-size:13px; }
+  table.t th { text-align:left; font-size:12px; font-weight:500; color:var(--ink-muted); padding:0 12px 4px 0; white-space:nowrap; }
+  table.t td { padding:4px 12px 4px 0; border-top:1px solid var(--line); height:var(--row-height); vertical-align:middle; }
+  table.t td.mono { font-family:var(--font-mono); font-size:12px; }
+  table.t td.act { text-align:right; white-space:nowrap; }
+  table.t tr.click { cursor:pointer; }
+  table.t tr.click:hover td { background:var(--surface-2); }
+  dl.kv { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; font-size:13px; }
+  dl.kv dt { color:var(--ink-muted); }
+  dl.kv dd { font-family:var(--font-mono); font-size:12px; overflow-wrap:anywhere; }
+
+  /* StatusBadge: told apart by text and shape; colour is the third cue. */
+  .b { display:inline-flex; align-items:center; gap:var(--space-1); font-size:12px; line-height:16px; font-weight:500;
+       padding:2px 6px; border-radius:var(--radius-sm); white-space:nowrap; }
+  .b.ok { padding-left:0; color:var(--ink-muted); font-weight:400; }
+  .b.ok::before { content:""; width:8px; height:8px; border-radius:4px; background:var(--ok); }
+  .b.jitter { background:var(--warn-bg); color:var(--warn-text); }
+  .b.loss { background:var(--crit-bg); color:var(--crit-text); }
+  .b.down { background:var(--down); color:var(--surface-1); }
+  .b.down::before { content:""; width:8px; height:8px; background:repeating-linear-gradient(45deg, var(--surface-1) 0 1.5px, var(--down) 1.5px 3px); }
+  .b.nodata { padding-left:0; color:var(--ink-muted); font-weight:400; }
+
+  /* The other pages */
+  .card { background:var(--surface-1); border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); margin-bottom:var(--space-4); }
+  #tgtCard { overflow-x:auto; }
+  .card h2 { font-size:14px; line-height:20px; font-weight:600; margin-bottom:var(--space-3); }
+  .empty { color:var(--ink-muted); padding:var(--space-6) 0; text-align:center; }
+  .hint { color:var(--ink-muted); font-size:12px; }
+  .row { display:flex; gap:var(--space-2); flex-wrap:wrap; align-items:center; }
+  form.edit { display:flex; gap:var(--space-2); flex-wrap:wrap; align-items:center; margin-top:var(--space-3); }
+  form.edit label.chk { display:inline-flex; gap:6px; align-items:center; height:var(--row-height); }
+  .err { color:var(--crit-text); font-size:12px; }
+  .ok-msg { color:var(--signal-text); font-size:12px; }
+  .drop { outline:2px dashed var(--signal); outline-offset:4px; }
+  .ie-prev { margin-top:var(--space-3); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-md); }
+  .ie-prev .warn { color:var(--warn-text); font-size:12px; margin:4px 0 8px; }
+  .ie-prev .rows { max-height:280px; overflow:auto; margin:8px 0; }
+  .ie-prev tr.add td.st { color:var(--signal-text); }
+  .ie-prev tr.skip td.st { color:var(--ink-muted); }
+  .ie-prev tr.invalid td { color:var(--crit-text); }
+  .tag { display:inline-block; font-size:11px; line-height:16px; padding:0 6px; border-radius:var(--radius-sm); border:1px solid var(--line); color:var(--ink-muted); white-space:nowrap; }
+  .tag.synced { color:var(--signal-text); border-color:currentColor; }
+  .code-out { margin-top:var(--space-3); }
+  .brand-line { color:var(--ink-muted); font-size:13px; margin-bottom:var(--space-4); overflow-wrap:anywhere; }
+  .brand-line.foot { margin:var(--space-6) 0 0; padding-top:var(--space-3); border-top:1px solid var(--line); font-size:12px; }
+  #regKey { width:100%; height:auto; padding:6px 8px; resize:vertical; font-size:12px; line-height:18px; }
+  .tabs { display:flex; gap:var(--space-4); border-bottom:1px solid var(--line); margin:0 0 var(--space-4); }
+  .tabs a { color:var(--ink-muted); text-decoration:none; font-size:13px; padding:0 0 6px; margin-bottom:-1px; border-bottom:2px solid transparent; }
+  .tabs a:hover { color:var(--ink); }
+  .tabs a[aria-current="page"] { color:var(--ink); border-bottom-color:var(--signal); }
+  .locked { color:var(--ink-muted); font-size:12px; margin:0 0 var(--space-3); }
+  .code-out pre { background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-3); font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; }
+  #codeForm label { font-size:12px; color:var(--ink-muted); }
+  .set { display:grid; grid-template-columns:160px 1fr; gap:var(--space-3) var(--space-4); align-items:center; justify-items:start; }
+  .site-row { cursor:pointer; }
+  .site-row:hover td { background:var(--surface-2); }
+  .site-dot { display:inline-block; width:8px; height:8px; border-radius:4px; margin-right:6px; vertical-align:middle; background:var(--ok); }
+  .site-dot.delayed { background:var(--warn-text); }
+  .site-dot.offline { background:var(--crit-text); }
+  .peers { margin-top:var(--space-3); padding-top:var(--space-3); border-top:1px solid var(--line); display:flex; flex-direction:column; gap:var(--space-3); }
+  .peer-card { border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-2) var(--space-3); background:var(--surface-1); }
+  .peer-head { display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-1); font-size:13px; }
+  .peer-head b { font-weight:600; }
+  .peer-head .peer-meta { margin-left:auto; font-size:12px; color:var(--ink-muted); font-family:var(--font-mono); }
+  .peer-empty { font-size:12px; color:var(--ink-muted); padding:var(--space-2) 0; }
+
+  /* Long-word languages (es/fr/ru) and RTL (ar): labels may wrap instead
+     of overflowing fixed-height controls; logical margins mirror in RTL. */
+  .btn { min-height:var(--row-height); height:auto; white-space:normal; text-align:center; line-height:16px; padding-top:4px; padding-bottom:4px; }
+  .side a.nav { min-height:32px; height:auto; padding-top:4px; padding-bottom:4px; overflow-wrap:anywhere; }
+  .side .count, .side .site-item .st, .head .right, .fp-pop .acts, .peer-head .peer-meta { margin-left:0; margin-inline-start:auto; }
+  .search { margin-left:0; margin-inline-start:var(--space-4); }
+  .side { border-right:0; border-inline-end:1px solid var(--line); }
+  .side .site-list { margin-left:0; margin-inline-start:12px; padding-left:0; padding-inline-start:8px; border-left:0; border-inline-start:1px solid var(--line); }
+  .side .site-item { text-align:start; min-height:28px; height:auto; }
+  .tabs { flex-wrap:wrap; }
+  .tabs a { white-space:nowrap; }
+  .m .l, .m .s { white-space:normal; overflow-wrap:anywhere; }
+  table.t th { white-space:normal; overflow-wrap:anywhere; text-align:start; }
+  table.t td.act { text-align:end; }
+  .set { grid-template-columns:minmax(120px,auto) 1fr; }
+  .topbar { flex-wrap:wrap; height:auto; min-height:var(--topbar-height); padding-top:6px; padding-bottom:6px; row-gap:6px; }
+  .run { white-space:normal; }
+  [dir="rtl"] .mono, [dir="rtl"] .probe, [dir="rtl"] input[type="search"] { direction:ltr; unicode-bidi:embed; }
+  [dir="rtl"] .search { text-align:right; }
+
+  @media (max-width: 860px) {
+    .topbar { gap:var(--space-2); padding:0 var(--space-3); }
+    .topbar .probe, .topbar .sp { display:none; }
+    .search { flex:1; min-width:0; width:auto; margin-inline-start:0; }
+    .shell { flex-direction:column; }
+    .side { width:100%; border-inline-end:0; border-bottom:1px solid var(--line); padding:var(--space-2) var(--space-3);
+            position:static; height:auto; flex-direction:row; flex-wrap:wrap; gap:var(--space-1); }
+    .side .foot { display:none; }
+    .side .nav-row { flex:none; }
+    .side .site-list { flex-basis:100%; flex-direction:row; flex-wrap:wrap; margin:0; padding-inline-start:0; border-inline-start:0; }
+    main { padding:var(--space-3); }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<header class="topbar">
+  <span class="wordmark" id="wordmark">FOGPING</span>
+  <img class="brand-logo" id="brandLogo" alt="" hidden>
+  <span class="probe">fogping <span id="ver"></span></span>
+  <label class="sr-only" for="q" data-i18n="search">Search</label>
+  <input class="field search" id="q" type="search" autocomplete="off" data-i18n-ph="searchPh" placeholder="Search targets">
+  <span class="sp"></span>
+  <label class="sr-only" for="lang" data-i18n="language">Language</label>
+  <select class="field" id="lang">
+    <option value="en">English</option>
+    <option value="zh">简体中文</option>
+    <option value="es">Español</option>
+    <option value="ar">العربية</option>
+    <option value="fr">Français</option>
+    <option value="ru">Русский</option>
+    <option value="ja">日本語</option>
+  </select>
+  <span class="run" id="run" role="status"><i aria-hidden="true"></i><span id="runText"></span></span>
+  <button class="field" id="logout" type="button" data-i18n="logout" hidden>Log out</button>
+</header>
+<p class="refused" id="refused" role="alert" hidden></p>
+
+<div class="shell">
+  <nav class="side" aria-label="Main">
+    <a class="nav" href="#/" data-route="dash" data-i18n="navDash">Dashboard</a>
+    <a class="nav" href="#/targets" data-route="targets" data-i18n="navTargets">Targets</a>
+    <div class="nav-row">
+      <a class="nav" href="#/sites" data-route="sites" id="sitesNav"><span data-i18n="navSites">Sites</span></a>
+      <button class="nav-toggle" id="sitesToggle" type="button" aria-expanded="false" aria-controls="siteList" aria-label="Sites">+</button>
+    </div>
+    <div class="site-list" id="siteList" hidden></div>
+    <a class="nav" href="#/anomalies" data-route="anom"><span data-i18n="navAnom">Anomalies</span><span class="count" id="anomCount" hidden></span></a>
+    <a class="nav" href="#/settings" data-route="settings" data-i18n="navSettings">Settings</a>
+    <div class="foot">
+      <span><span data-i18n="footTargets">Targets</span> <b id="fTargets">–</b></span>
+      <span><span data-i18n="footRetention">Kept</span> <b id="fRetention">–</b></span>
+      <a href="https://github.com/githubflyideas/fogping" target="_blank" rel="noopener">fogping on GitHub</a>
+    </div>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <!-- The registered custom header and footer: plain text, set in Settings. -->
+    <p class="brand-line" id="brandHead" hidden></p>
+    <!-- Dashboard: one column of fog charts, worst first, like SmokePing. -->
+    <section data-page="dash">
+      <div class="head">
+        <div>
+          <h1 data-i18n="navDash">Dashboard</h1>
+          <p class="sum" id="dashSum"></p>
+        </div>
+        <div class="right">
+          <div class="legend" aria-hidden="true">
+            <span><i class="lo"></i>p10–p90</span>
+            <span><i class="li"></i>p25–p75</span>
+            <span><i class="lm"></i><span data-i18n="lgMedian">median</span></span>
+            <span><i class="ll"></i><span data-i18n="lgLoss">loss</span></span>
+          </div>
+          <div class="seg" id="range" role="group" data-i18n-label="range" aria-label="Time range">
+            <button type="button" data-r="1h">1h</button><button type="button" data-r="6h">6h</button><button type="button" data-r="24h">24h</button><button type="button" data-r="7d">7d</button><button type="button" data-r="30d">30d</button>
+          </div>
+        </div>
+      </div>
+      <div class="panels" id="panels"></div>
+      <p class="empty" id="dashEmpty" hidden></p>
+    </section>
+
+    <!-- Sites: local host plus any reporting followers. -->
+    <section data-page="sites" hidden>
+      <div class="head"><div><h1 data-i18n="navSites">Sites</h1><p class="sum" id="sitesSum"></p></div></div>
+      <div class="card">
+        <table class="t">
+          <thead><tr><th data-i18n="colSite">Site</th><th data-i18n="colStatus">Status</th><th data-i18n="colRole">Role</th><th data-i18n="colVer">Version</th><th data-i18n="colLastReport">Last report</th><th data-i18n="footTargets">Targets</th></tr></thead>
+          <tbody id="siteRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Anomalies: what is wrong now. Record only: nothing here sends a notice. -->
+    <section data-page="anom" hidden>
+      <div class="head"><div><h1 data-i18n="navAnom">Anomalies</h1><p class="sum" data-i18n="anomSum"></p></div></div>
+      <div class="card">
+        <table class="t">
+          <thead><tr><th data-i18n="colTarget">Target</th><th data-i18n="colStatus">Status</th><th data-i18n="colAddr">Address</th><th>p50</th><th>p95</th><th data-i18n="colLoss">Loss</th><th data-i18n="colBursts">Bursts</th></tr></thead>
+          <tbody id="anomRows"></tbody>
+        </table>
+        <p class="empty" id="anomEmpty" hidden data-i18n="anomNone"></p>
+      </div>
+    </section>
+
+    <!-- Targets: the list, and the editor when fogping runs with --edit. -->
+    <section data-page="targets" hidden>
+      <div class="head"><div><h1 data-i18n="navTargets">Targets</h1><p class="sum" id="tgtSum"></p></div>
+        <div class="right row">
+          <a class="btn" id="ieExport" href="/api/targets/export" download data-i18n="export">Export</a>
+          <button class="btn" id="ieImport" type="button" hidden data-i18n="import">Import…</button>
+          <input type="file" id="ieFile" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div class="card" id="tgtCard">
+        <table class="t">
+          <thead><tr><th data-i18n="colName">Name</th><th data-i18n="colStatus">Status</th><th data-i18n="colType">Protocol</th><th data-i18n="colAddr">Address</th><th data-i18n="colGroup">Group</th><th data-i18n="colInterval">Interval</th><th id="thOrigin" hidden data-i18n="colOrigin">Source</th><th></th></tr></thead>
+          <tbody id="tgtRows"></tbody>
+        </table>
+        <p class="hint" id="roHint" hidden data-i18n="readOnly"></p>
+        <form class="edit" id="tgtForm" autocomplete="off" hidden>
+          <label class="sr-only" for="fType" data-i18n="colType">Protocol</label>
+          <select class="field" id="fType"></select>
+          <label class="sr-only" for="fHost" data-i18n="phHost">Host or IP</label>
+          <input class="field mono" id="fHost" data-i18n-ph="phHost" placeholder="host or IP" size="22" required>
+          <label class="sr-only" for="fPort" data-i18n="phPort">Port</label>
+          <input class="field mono" id="fPort" type="number" min="1" max="65535" data-i18n-ph="phPort" placeholder="port" style="width:84px" hidden>
+          <label class="sr-only" for="fName" data-i18n="phName">Name (optional)</label>
+          <input class="field" id="fName" data-i18n-ph="phName" placeholder="name (optional)" size="18" maxlength="64">
+          <label class="sr-only" for="fGroup" data-i18n="phGroup">Group (optional)</label>
+          <input class="field" id="fGroup" data-i18n-ph="phGroup" placeholder="group (optional)" size="14" maxlength="64">
+          <label class="sr-only" for="fPace" data-i18n="phPace">Pace</label>
+          <select class="field" id="fPace"><option value="normal">normal · 60 s</option><option value="fast">fast · 15 s</option><option value="slow">slow · 300 s</option></select>
+          <label class="sr-only" for="fIv" data-i18n="phIv">Interval in seconds (overrides pace)</label>
+          <input class="field mono" id="fIv" type="number" min="1" max="86400" data-i18n-ph="phIvShort" placeholder="interval (s)" style="width:140px">
+          <span id="fOpts" class="row"></span>
+          <button class="btn primary" id="fSave" type="submit" data-i18n="add">Add</button>
+          <button class="btn" id="fCancel" type="button" hidden data-i18n="cancel">Cancel</button>
+          <span class="err" id="tgtErr" role="alert"></span>
+        </form>
+        <p class="hint" id="dropHint" hidden data-i18n="dropHint"></p>
+        <span class="ok-msg" id="ieMsg" role="status"></span>
+        <div class="ie-prev" id="iePreview" hidden>
+          <div><b id="ieTitle"></b></div>
+          <p class="warn" data-i18n="ieWarn"></p>
+          <div class="hint" id="ieSum"></div>
+          <div class="rows"><table class="t"><tbody id="ieRows"></tbody></table></div>
+          <div class="row">
+            <button class="btn primary" id="ieGo" type="button"></button>
+            <button class="btn" id="ieCancel" type="button" data-i18n="cancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <!-- On a follower: synced targets stopped here, and the leader's targets not applied here. -->
+      <div class="card" id="stopCard" hidden>
+        <h2 data-i18n="stoppedTitle">Stopped on this host</h2>
+        <p class="hint" data-i18n="stoppedHint"></p>
+        <table class="t"><tbody id="stopRows"></tbody></table>
+      </div>
+      <div class="card" id="clashCard" hidden>
+        <h2 data-i18n="clashTitle">Not synced here</h2>
+        <p class="hint" data-i18n="clashHint"></p>
+        <table class="t"><tbody id="clashRows"></tbody></table>
+      </div>
+    </section>
+
+    <!-- Settings: this browser's view, and what the server runs with. -->
+    <section data-page="settings" hidden>
+      <div class="head"><div><h1 data-i18n="navSettings">Settings</h1></div></div>
+      <!-- Tabs. The last one is "Buy me a coffee" until the
+           installation is registered, then "Style and branding". -->
+      <nav class="tabs" id="setTabs" aria-label="Settings">
+        <a href="#/settings/general" data-tab="general" data-i18n="tabGeneral">General</a>
+        <a href="#/settings/cluster" data-tab="cluster" data-i18n="clTitle">Cluster</a>
+        <a href="#/settings/registration" data-tab="registration" data-i18n="regTitle">Registration</a>
+        <a href="#/settings/branding" data-tab="branding" id="tabBranding" data-i18n="tabCoffee">Buy me a coffee</a>
+      </nav>
+      <div class="card" data-tab="general">
+        <h2 data-i18n="setView">This browser</h2>
+        <div class="set">
+          <label for="lang2" data-i18n="language">Language</label>
+          <select class="field" id="lang2" style="width:160px">
+            <option value="en">English</option><option value="zh">简体中文</option><option value="es">Español</option><option value="ar">العربية</option><option value="fr">Français</option><option value="ru">Русский</option><option value="ja">日本語</option>
+          </select>
+        </div>
+      </div>
+      <div class="card" data-tab="general">
+        <h2 data-i18n="setServer">This fogping</h2>
+        <dl class="kv" id="srvInfo"></dl>
+        <p class="hint" style="margin-top:12px" data-i18n="recordOnly"></p>
+      </div>
+      <div class="card" id="regCard" data-tab="registration">
+        <h2 data-i18n="regTitle">Registration</h2>
+        <dl class="kv" id="regInfo"></dl>
+        <p class="hint" id="regHint" style="margin-top:12px"></p>
+        <form id="regForm" autocomplete="off" hidden style="margin-top:12px">
+          <label class="sr-only" for="regKey" data-i18n="regKeyLabel">Registration key</label>
+          <textarea class="field mono" id="regKey" rows="3" spellcheck="false" data-i18n-ph="regKeyPh" placeholder="FPK1.…"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button class="btn primary" type="submit" id="regInstall" data-i18n="regInstall">Register</button>
+            <button class="btn" type="button" id="regReplace" hidden data-i18n="regReplace">Replace the key…</button>
+            <button class="btn danger" type="button" id="regRemove" hidden data-i18n="regRemove">Remove the key</button>
+            <span class="err" id="regErr" role="alert"></span>
+          </div>
+        </form>
+      </div>
+      <div class="card" data-tab="branding">
+        <h2 data-i18n="styleTitle">Page style</h2>
+        <p class="locked" id="styleLocked" data-i18n="styleLocked"></p>
+        <div class="set">
+          <span data-i18n="setTheme">Theme</span>
+          <div class="seg" id="themeSeg" role="group" data-i18n-label="setTheme" aria-label="Theme">
+            <button type="button" data-theme-v="light" data-i18n="themeLight">Light</button><button type="button" data-theme-v="dark" data-i18n="themeDark">Dark</button><button type="button" data-theme-v="dusk" data-i18n="themeDusk">Dusk</button>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:12px" data-i18n="styleHint"></p>
+      </div>
+      <div class="card" id="logoCard" data-tab="branding">
+        <h2 data-i18n="logoTitle">Logo</h2>
+        <p class="locked" id="logoLocked" data-i18n="logoLocked"></p>
+        <p class="hint" data-i18n="logoHint"></p>
+        <div class="row" style="margin-top:12px">
+          <div class="logo-prev" id="logoPrev"></div>
+          <input type="file" id="logoFile" accept="image/png,image/jpeg,image/gif" hidden>
+          <button class="btn" type="button" id="logoUpload" data-i18n="logoUpload">Upload</button>
+          <button class="btn danger" type="button" id="logoRemove" data-i18n="logoRemove">Remove</button>
+          <span class="err" id="logoErr" role="alert"></span>
+        </div>
+      </div>
+      <div class="card" id="brandCard" data-tab="branding">
+        <h2 data-i18n="brandTitle">Header and footer</h2>
+        <p class="locked" id="brandLocked" data-i18n="brandLocked"></p>
+        <p class="hint" data-i18n="brandHint"></p>
+        <form class="set" id="brandForm" autocomplete="off" style="margin-top:12px">
+          <label for="bHead" data-i18n="brandHead">Header</label>
+          <input class="field" id="bHead" maxlength="120" style="width:100%">
+          <label for="bFoot" data-i18n="brandFoot">Footer</label>
+          <input class="field" id="bFoot" maxlength="240" style="width:100%">
+          <span></span>
+          <div class="row"><button class="btn primary" type="submit" data-i18n="save">Save</button><span class="err" id="brandErr" role="alert"></span><span class="ok-msg" id="brandOk" role="status"></span></div>
+        </form>
+      </div>
+      <div class="card" id="clusterCard" data-tab="cluster">
+        <h2 data-i18n="clTitle">Cluster</h2>
+        <dl class="kv" id="clInfo"></dl>
+        <p class="hint" id="clHint" style="margin-top:12px"></p>
+        <div id="clNodes" hidden style="margin-top:12px">
+          <table class="t">
+            <thead><tr><th data-i18n="colNode">Node</th><th data-i18n="colAddr">Address</th><th data-i18n="colVersion">Version</th><th data-i18n="colSeen">Last seen</th><th data-i18n="colConfig">Configuration</th><th></th></tr></thead>
+            <tbody id="clNodeRows"></tbody>
+          </table>
+        </div>
+        <div id="clSetup" hidden style="margin-top:12px">
+          <button class="btn primary" type="button" id="clLeaderBtn" data-i18n="clMakeLeader">Make this host the leader</button>
+          <h3 style="margin-top:16px" data-i18n="clJoinTitle">Join an existing leader</h3>
+          <form class="edit" id="clJoinForm" autocomplete="off">
+            <input class="field mono" id="jLeader" type="url" required data-i18n-ph="phLeader" aria-label="Leader">
+            <input class="field mono" id="jCode" required data-i18n-ph="phCode" aria-label="Join code">
+            <input class="field" id="jName" maxlength="64" data-i18n-ph="phNode" aria-label="Node name">
+            <button class="btn primary" type="submit" data-i18n="clJoinBtn">Join</button>
+          </form>
+          <span class="err" id="clSetupErr" role="alert"></span>
+        </div>
+        <div id="clLeave" hidden style="margin-top:12px">
+          <select class="field" id="clSynced" aria-label="Synced targets">
+            <option value="keep" data-i18n="clSyncedKeep">Keep synced targets as local ones</option>
+            <option value="stop" data-i18n="clSyncedStop">Stop the synced targets</option>
+          </select>
+          <button class="btn danger" type="button" id="clLeaveBtn" data-i18n="clLeaveBtn">Leave the cluster</button>
+        </div>
+        <div id="clStopLeadBox" hidden style="margin-top:12px">
+          <button class="btn danger" type="button" id="clStopLeadBtn" data-i18n="clStopLead">Stop leading</button>
+        </div>
+        <p class="hint" id="clLeftNote" hidden></p>
+        <span class="err" id="clLeaveErr" role="alert"></span>
+        <form class="edit" id="codeForm" autocomplete="off" hidden>
+          <label for="cTTL" data-i18n="codeTTL">Valid for</label>
+          <select class="field" id="cTTL"><option value="15">15 min</option><option value="60">1 h</option><option value="1440">24 h</option></select>
+          <label for="cUses" data-i18n="codeUses">Joins</label>
+          <input class="field mono" id="cUses" type="number" min="1" max="100" value="1" style="width:72px">
+          <button class="btn primary" type="submit" data-i18n="codeMake">Make a join code</button>
+          <span class="err" id="codeErr" role="alert"></span>
+        </form>
+        <div class="code-out" id="codeOut" hidden>
+          <p class="hint" id="codeOnce"></p>
+          <pre class="mono" id="codeCmd"></pre>
+          <p class="hint" id="codeWebHint"></p>
+          <pre class="mono" id="codeWeb"></pre>
+        </div>
+      </div>
+    </section>
+    <p class="brand-line foot" id="brandFoot" hidden></p>
+  </main>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+// ---- words -----------------------------------------------------------------
+// Short sentences, no exclamation marks. "Anomaly", never "alert": fogping
+// records, it does not notify.
+const DICT = {
+  zh: {
+    skip: '跳到内容', search: '搜索', searchPh: '搜索目标、地址、分组', language: '界面语言',
+    run: '探测运行中', runBad: '连接中断', runRefused: '访问被拒绝', navDash: '仪表盘', navTargets: '目标', navSites: '站点', navAnom: '异常', navSettings: '设置', logout: '退出登录',
+    sitesSum: '共 {0} 个站点', colSite: '站点', colRole: '角色', colVer: '版本', colLastReport: '最后上报', roleLeader: '主节点', roleFollower: '从节点', roleNone: '单机',
+    siteSelf: '本机', site_online: '在线', site_delayed: '延迟', site_offline: '离线',
+    otherNodes: '其他节点的该项数据', peersLoading: '正在加载其他站点数据…', peersNone: '当前没有其他站点',
+    peersNoTarget: '该站点未配置或未上报此目标', peersOffline: '无数据 · 探测点离线',
+    footTargets: '目标', footRetention: '保留', days: '{0} 天', range: '时间范围', lgMedian: '中位数', lgLoss: '丢包',
+    dashSum: '{0} 个目标 · 过去 {1} · 更新于 {2}', dashSumAnom: '{0} 个目标，{3} 个异常 · 过去 {1} · 更新于 {2}',
+    noTargets: '暂无目标。', noTargetsEdit: '暂无目标。请在「目标」页添加。', noMatch: '无匹配「{0}」的目标。',
+    st_ok: '正常', st_jitter: '抖动', st_loss: '丢包', st_down: '不可达', st_nodata: '无数据', probeErr: '无法探测',
+    loading: '加载中', noData: '该时段无数据', unreachable: '无响应 · 不可达', fetchFail: '读取失败：{0}',
+    chartLabel: '{0} 过去 {1} 延迟分布',
+    mP50: 'p50 · 最近 5 分钟', mP95: 'p95', mJitter: '抖动', mLoss: '丢包', mAvail: '可用率 · 30 天',
+    sWin: '本时段 {0}', sBase: '基线 {0} · 30 天', sJitter: '相邻响应的平均差值', sBursts: '{0} 次突发', sAvail: '按送达的包计',
+    edit: '编辑', events: '异常事件', config: '探测配置', noEvents: '该时段无异常。',
+    colStart: '开始', colStatus: '状态', colWhat: '现象', colDur: '持续', ongoing: '进行中',
+    evLoss: '连续 {0} 个周期丢包，最高 {1}%', evLossNow: '连续 {0} 个周期丢包，最高 {1}%，当前 {2}%',
+    evDown: '连续 {0} 个周期无响应', evJitter: 'p50 {0}，超出基线 {1}σ',
+    cAddr: '地址', cProto: '协议', cProbe: '探测', cGroup: '分组', cRule: '异常规则',
+    probeEvery: '每 {0} s · {1}', rule: '最近一轮无响应：不可达；连续 3 轮丢包：丢包；p95 或抖动超出 4 小时基线 3.5σ：抖动',
+    anomSum: '当前处于异常状态的目标。FOGPING 仅记录，不告警。', anomNone: '所有目标运行正常。',
+    colTarget: '目标', colAddr: '地址', colLoss: '丢包', colBursts: '突发', colName: '名称', colType: '协议', colGroup: '分组', colInterval: '间隔',
+    tgtSum: '{0} 个目标', tgtSumLocal: '{0} 个目标（当前编辑本机目标）', export: '导出', import: '导入…', readOnly: '只读模式：以 --edit 启动后方可增删改目标。',
+    phHost: '主机或 IP', phPort: '端口', phName: '名称（可选）', phGroup: '分组（可选）', phPace: '节奏', phIv: '间隔秒数（优先于节奏）', phIvShort: '间隔 (s)',
+    optional: '（可选）', add: '添加', save: '保存', cancel: '取消', del: '删除', fromPace: '（节奏）',
+    confirmDel: '停止探测「{0}」？\n历史数据将保留；以同名重新添加后自动续接。',
+    dropHint: '支持将 .json 文件拖入此卡片导入。',
+    ieWarn: '导入后，本机将探测下列全部地址。请仅导入可信来源的文件。', ieAdd: '{0} 个新增', ieSkip: '{0} 个跳过', ieInvalid: '{0} 个无效',
+    ieStAdd: '+ 新增', ieStSkip: '跳过', ieStInvalid: '✕ 无效', ieRestore: '将续接同名已删除目标的历史', ieExists: '已有同名目标', ieDupe: '文件中已有同名条目',
+    ieConfirm: '导入 {0} 个目标', ieNothing: '无可导入项', ieTooBig: '文件超过 1 MB。', ieFailed: '导入失败：', ieDone: '已导入 {0} 个目标。',
+    setView: '本浏览器', setTheme: '主题', themeLight: '浅色', themeDark: '深色', setServer: '本实例',
+    sVersion: '版本', sRetention: '数据保留', sRaw: '原始样本保留', sEditable: '可编辑目标', yes: '是', no: '否（只读）',
+    colOrigin: '来源', oSynced: '主节点', oLocal: '本机', pause: '暂停探测', saveLocal: '另存为本机', resume: '恢复',
+    confirmStop: '仅在本机暂停探测「{0}」？\n主节点及其他节点不受影响；恢复后沿用主节点的当前配置。',
+    saveLocalHint: '已填入「{0}」的配置。请改名后添加为本机目标，再暂停同步自主节点的原目标。',
+    stoppedTitle: '本机暂停的目标', stoppedHint: '以下目标来自主节点，仅在本机暂停。主节点的变更将在恢复后生效。',
+    clashTitle: '未在本机生效的目标', clashHint: '以下主节点目标未在本机生效。同名时以本机目标为准；任一方改名后，于下次同步时生效。',
+    clTitle: '集群', clRole: '角色', rStandalone: '单机', rLeader: '主节点', rFollower: '从节点',
+    clRevision: '配置版本', clNodes: '节点', clNodesOf: '{0} / {1}（含主节点）', clLeader: '主节点', clName: '节点名',
+    clApplied: '已应用版本', clSync: '最近同步', clError: '同步错误', never: '从未', ago: '{0} 前',
+    clHintStandalone: '单机模式。以 --leader 启动即成为集群主节点，其他实例通过 --join 加入。详见 docs/CLUSTER.md。',
+    clLeaveBtn: "退出集群", clSyncedKeep: "同步来的目标保留为本机目标", clSyncedStop: "同步来的目标停止探测", confirmLeave: "退出集群？本机将恢复单机。", clStopLead: "不再作为主节点", confirmStopLead: "不再作为主节点？已加入的节点会继续探测它们最后拿到的目标。", clLeftNote: "已退出。请让主节点管理员吊销节点「{0}」。",
+    clSetupHint: "单机模式。可在此把本机设为主节点，或用加入码加入已有主节点。命令行方式见 docs/CLUSTER.md。", clMakeLeader: "设为主节点", confirmLeader: "把本机设为集群主节点？重启后仍保持主节点角色。", clJoinTitle: "加入已有主节点", phLeader: "主节点地址，例如 https://leader:8518", phCode: "加入码", phNode: "本机名称（可选）", clJoinBtn: "加入", codeWeb: "或在待加入主机的网页里：设置 → 集群 → 加入已有主节点，填入本页地址和加入码：",
+    clHintLeader: '未注册时，集群上限为 {0} 个节点（含主节点）。第 {1} 个节点的加入请求将被拒绝，已加入的节点不受影响。',
+    clHintFollower: '同步目标仅可在本机暂停，不可修改。退出集群：fogping --leave=keep（转为本机目标）或 --leave=stop（停止探测）。',
+    colNode: '节点', colVersion: '版本', colSeen: '最近联系', colConfig: '配置', upToDate: '最新', behind: '落后 · 版本 {0}',
+    revoked: '已吊销', revoke: '吊销', confirmRevoke: '吊销节点「{0}」？\n其令牌立即失效；该节点将继续按最后获取的配置探测。',
+    clash_local: '本机存在同名目标', clash_synced: '与另一同步目标重名', clash_stopped: '与本机已暂停的目标重名', clash_deleted: '与本机已删除的目标重名',
+    waiting: '等待首次同步', justNow: '刚刚',
+    codeTTL: '有效期', codeUses: '可加入次数', codeMake: '生成加入码',
+    codeOnce: '加入码仅显示一次，有效期至 {0}，可用 {1} 次。请在待加入的主机上执行：',
+    themeDusk: '暮色', tabGeneral: '常规', tabCoffee: 'Buy me a coffee', tabStyle: '样式与品牌',
+    styleTitle: '界面样式', styleHint: '主题仅保存在当前浏览器。', styleLocked: '「暮色」主题为注册版功能。',
+    brandLocked: '自定义页眉与页脚为注册版功能。',
+    logoTitle: 'Logo', logoHint: '替换顶栏的 FOGPING 字标。支持 PNG、JPEG、GIF，不超过 256 KB；建议高度 48 像素。',
+    logoLocked: '自定义 Logo 为注册版功能；未注册时显示 FOGPING 字标。', logoNone: '未设置（FOGPING 字标）',
+    logoUpload: '上传', logoRemove: '删除', logoBig: '文件超过 256 KB。',
+    regTitle: '注册', regStatus: '状态', regNone: '未注册', regActive: '已注册', regExpiredS: '已过期', regTo: '授权给',
+    regNodes: '集群节点上限', regId: '注册号', regExpires: '有效期至', regNever: '长期有效', regProblem: '问题',
+    regHint: '注册版提供：超过 3 个节点的集群、「暮色」主题、自定义 Logo 与页眉页脚；「Buy me a coffee」标签页随之更名为「样式与品牌」。单机使用无需注册。',
+    regUnavailable: '此版本未内置注册公钥，无法注册。',
+    regKeyLabel: '注册号', regKeyPh: '粘贴注册号（以 FPK1. 开头的单行文本）', regInstall: '注册', regRemove: '移除注册号',
+    regConfirmRemove: '移除注册号？\n已加入的节点照常运行；新节点按未注册上限（3 个）计算；「暮色」主题、自定义 Logo 与页眉页脚将停用。',
+    regReplace: '更换注册号…', clHintLeaderReg: '注册号授权集群最多 {0} 个节点（含主节点）。',
+    regDone: '已授权给 {0}。',
+    brandTitle: '页眉与页脚', brandHint: '以纯文本显示于每个页面的顶部与底部。', brandHead: '页眉', brandFoot: '页脚', brandSaved: '已保存。',
+    recordOnly: 'FOGPING 仅在界面与日志中记录异常，不发送通知。告警请由 Zabbix 拉取数据实现。',
+  },
+  ja: {
+    skip: '本文へ移動', search: '検索', searchPh: 'ターゲット・アドレス・グループを検索', language: '表示言語',
+    run: '計測中', runBad: '接続が切れています', runRefused: 'アクセスが拒否されました', navDash: 'ダッシュボード', navTargets: 'ターゲット', navSites: 'サイト', navAnom: '異常', navSettings: '設定', logout: 'ログアウト',
+    sitesSum: '{0} サイト', colSite: 'サイト', colRole: '役割', colVer: 'バージョン', colLastReport: '最終報告', roleLeader: 'リーダー', roleFollower: 'フォロワー', roleNone: '単体',
+    siteSelf: 'このホスト', site_online: 'オンライン', site_delayed: '遅延', site_offline: 'オフライン',
+    otherNodes: '他ノードのデータ', peersLoading: '他サイトのデータを読み込み中…', peersNone: '他のサイトはありません',
+    peersNoTarget: 'このサイトに該当ターゲットはありません', peersOffline: 'データなし · オフライン',
+    footTargets: 'ターゲット', footRetention: '保存', days: '{0} 日', range: '期間', lgMedian: '中央値', lgLoss: 'ロス',
+    dashSum: '{0} ターゲット · 直近 {1} · {2} 更新', dashSumAnom: '{0} ターゲット、異常 {3} · 直近 {1} · {2} 更新',
+    noTargets: 'ターゲットはまだありません。', noTargetsEdit: 'ターゲットがありません。「ターゲット」ページで追加してください。', noMatch: '「{0}」に一致するターゲットはありません。',
+    st_ok: '正常', st_jitter: '揺らぎ', st_loss: 'ロス', st_down: '到達不能', st_nodata: 'データなし', probeErr: '計測できません',
+    loading: '読み込み中', noData: 'この期間のデータはありません', unreachable: '応答なし · 到達不能', fetchFail: '読み込みに失敗しました：{0}',
+    chartLabel: '{0} 直近 {1} の遅延分布',
+    mP50: 'p50 · 直近 5 分', mP95: 'p95', mJitter: '揺らぎ', mLoss: 'ロス', mAvail: '可用率 · 30 日',
+    sWin: 'この期間 {0}', sBase: 'ベースライン {0} · 30 日', sJitter: '隣り合う応答の平均差', sBursts: 'バースト {0} 回', sAvail: '届いたパケットで計算',
+    edit: '編集', events: '異常イベント', config: '計測設定', noEvents: 'この期間に異常はありません。',
+    colStart: '開始', colStatus: '状態', colWhat: '内容', colDur: '継続', ongoing: '継続中',
+    evLoss: '{0} 周期連続でロス、最大 {1}%', evLossNow: '{0} 周期連続でロス、最大 {1}%、現在 {2}%',
+    evDown: '{0} 周期連続で応答なし', evJitter: 'p50 {0}、ベースラインより {1}σ 高い',
+    cAddr: 'アドレス', cProto: 'プロトコル', cProbe: '計測', cGroup: 'グループ', cRule: '異常の条件',
+    probeEvery: '{0} 秒ごと · {1}', rule: '最新の周期に応答なし = 到達不能、3 周期連続ロス = ロス、p95 か揺らぎが 4 時間のベースラインより 3.5σ 高い = 揺らぎ',
+    anomSum: '現在異常の状態にあるターゲットです。FOGPING は記録だけで、通知はしません。', anomNone: '現在すべてのターゲットが正常です。',
+    colTarget: 'ターゲット', colAddr: 'アドレス', colLoss: 'ロス', colBursts: 'バースト', colName: '名前', colType: 'プロトコル', colGroup: 'グループ', colInterval: '間隔',
+    tgtSum: '{0} ターゲット', tgtSumLocal: '{0} ターゲット（このホストの設定）', export: 'エクスポート', import: 'インポート…', readOnly: '読み取り専用です。ターゲットの変更は fogping を --edit で起動すると使えます。',
+    phHost: 'ホストまたは IP', phPort: 'ポート', phName: '名前（任意）', phGroup: 'グループ（任意）', phPace: 'ペース', phIv: '間隔の秒数（ペースより優先）', phIvShort: '間隔 (s)',
+    optional: '（任意）', add: '追加', save: '保存', cancel: 'キャンセル', del: '削除', fromPace: '（ペース）',
+    confirmDel: '「{0}」の計測を止めますか？\n履歴は残り、同じ名前で追加し直すと続きから表示されます。',
+    dropHint: '.json ファイルをこのカードにドロップしてもインポートできます。',
+    ieWarn: 'インポートすると、このホストが下の各アドレスを計測します。信頼できるファイルだけをインポートしてください。', ieAdd: '追加 {0}', ieSkip: 'スキップ {0}', ieInvalid: '無効 {0}',
+    ieStAdd: '+ 追加', ieStSkip: 'スキップ', ieStInvalid: '✕ 無効', ieRestore: '削除済みの同名ターゲットの履歴を引き継ぎます', ieExists: '同じ名前のターゲットがあります', ieDupe: 'ファイル内の前の行と同じ名前です',
+    ieConfirm: '{0} ターゲットをインポート', ieNothing: 'インポートするものはありません', ieTooBig: 'ファイルが 1 MB を超えています。', ieFailed: 'インポートに失敗しました：', ieDone: '{0} ターゲットをインポートしました。',
+    setView: 'このブラウザ', setTheme: 'テーマ', themeLight: 'ライト', themeDark: 'ダーク', setServer: 'このインスタンス',
+    sVersion: 'バージョン', sRetention: 'データ保存期間', sRaw: '生サンプル保存期間', sEditable: 'ターゲット編集', yes: '可', no: '不可（読み取り専用）',
+    colOrigin: '取得元', oSynced: 'リーダー', oLocal: 'このホスト', pause: '計測を止める', saveLocal: 'このホストに複製', resume: '再開',
+    confirmStop: '「{0}」の計測をこのホストだけで止めますか？\nリーダーと他のノードは計測を続けます。再開するとリーダーの現在の設定で続きます。',
+    saveLocalHint: '「{0}」の設定を入れました。名前を変えてこのホストのターゲットとして追加し、リーダーから来たほうを止めてください。',
+    stoppedTitle: 'このホストで止めたターゲット', stoppedHint: 'リーダーから来たターゲットを、このホストだけで止めています。リーダーでの変更は再開したときに反映されます。',
+    clashTitle: 'このホストで反映されていないターゲット', clashHint: 'リーダーのこれらのターゲットはこのホストでは計測していません。名前が重なるとこのホストのターゲットが優先されます。どちらかの名前を変えると次の同期で反映されます。',
+    clTitle: 'クラスター', clRole: '役割', rStandalone: '単独', rLeader: 'リーダー', rFollower: 'フォロワー',
+    clRevision: '設定リビジョン', clNodes: 'ノード', clNodesOf: '{0} / {1}（リーダーを含む）', clLeader: 'リーダー', clName: 'ノード名',
+    clApplied: '適用済みリビジョン', clSync: '最終同期', clError: '同期エラー', never: 'なし', ago: '{0} 前',
+    clHintStandalone: '単独で動いています。--leader で起動するとクラスターのリーダーになり、他の fogping は --join で参加します。詳しくは docs/CLUSTER.md。',
+    clLeaveBtn: "クラスターから抜ける", clSyncedKeep: "同期したターゲットをこのホストのものとして残す", clSyncedStop: "同期したターゲットの計測を止める", confirmLeave: "クラスターから抜けますか？このホストは単独に戻ります。", clStopLead: "リーダーをやめる", confirmStopLead: "リーダーをやめますか？参加中のノードは最後に受け取ったターゲットを計測し続けます。", clLeftNote: "抜けました。リーダーの管理者にノード「{0}」の取り消しを依頼してください。",
+    clSetupHint: "単独で動いています。ここでこのホストをリーダーにするか、参加コードで既存のリーダーに参加できます。コマンドでの方法は docs/CLUSTER.md。", clMakeLeader: "このホストをリーダーにする", confirmLeader: "このホストをクラスターのリーダーにしますか？再起動後もリーダーのままです。", clJoinTitle: "既存のリーダーに参加", phLeader: "リーダーのアドレス（例 https://leader:8518）", phCode: "参加コード", phNode: "このホストの名前（任意）", clJoinBtn: "参加", codeWeb: "または参加するホストの Web 画面で：設定 → クラスター → 既存のリーダーに参加。このページのアドレスと参加コードを入力：",
+    clHintLeader: '登録なしのクラスターは {0} ノード（リーダーを含む）までです。{1} 台目の参加は断られ、参加済みのノードには影響しません。',
+    clHintFollower: '同期されたターゲットはこのホストで止められますが、変更はできません。離脱：fogping --leave=keep（このホストのターゲットにする）か --leave=stop（計測を止める）。',
+    colNode: 'ノード', colVersion: 'バージョン', colSeen: '最終接続', colConfig: '設定', upToDate: '最新', behind: '遅れ · リビジョン {0}',
+    revoked: '失効', revoke: '失効させる', confirmRevoke: 'ノード「{0}」を失効させますか？\nトークンはすぐ無効になり、ノードは最後に受け取った設定で計測を続けます。',
+    clash_local: 'このホストに同じ名前のターゲットがあります', clash_synced: '同期された別のターゲットがこの名前を使っています', clash_stopped: 'この名前はこのホストで止めたターゲットのものです', clash_deleted: 'この名前はこのホストで削除したターゲットのものです',
+    waiting: '初回の同期待ち', justNow: 'たった今',
+    codeTTL: '有効期間', codeUses: '参加回数', codeMake: '参加コードを作る',
+    codeOnce: '参加コードは今回だけ表示されます。{0} まで有効、{1} 回参加できます。参加するマシンで実行してください：',
+    themeDusk: '夕暮れ', tabGeneral: '一般', tabCoffee: 'Buy me a coffee', tabStyle: 'スタイルとブランド',
+    styleTitle: '画面スタイル', styleHint: 'テーマはこのブラウザにのみ保存されます。', styleLocked: '「夕暮れ」テーマは登録版の機能です。',
+    brandLocked: 'ヘッダーとフッターのカスタマイズは登録版の機能です。',
+    logoTitle: 'ロゴ', logoHint: '上部バーの FOGPING ロゴを置き換えます。PNG・JPEG・GIF、256 KB まで。推奨の高さは 48 ピクセルです。',
+    logoLocked: '独自ロゴは登録版の機能です。未登録時は FOGPING ロゴを表示します。', logoNone: '未設定（FOGPING ロゴ）',
+    logoUpload: 'アップロード', logoRemove: '削除', logoBig: '256 KB を超えています。',
+    regTitle: '登録', regStatus: '状態', regNone: '未登録', regActive: '登録済み', regExpiredS: '期限切れ', regTo: '登録先',
+    regNodes: 'クラスターのノード上限', regId: '登録番号', regExpires: '有効期限', regNever: '無期限', regProblem: '問題',
+    regHint: '登録版では、4 ノード以上のクラスター、「夕暮れ」テーマ、独自ロゴとヘッダー・フッターが使え、「Buy me a coffee」タブは「スタイルとブランド」になります。単独での利用に登録は不要です。',
+    regUnavailable: 'このビルドには登録用の公開鍵が含まれていないため、登録できません。',
+    regKeyLabel: '登録キー', regKeyPh: '登録キーを貼り付けてください（FPK1. で始まる 1 行）', regInstall: '登録', regRemove: '登録キーを削除',
+    regConfirmRemove: '登録キーを削除しますか？\n参加済みのノードは動作を続けます。新規参加は未登録の上限（3 ノード）で数えられ、「夕暮れ」テーマと独自ロゴ、ヘッダー・フッターは無効になります。',
+    regReplace: '登録キーを入れ替える…', clHintLeaderReg: '登録キーにより、クラスターは {0} ノード（リーダーを含む）まで使えます。',
+    regDone: '{0} に登録しました。',
+    brandTitle: 'ヘッダーとフッター', brandHint: 'すべてのページの上と下に表示されます。テキストのみ。', brandHead: 'ヘッダー', brandFoot: 'フッター', brandSaved: '保存しました。',
+    recordOnly: 'FOGPING は異常を画面とログに記録するだけで、通知はしません。アラートが必要なときは Zabbix がデータを取得して行います。',
+  },
+  en: {
+    skip: 'Skip to content', search: 'Search', searchPh: 'Search targets, addresses, groups', language: 'Language',
+    run: 'Probing', runBad: 'Connection lost', runRefused: 'Access refused', navDash: 'Dashboard', navTargets: 'Targets', navSites: 'Sites', navAnom: 'Anomalies', navSettings: 'Settings', logout: 'Log out',
+    sitesSum: '{0} site(s)', colSite: 'Site', colRole: 'Role', colVer: 'Version', colLastReport: 'Last report', roleLeader: 'Leader', roleFollower: 'Follower', roleNone: 'Standalone',
+    siteSelf: 'This host', site_online: 'Online', site_delayed: 'Delayed', site_offline: 'Offline',
+    otherNodes: 'Other nodes', peersLoading: 'Loading other sites…', peersNone: 'No other sites available',
+    peersNoTarget: 'This site does not have or report this target', peersOffline: 'No data · offline',
+    footTargets: 'Targets', footRetention: 'Kept', days: '{0} days', range: 'Time range', lgMedian: 'median', lgLoss: 'loss',
+    dashSum: '{0} targets · last {1} · updated {2}', dashSumAnom: '{0} targets, {3} anomalous · last {1} · updated {2}',
+    noTargets: 'No targets yet.', noTargetsEdit: 'No targets yet. Add one on the Targets page.', noMatch: 'No target matches "{0}".',
+    st_ok: 'OK', st_jitter: 'Jitter', st_loss: 'Loss', st_down: 'Down', st_nodata: 'No data', probeErr: 'Cannot probe',
+    loading: 'Loading', noData: 'No data in this period', unreachable: 'No reply · unreachable', fetchFail: 'Could not load: {0}',
+    chartLabel: '{0}, latency distribution over the last {1}',
+    mP50: 'p50 · last 5 min', mP95: 'p95', mJitter: 'Jitter', mLoss: 'Loss', mAvail: 'Availability · 30 d',
+    sWin: 'this period {0}', sBase: 'baseline {0} · 30 d', sJitter: 'mean gap between replies', sBursts: '{0} bursts', sAvail: 'by packets delivered',
+    edit: 'Edit', events: 'Anomalies', config: 'Probe settings', noEvents: 'No anomalies in this period.',
+    colStart: 'Start', colStatus: 'Status', colWhat: 'What', colDur: 'Duration', ongoing: 'ongoing',
+    evLoss: 'loss in {0} rounds in a row, worst {1}%', evLossNow: 'loss in {0} rounds in a row, worst {1}%, now {2}%',
+    evDown: 'no reply in {0} rounds in a row', evJitter: 'p50 {0}, {1}σ above baseline',
+    cAddr: 'Address', cProto: 'Protocol', cProbe: 'Probe', cGroup: 'Group', cRule: 'Anomaly rules',
+    probeEvery: 'every {0} s · {1}', rule: 'latest round got no reply = down; loss in 3 rounds in a row = loss; p95 or jitter 3.5σ above the last 4 hours = jitter',
+    anomSum: 'Targets in an anomalous state now. FOGPING records, it does not notify.', anomNone: 'All targets are healthy.',
+    colTarget: 'Target', colAddr: 'Address', colLoss: 'Loss', colBursts: 'Bursts', colName: 'Name', colType: 'Protocol', colGroup: 'Group', colInterval: 'Interval',
+    tgtSum: '{0} targets', tgtSumLocal: '{0} targets (this host)', export: 'Export', import: 'Import…', readOnly: 'Read-only: start fogping with --edit to add, change or remove targets.',
+    phHost: 'host or IP', phPort: 'port', phName: 'name (optional)', phGroup: 'group (optional)', phPace: 'Pace', phIv: 'Interval in seconds (overrides pace)', phIvShort: 'interval (s)',
+    optional: ' (optional)', add: 'Add', save: 'Save', cancel: 'Cancel', del: 'Delete', fromPace: ' (pace)',
+    confirmDel: 'Stop probing "{0}"?\nIts history is kept and resumes if a target of the same name is added again.',
+    dropHint: 'Drop a .json file on this card to import it.',
+    ieWarn: 'Importing makes this host probe every address listed below. Only import files you trust.', ieAdd: '{0} to add', ieSkip: '{0} skipped', ieInvalid: '{0} invalid',
+    ieStAdd: '+ add', ieStSkip: 'skip', ieStInvalid: '✕ invalid', ieRestore: 'restores the history of a deleted target with this name', ieExists: 'a target with this name already exists', ieDupe: 'same name earlier in this file',
+    ieConfirm: 'Import {0} targets', ieNothing: 'Nothing to import', ieTooBig: 'The file is larger than 1 MB.', ieFailed: 'Import failed:', ieDone: 'Imported {0} targets.',
+    setView: 'This browser', setTheme: 'Theme', themeLight: 'Light', themeDark: 'Dark', setServer: 'This instance',
+    sVersion: 'Version', sRetention: 'Data kept', sRaw: 'Raw samples kept', sEditable: 'Targets editable', yes: 'yes', no: 'no (read-only)',
+    colOrigin: 'Source', oSynced: 'leader', oLocal: 'this host', pause: 'Pause probing', saveLocal: 'Save as local', resume: 'Resume',
+    confirmStop: 'Pause probing "{0}" on this host only?\nThe leader and the other nodes go on probing it. Resumed, it continues with the leader\'s current settings.',
+    saveLocalHint: 'Prefilled with the settings of "{0}". Rename it, add it as a local target, then pause the synced one.',
+    stoppedTitle: 'Paused on this host', stoppedHint: 'These targets come from the leader and are paused here only. Changes the leader makes to them apply when they are resumed.',
+    clashTitle: 'Not synced here', clashHint: 'These leader targets are not probed on this host. On a name clash the local target takes precedence; renaming either resolves it at the next sync.',
+    clTitle: 'Cluster', clRole: 'Role', rStandalone: 'standalone', rLeader: 'leader', rFollower: 'follower',
+    clRevision: 'Configuration revision', clNodes: 'Nodes', clNodesOf: '{0} / {1} (leader included)', clLeader: 'Leader', clName: 'Node name',
+    clApplied: 'Applied revision', clSync: 'Last sync', clError: 'Sync error', never: 'never', ago: '{0} ago',
+    clHintStandalone: 'Standalone. Start with --leader to lead a cluster; other instances join with --join. See docs/CLUSTER.md.',
+    clLeaveBtn: "Leave the cluster", clSyncedKeep: "Keep synced targets as local ones", clSyncedStop: "Stop the synced targets", confirmLeave: "Leave the cluster? This host becomes standalone.", clStopLead: "Stop leading", confirmStopLead: "Stop leading? Joined nodes keep probing the targets they last received.", clLeftNote: "Left. Ask the leader's admin to revoke node \"{0}\".",
+    clSetupHint: "Standalone. Make this host the leader here, or join an existing leader with a join code. The command-line way is in docs/CLUSTER.md.", clMakeLeader: "Make this host the leader", confirmLeader: "Make this host the cluster leader? It stays the leader after restarts.", clJoinTitle: "Join an existing leader", phLeader: "Leader address, e.g. https://leader:8518", phCode: "Join code", phNode: "This host's name (optional)", clJoinBtn: "Join", codeWeb: "Or in the joining host's web UI: Settings → Cluster → Join an existing leader, with this page's address and the code:",
+    clHintLeader: 'Unregistered clusters are limited to {0} nodes, the leader included. A join as node {1} is refused; nodes already joined are unaffected.',
+    clHintFollower: 'Synced targets can be paused here but not changed. To leave: fogping --leave=keep (they become local targets) or --leave=stop (they stop being probed).',
+    colNode: 'Node', colVersion: 'Version', colSeen: 'Last seen', colConfig: 'Configuration', upToDate: 'up to date', behind: 'behind · revision {0}',
+    revoked: 'revoked', revoke: 'Revoke', confirmRevoke: 'Revoke node "{0}"?\nIts token is invalidated immediately; it continues probing with the last configuration it received.',
+    clash_local: 'a local target here has this name', clash_synced: 'another synced target here has this name', clash_stopped: 'the name belongs to a target paused here', clash_deleted: 'the name belongs to a deleted target here',
+    waiting: 'waiting for its first sync', justNow: 'just now',
+    codeTTL: 'Valid for', codeUses: 'Joins', codeMake: 'Make a join code',
+    codeOnce: 'The join code is shown this once. Valid until {0}, for {1} join(s). On the host that joins, run:',
+    themeDusk: 'Dusk', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Style and branding',
+    styleTitle: 'Page style', styleHint: 'The theme is stored in this browser only.', styleLocked: 'The Dusk theme is a registered feature.',
+    brandLocked: 'A custom header and footer are registered features.',
+    logoTitle: 'Logo', logoHint: 'Replaces the FOGPING wordmark in the top bar. PNG, JPEG or GIF, up to 256 KB; 48 pixels high is recommended.',
+    logoLocked: 'A custom logo is a registered feature; unregistered, the FOGPING wordmark is shown.', logoNone: 'Not set (FOGPING wordmark)',
+    logoUpload: 'Upload', logoRemove: 'Remove', logoBig: 'The file is larger than 256 KB.',
+    regTitle: 'Registration', regStatus: 'Status', regNone: 'not registered', regActive: 'registered', regExpiredS: 'expired', regTo: 'Registered to',
+    regNodes: 'Cluster node limit', regId: 'Key id', regExpires: 'Valid until', regNever: 'no expiry', regProblem: 'Problem',
+    regHint: 'Registration enables clusters beyond 3 nodes, the Dusk theme, and a custom logo, header and footer; the Buy me a coffee tab becomes Style and branding. A single host needs no registration.',
+    regUnavailable: 'This build carries no registration public key and cannot be registered.',
+    regKeyLabel: 'Registration key', regKeyPh: 'Paste the registration key (a single line starting with FPK1.)', regInstall: 'Register', regRemove: 'Remove the key',
+    regConfirmRemove: 'Remove the registration key?\nJoined nodes keep running; new joins count against the unregistered limit (3 nodes). The Dusk theme and the custom logo, header and footer are turned off.',
+    regReplace: 'Replace the key…', clHintLeaderReg: 'The registration key allows up to {0} nodes, the leader included.',
+    regDone: 'Registered to {0}.',
+    brandTitle: 'Header and footer', brandHint: 'Shown as plain text at the top and bottom of every page.', brandHead: 'Header', brandFoot: 'Footer', brandSaved: 'Saved.',
+    recordOnly: 'FOGPING records anomalies in the interface and its log; it sends no notifications. For alerting, have Zabbix pull the data.',
+  },
+  es: {
+    skip: 'Saltar al contenido', search: 'Buscar', searchPh: 'Buscar objetivos, direcciones, grupos', language: 'Idioma',
+    run: 'Sondeando', runBad: 'Conexión perdida', runRefused: 'Acceso rechazado', navDash: 'Panel', navTargets: 'Objetivos', navSites: 'Sitios', navAnom: 'Anomalías', navSettings: 'Ajustes', logout: 'Cerrar sesión',
+    sitesSum: '{0} sitio(s)', colSite: 'Sitio', colRole: 'Rol', colVer: 'Versión', colLastReport: 'Último informe', roleLeader: 'Líder', roleFollower: 'Seguidor', roleNone: 'Independiente',
+    siteSelf: 'Este equipo', site_online: 'En línea', site_delayed: 'Retrasado', site_offline: 'Sin conexión',
+    otherNodes: 'Otros nodos', peersLoading: 'Cargando otros sitios…', peersNone: 'No hay otros sitios disponibles',
+    peersNoTarget: 'Este sitio no tiene ni informa de este objetivo', peersOffline: 'Sin datos · sin conexión',
+    footTargets: 'Objetivos', footRetention: 'Conservado', days: '{0} días', range: 'Intervalo de tiempo', lgMedian: 'mediana', lgLoss: 'pérdida',
+    dashSum: '{0} objetivos · últimos {1} · actualizado {2}', dashSumAnom: '{0} objetivos, {3} con anomalías · últimos {1} · actualizado {2}',
+    noTargets: 'Aún no hay objetivos.', noTargetsEdit: 'Aún no hay objetivos. Añade uno en la página de Objetivos.', noMatch: 'Ningún objetivo coincide con "{0}".',
+    st_ok: 'OK', st_jitter: 'Jitter', st_loss: 'Pérdida', st_down: 'Caído', st_nodata: 'Sin datos', probeErr: 'No se puede sondear',
+    loading: 'Cargando', noData: 'Sin datos en este periodo', unreachable: 'Sin respuesta · inalcanzable', fetchFail: 'No se pudo cargar: {0}',
+    chartLabel: '{0}, distribución de latencia en los últimos {1}',
+    mP50: 'p50 · últimos 5 min', mP95: 'p95', mJitter: 'Jitter', mLoss: 'Pérdida', mAvail: 'Disponibilidad · 30 d',
+    sWin: 'este periodo {0}', sBase: 'referencia {0} · 30 d', sJitter: 'intervalo medio entre respuestas', sBursts: '{0} ráfagas', sAvail: 'por paquetes entregados',
+    edit: 'Editar', events: 'Anomalías', config: 'Ajustes de sondeo', noEvents: 'Sin anomalías en este periodo.',
+    colStart: 'Inicio', colStatus: 'Estado', colWhat: 'Qué', colDur: 'Duración', ongoing: 'en curso',
+    evLoss: 'pérdida en {0} rondas seguidas, peor {1}%', evLossNow: 'pérdida en {0} rondas seguidas, peor {1}%, ahora {2}%',
+    evDown: 'sin respuesta en {0} rondas seguidas', evJitter: 'p50 {0}, {1}σ sobre la referencia',
+    cAddr: 'Dirección', cProto: 'Protocolo', cProbe: 'Sondeo', cGroup: 'Grupo', cRule: 'Reglas de anomalía',
+    probeEvery: 'cada {0} s · {1}', rule: 'última ronda sin respuesta = caído; pérdida en 3 rondas seguidas = pérdida; p95 o jitter 3,5σ sobre las últimas 4 horas = jitter',
+    anomSum: 'Objetivos en estado anómalo ahora. FOGPING registra, no notifica.', anomNone: 'Todos los objetivos están bien.',
+    colTarget: 'Objetivo', colAddr: 'Dirección', colLoss: 'Pérdida', colBursts: 'Ráfagas', colName: 'Nombre', colType: 'Protocolo', colGroup: 'Grupo', colInterval: 'Intervalo',
+    tgtSum: '{0} objetivos', tgtSumLocal: '{0} objetivos (este equipo)', export: 'Exportar', import: 'Importar…', readOnly: 'Solo lectura: arranca fogping con --edit para añadir, cambiar o eliminar objetivos.',
+    phHost: 'host o IP', phPort: 'puerto', phName: 'nombre (opcional)', phGroup: 'grupo (opcional)', phPace: 'Ritmo', phIv: 'Intervalo en segundos (sustituye al ritmo)', phIvShort: 'intervalo (s)',
+    optional: ' (opcional)', add: 'Añadir', save: 'Guardar', cancel: 'Cancelar', del: 'Eliminar', fromPace: ' (ritmo)',
+    confirmDel: '¿Dejar de sondear "{0}"?\nSu historial se conserva y se reanuda si se añade de nuevo un objetivo con el mismo nombre.',
+    dropHint: 'Suelta un archivo .json en esta tarjeta para importarlo.',
+    ieWarn: 'Al importar, este equipo sondeará cada dirección de la lista. Importa solo archivos de confianza.', ieAdd: '{0} por añadir', ieSkip: '{0} omitidos', ieInvalid: '{0} no válidos',
+    ieStAdd: '+ añadir', ieStSkip: 'omitir', ieStInvalid: '✕ no válido', ieRestore: 'restaura el historial de un objetivo eliminado con este nombre', ieExists: 'ya existe un objetivo con este nombre', ieDupe: 'mismo nombre antes en este archivo',
+    ieConfirm: 'Importar {0} objetivos', ieNothing: 'Nada que importar', ieTooBig: 'El archivo supera 1 MB.', ieFailed: 'La importación falló:', ieDone: 'Se importaron {0} objetivos.',
+    setView: 'Este navegador', setTheme: 'Tema', themeLight: 'Claro', themeDark: 'Oscuro', setServer: 'Esta instancia',
+    sVersion: 'Versión', sRetention: 'Datos conservados', sRaw: 'Muestras sin procesar conservadas', sEditable: 'Objetivos editables', yes: 'sí', no: 'no (solo lectura)',
+    colOrigin: 'Origen', oSynced: 'líder', oLocal: 'este equipo', pause: 'Pausar sondeo', saveLocal: 'Guardar como local', resume: 'Reanudar',
+    confirmStop: '¿Pausar el sondeo de "{0}" solo en este equipo?\nEl líder y los demás nodos seguirán sondeándolo. Al reanudarlo, continuará con los ajustes actuales del líder.',
+    saveLocalHint: 'Rellenado con los ajustes de "{0}". Cámbiale el nombre, añádelo como objetivo local y luego pausa el sincronizado.',
+    stoppedTitle: 'Pausados en este equipo', stoppedHint: 'Estos objetivos vienen del líder y están pausados solo aquí. Los cambios que haga el líder se aplicarán al reanudarlos.',
+    clashTitle: 'No sincronizados aquí', clashHint: 'Estos objetivos del líder no se sondean en este equipo. En un conflicto de nombre, el objetivo local tiene prioridad; renombrar cualquiera de los dos lo resuelve en la próxima sincronización.',
+    clTitle: 'Clúster', clRole: 'Rol', rStandalone: 'independiente', rLeader: 'líder', rFollower: 'seguidor',
+    clRevision: 'Revisión de configuración', clNodes: 'Nodos', clNodesOf: '{0} / {1} (líder incluido)', clLeader: 'Líder', clName: 'Nombre del nodo',
+    clApplied: 'Revisión aplicada', clSync: 'Última sincronización', clError: 'Error de sincronización', never: 'nunca', ago: 'hace {0}',
+    clHintStandalone: 'Independiente. Arranca con --leader para liderar un clúster; otras instancias se unen con --join. Ver docs/CLUSTER.md.',
+    clLeaveBtn: "Salir del clúster", clSyncedKeep: "Conservar los objetivos sincronizados como locales", clSyncedStop: "Detener los objetivos sincronizados", confirmLeave: "¿Salir del clúster? Este equipo vuelve a ser independiente.", clStopLead: "Dejar de ser líder", confirmStopLead: "¿Dejar de ser líder? Los nodos unidos siguen sondeando los objetivos que recibieron por última vez.", clLeftNote: "Hecho. Pide al administrador del líder que revoque el nodo «{0}».",
+    clSetupHint: "Independiente. Convierte este equipo en líder aquí, o únete a un líder existente con un código de unión. La vía por línea de comandos está en docs/CLUSTER.md.", clMakeLeader: "Convertir este equipo en líder", confirmLeader: "¿Convertir este equipo en líder del clúster? Seguirá siéndolo tras reiniciar.", clJoinTitle: "Unirse a un líder existente", phLeader: "Dirección del líder, p. ej. https://leader:8518", phCode: "Código de unión", phNode: "Nombre de este equipo (opcional)", clJoinBtn: "Unirse", codeWeb: "O en la interfaz web del equipo que se une: Ajustes → Clúster → Unirse a un líder existente, con la dirección de esta página y el código:",
+    clHintLeader: 'Los clústeres sin registrar están limitados a {0} nodos, líder incluido. Una unión como nodo {1} se rechaza; los nodos ya unidos no se ven afectados.',
+    clHintFollower: 'Los objetivos sincronizados se pueden pausar aquí, pero no cambiar. Para salir: fogping --leave=keep (se vuelven locales) o --leave=stop (dejan de sondearse).',
+    colNode: 'Nodo', colVersion: 'Versión', colSeen: 'Visto por última vez', colConfig: 'Configuración', upToDate: 'al día', behind: 'atrasado · revisión {0}',
+    revoked: 'revocado', revoke: 'Revocar', confirmRevoke: '¿Revocar el nodo "{0}"?\nSu token se invalida de inmediato; seguirá sondeando con la última configuración recibida.',
+    clash_local: 'un objetivo local aquí tiene este nombre', clash_synced: 'otro objetivo sincronizado aquí tiene este nombre', clash_stopped: 'el nombre pertenece a un objetivo pausado aquí', clash_deleted: 'el nombre pertenece a un objetivo eliminado aquí',
+    waiting: 'esperando su primera sincronización', justNow: 'ahora mismo',
+    codeTTL: 'Válido durante', codeUses: 'Uniones', codeMake: 'Crear un código de unión',
+    codeOnce: 'El código de unión se muestra solo esta vez. Válido hasta {0}, para {1} unión(es). En el equipo que se une, ejecuta:',
+    themeDusk: 'Atardecer', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Estilo y marca',
+    styleTitle: 'Estilo de página', styleHint: 'El tema se guarda solo en este navegador.', styleLocked: 'El tema Atardecer es una función registrada.',
+    brandLocked: 'Un encabezado y un pie personalizados son funciones registradas.',
+    logoTitle: 'Logotipo', logoHint: 'Sustituye el logotipo FOGPING de la barra superior. PNG, JPEG o GIF, hasta 256 KB; se recomiendan 48 píxeles de alto.',
+    logoLocked: 'Un logotipo personalizado es una función registrada; sin registrar, se muestra el logotipo FOGPING.', logoNone: 'No definido (logotipo FOGPING)',
+    logoUpload: 'Subir', logoRemove: 'Quitar', logoBig: 'El archivo supera 256 KB.',
+    regTitle: 'Registro', regStatus: 'Estado', regNone: 'sin registrar', regActive: 'registrado', regExpiredS: 'caducado', regTo: 'Registrado a',
+    regNodes: 'Límite de nodos del clúster', regId: 'Id. de clave', regExpires: 'Válido hasta', regNever: 'sin caducidad', regProblem: 'Problema',
+    regHint: 'El registro habilita clústeres de más de 3 nodos, el tema Atardecer y un logotipo, encabezado y pie personalizados; la pestaña Buy me a coffee pasa a ser Estilo y marca. Un solo equipo no necesita registro.',
+    regUnavailable: 'Esta compilación no lleva clave pública de registro y no puede registrarse.',
+    regKeyLabel: 'Clave de registro', regKeyPh: 'Pega la clave de registro (una sola línea que empieza por FPK1.)', regInstall: 'Registrar', regRemove: 'Quitar la clave',
+    regConfirmRemove: '¿Quitar la clave de registro?\nLos nodos unidos seguirán funcionando; las nuevas uniones cuentan contra el límite sin registrar (3 nodos). El tema Atardecer y el logotipo, encabezado y pie personalizados se desactivan.',
+    regReplace: 'Sustituir la clave…', clHintLeaderReg: 'La clave de registro permite hasta {0} nodos, líder incluido.',
+    regDone: 'Registrado a {0}.',
+    brandTitle: 'Encabezado y pie', brandHint: 'Se muestran como texto sin formato arriba y abajo de cada página.', brandHead: 'Encabezado', brandFoot: 'Pie', brandSaved: 'Guardado.',
+    recordOnly: 'FOGPING registra las anomalías en la interfaz y en su registro; no envía notificaciones. Para alertas, haz que Zabbix extraiga los datos.',
+  },
+  ar: {
+    skip: 'تخطَّ إلى المحتوى', search: 'بحث', searchPh: 'ابحث عن أهداف أو عناوين أو مجموعات', language: 'اللغة',
+    run: 'جارٍ القياس', runBad: 'انقطع الاتصال', runRefused: 'تم رفض الوصول', navDash: 'لوحة المعلومات', navTargets: 'الأهداف', navSites: 'المواقع', navAnom: 'الحالات الشاذة', navSettings: 'الإعدادات', logout: 'تسجيل الخروج',
+    sitesSum: '{0} موقع', colSite: 'الموقع', colRole: 'الدور', colVer: 'الإصدار', colLastReport: 'آخر تقرير', roleLeader: 'القائد', roleFollower: 'تابع', roleNone: 'مستقل',
+    siteSelf: 'هذا المضيف', site_online: 'متصل', site_delayed: 'متأخر', site_offline: 'غير متصل',
+    otherNodes: 'عقد أخرى', peersLoading: 'جارٍ تحميل المواقع الأخرى…', peersNone: 'لا توجد مواقع أخرى',
+    peersNoTarget: 'هذا الموقع لا يملك هذا الهدف ولا يُبلغ عنه', peersOffline: 'لا بيانات · غير متصل',
+    footTargets: 'الأهداف', footRetention: 'المحفوظ', days: '{0} يوم', range: 'النطاق الزمني', lgMedian: 'الوسيط', lgLoss: 'الفقد',
+    dashSum: '{0} هدف · آخر {1} · حُدِّث {2}', dashSumAnom: '{0} هدف، {3} شاذ · آخر {1} · حُدِّث {2}',
+    noTargets: 'لا أهداف بعد.', noTargetsEdit: 'لا أهداف بعد. أضف واحدًا من صفحة الأهداف.', noMatch: 'لا هدف يطابق "{0}".',
+    st_ok: 'سليم', st_jitter: 'اهتزاز', st_loss: 'فقد', st_down: 'متوقف', st_nodata: 'لا بيانات', probeErr: 'تعذّر القياس',
+    loading: 'جارٍ التحميل', noData: 'لا بيانات في هذه الفترة', unreachable: 'لا رد · لا يمكن الوصول', fetchFail: 'تعذّر التحميل: {0}',
+    chartLabel: '{0}، توزيع زمن الاستجابة خلال آخر {1}',
+    mP50: 'p50 · آخر 5 دقائق', mP95: 'p95', mJitter: 'الاهتزاز', mLoss: 'الفقد', mAvail: 'التوفر · 30 يومًا',
+    sWin: 'هذه الفترة {0}', sBase: 'الأساس {0} · 30 يومًا', sJitter: 'متوسط الفجوة بين الردود', sBursts: '{0} دفعة', sAvail: 'بحسب الحزم المسلَّمة',
+    edit: 'تحرير', events: 'الحالات الشاذة', config: 'إعدادات القياس', noEvents: 'لا حالات شاذة في هذه الفترة.',
+    colStart: 'البدء', colStatus: 'الحالة', colWhat: 'ماذا', colDur: 'المدة', ongoing: 'مستمر',
+    evLoss: 'فقد في {0} جولات متتالية، الأسوأ {1}%', evLossNow: 'فقد في {0} جولات متتالية، الأسوأ {1}%، الآن {2}%',
+    evDown: 'لا رد في {0} جولات متتالية', evJitter: 'p50 عند {0}، أي {1}σ فوق الأساس',
+    cAddr: 'العنوان', cProto: 'البروتوكول', cProbe: 'القياس', cGroup: 'المجموعة', cRule: 'قواعد الشذوذ',
+    probeEvery: 'كل {0} ث · {1}', rule: 'آخر جولة بلا رد = متوقف؛ فقد في 3 جولات متتالية = فقد؛ p95 أو الاهتزاز 3.5σ فوق آخر 4 ساعات = اهتزاز',
+    anomSum: 'أهداف في حالة شاذة الآن. FOGPING يسجّل ولا يُشعِر.', anomNone: 'كل الأهداف سليمة.',
+    colTarget: 'الهدف', colAddr: 'العنوان', colLoss: 'الفقد', colBursts: 'الدفعات', colName: 'الاسم', colType: 'البروتوكول', colGroup: 'المجموعة', colInterval: 'الفاصل',
+    tgtSum: '{0} هدف', tgtSumLocal: '{0} هدف (هذا المضيف)', export: 'تصدير', import: 'استيراد…', readOnly: 'للقراءة فقط: شغّل fogping مع --edit لإضافة الأهداف أو تغييرها أو حذفها.',
+    phHost: 'مضيف أو IP', phPort: 'المنفذ', phName: 'الاسم (اختياري)', phGroup: 'المجموعة (اختياري)', phPace: 'الإيقاع', phIv: 'الفاصل بالثواني (يتجاوز الإيقاع)', phIvShort: 'الفاصل (ث)',
+    optional: ' (اختياري)', add: 'إضافة', save: 'حفظ', cancel: 'إلغاء', del: 'حذف', fromPace: ' (إيقاع)',
+    confirmDel: 'إيقاف قياس "{0}"؟\nيُحفظ سجلّه ويُستأنف إذا أُضيف هدف بالاسم نفسه مجددًا.',
+    dropHint: 'أسقط ملف .json على هذه البطاقة لاستيراده.',
+    ieWarn: 'الاستيراد يجعل هذا المضيف يقيس كل عنوان مدرج أدناه. استورد فقط الملفات التي تثق بها.', ieAdd: '{0} للإضافة', ieSkip: '{0} تُخطّي', ieInvalid: '{0} غير صالح',
+    ieStAdd: '+ إضافة', ieStSkip: 'تخطٍّ', ieStInvalid: '✕ غير صالح', ieRestore: 'يستعيد سجلّ هدف محذوف بهذا الاسم', ieExists: 'يوجد هدف بهذا الاسم', ieDupe: 'الاسم نفسه سابقًا في هذا الملف',
+    ieConfirm: 'استيراد {0} هدف', ieNothing: 'لا شيء للاستيراد', ieTooBig: 'الملف أكبر من 1 MB.', ieFailed: 'فشل الاستيراد:', ieDone: 'استُورد {0} هدف.',
+    setView: 'هذا المتصفح', setTheme: 'المظهر', themeLight: 'فاتح', themeDark: 'داكن', setServer: 'هذه النسخة',
+    sVersion: 'الإصدار', sRetention: 'البيانات المحفوظة', sRaw: 'العينات الخام المحفوظة', sEditable: 'الأهداف قابلة للتحرير', yes: 'نعم', no: 'لا (للقراءة فقط)',
+    colOrigin: 'المصدر', oSynced: 'القائد', oLocal: 'هذا المضيف', pause: 'إيقاف القياس مؤقتًا', saveLocal: 'حفظ كمحلي', resume: 'استئناف',
+    confirmStop: 'إيقاف قياس "{0}" مؤقتًا على هذا المضيف فقط؟\nالقائد والعقد الأخرى تواصل قياسه. وعند الاستئناف يكمل بإعدادات القائد الحالية.',
+    saveLocalHint: 'مملوء مسبقًا بإعدادات "{0}". أعد تسميته، أضفه كهدف محلي، ثم أوقف المتزامَن مؤقتًا.',
+    stoppedTitle: 'موقوف مؤقتًا على هذا المضيف', stoppedHint: 'هذه الأهداف تأتي من القائد وموقوفة هنا فقط. تغييرات القائد عليها تُطبَّق عند استئنافها.',
+    clashTitle: 'غير متزامَن هنا', clashHint: 'أهداف القائد هذه لا تُقاس على هذا المضيف. عند تعارض الاسم يتقدّم الهدف المحلي؛ وإعادة تسمية أيٍّ منهما تحلّ الأمر عند المزامنة التالية.',
+    clTitle: 'المجموعة', clRole: 'الدور', rStandalone: 'مستقل', rLeader: 'قائد', rFollower: 'تابع',
+    clRevision: 'مراجعة الإعدادات', clNodes: 'العقد', clNodesOf: '{0} / {1} (شاملًا القائد)', clLeader: 'القائد', clName: 'اسم العقدة',
+    clApplied: 'المراجعة المطبَّقة', clSync: 'آخر مزامنة', clError: 'خطأ مزامنة', never: 'أبدًا', ago: 'قبل {0}',
+    clHintStandalone: 'مستقل. شغّل مع --leader لقيادة مجموعة؛ والنسخ الأخرى تنضم بـ --join. انظر docs/CLUSTER.md.',
+    clLeaveBtn: "مغادرة المجموعة", clSyncedKeep: "الإبقاء على الأهداف المتزامنة كأهداف محلية", clSyncedStop: "إيقاف الأهداف المتزامنة", confirmLeave: "مغادرة المجموعة؟ يعود هذا المضيف مستقلًا.", clStopLead: "التوقف عن القيادة", confirmStopLead: "التوقف عن القيادة؟ تواصل العقد المنضمة فحص آخر أهداف استلمتها.", clLeftNote: "تمت المغادرة. اطلب من مسؤول القائد إلغاء العقدة «{0}».",
+    clSetupHint: "مستقل. اجعل هذا المضيف قائدًا هنا، أو انضم إلى قائد موجود برمز انضمام. طريقة سطر الأوامر في docs/CLUSTER.md.", clMakeLeader: "اجعل هذا المضيف القائد", confirmLeader: "جعل هذا المضيف قائد المجموعة؟ يبقى قائدًا بعد إعادة التشغيل.", clJoinTitle: "الانضمام إلى قائد موجود", phLeader: "عنوان القائد، مثل https://leader:8518", phCode: "رمز الانضمام", phNode: "اسم هذا المضيف (اختياري)", clJoinBtn: "انضمام", codeWeb: "أو من واجهة الويب للمضيف المنضم: الإعدادات ← المجموعة ← الانضمام إلى قائد موجود، بعنوان هذه الصفحة والرمز:",
+    clHintLeader: 'المجموعات غير المسجّلة محدودة بـ {0} عقدة شاملًا القائد. الانضمام كعقدة {1} يُرفض؛ والعقد المنضمّة أصلًا لا تتأثر.',
+    clHintFollower: 'الأهداف المتزامَنة يمكن إيقافها هنا مؤقتًا لا تغييرها. للمغادرة: fogping --leave=keep (تصبح أهدافًا محلية) أو --leave=stop (يتوقف قياسها).',
+    colNode: 'العقدة', colVersion: 'الإصدار', colSeen: 'آخر ظهور', colConfig: 'الإعدادات', upToDate: 'محدَّث', behind: 'متأخر · المراجعة {0}',
+    revoked: 'ملغى', revoke: 'إلغاء', confirmRevoke: 'إلغاء العقدة "{0}"؟\nيُبطَل رمزها فورًا؛ وتواصل القياس بآخر إعدادات تلقّتها.',
+    clash_local: 'هدف محلي هنا يحمل هذا الاسم', clash_synced: 'هدف متزامَن آخر هنا يحمل هذا الاسم', clash_stopped: 'الاسم يخصّ هدفًا موقوفًا هنا', clash_deleted: 'الاسم يخصّ هدفًا محذوفًا هنا',
+    waiting: 'بانتظار أول مزامنة', justNow: 'الآن',
+    codeTTL: 'صالح لمدة', codeUses: 'الانضمامات', codeMake: 'إنشاء رمز انضمام',
+    codeOnce: 'يُعرض رمز الانضمام هذه المرة فقط. صالح حتى {0}، لعدد {1} انضمام. على المضيف المنضمّ شغّل:',
+    themeDusk: 'الغسق', tabGeneral: 'عام', tabCoffee: 'Buy me a coffee', tabStyle: 'الأسلوب والهوية',
+    styleTitle: 'أسلوب الصفحة', styleHint: 'يُحفظ المظهر في هذا المتصفح فقط.', styleLocked: 'مظهر الغسق ميزة للمسجّلين.',
+    brandLocked: 'الترويسة والتذييل المخصصان من مزايا التسجيل.',
+    logoTitle: 'الشعار', logoHint: 'يستبدل شعار FOGPING في الشريط العلوي. PNG أو JPEG أو GIF، حتى 256 KB؛ ويُنصح بارتفاع 48 بكسل.',
+    logoLocked: 'الشعار المخصص ميزة للمسجّلين؛ ودون تسجيل يظهر شعار FOGPING.', logoNone: 'غير معيَّن (شعار FOGPING)',
+    logoUpload: 'رفع', logoRemove: 'إزالة', logoBig: 'الملف أكبر من 256 KB.',
+    regTitle: 'التسجيل', regStatus: 'الحالة', regNone: 'غير مسجّل', regActive: 'مسجّل', regExpiredS: 'منتهٍ', regTo: 'مسجّل باسم',
+    regNodes: 'حدّ عقد المجموعة', regId: 'معرّف المفتاح', regExpires: 'صالح حتى', regNever: 'بلا انتهاء', regProblem: 'مشكلة',
+    regHint: 'التسجيل يتيح مجموعات بأكثر من 3 عقد، ومظهر الغسق، وشعارًا وترويسة وتذييلًا مخصصًا؛ ويصبح تبويب Buy me a coffee هو الأسلوب والهوية. المضيف الواحد لا يحتاج تسجيلًا.',
+    regUnavailable: 'هذه النسخة لا تحمل مفتاح تسجيل عامًا ولا يمكن تسجيلها.',
+    regKeyLabel: 'مفتاح التسجيل', regKeyPh: 'الصق مفتاح التسجيل (سطر واحد يبدأ بـ FPK1.)', regInstall: 'تسجيل', regRemove: 'إزالة المفتاح',
+    regConfirmRemove: 'إزالة مفتاح التسجيل؟\nالعقد المنضمّة تواصل العمل؛ والانضمامات الجديدة تُحسب ضمن حدّ غير المسجّلين (3 عقد). ويُعطَّل مظهر الغسق والشعار والترويسة والتذييل المخصص.',
+    regReplace: 'استبدال المفتاح…', clHintLeaderReg: 'مفتاح التسجيل يسمح حتى {0} عقدة شاملًا القائد.',
+    regDone: 'سُجِّل باسم {0}.',
+    brandTitle: 'الترويسة والتذييل', brandHint: 'يظهران كنص عادي أعلى كل صفحة وأسفلها.', brandHead: 'الترويسة', brandFoot: 'التذييل', brandSaved: 'حُفظ.',
+    recordOnly: 'FOGPING يسجّل الحالات الشاذة في الواجهة وسجلّه؛ ولا يرسل إشعارات. للتنبيه، اجعل Zabbix يجلب البيانات.',
+  },
+  fr: {
+    skip: 'Aller au contenu', search: 'Rechercher', searchPh: 'Cibles, adresses, groupes', language: 'Langue',
+    run: 'Mesure en cours', runBad: 'Connexion perdue', runRefused: 'Accès refusé', navDash: 'Tableau de bord', navTargets: 'Cibles', navSites: 'Sites', navAnom: 'Anomalies', navSettings: 'Réglages', logout: 'Se déconnecter',
+    sitesSum: '{0} site(s)', colSite: 'Site', colRole: 'Rôle', colVer: 'Version', colLastReport: 'Dernier rapport', roleLeader: 'Leader', roleFollower: 'Suiveur', roleNone: 'Autonome',
+    siteSelf: 'Cet hôte', site_online: 'En ligne', site_delayed: 'En retard', site_offline: 'Hors ligne',
+    otherNodes: 'Autres nœuds', peersLoading: 'Chargement des autres sites…', peersNone: 'Aucun autre site',
+    peersNoTarget: 'Ce site n’a pas cette cible et ne la rapporte pas', peersOffline: 'Aucune donnée · hors ligne',
+    footTargets: 'Cibles', footRetention: 'Conservé', days: '{0} jours', range: 'Période', lgMedian: 'médiane', lgLoss: 'perte',
+    dashSum: '{0} cibles · dernier {1} · maj {2}', dashSumAnom: '{0} cibles, {3} en anomalie · dernier {1} · maj {2}',
+    noTargets: 'Aucune cible.', noTargetsEdit: 'Aucune cible. Ajoutez-en une sur la page Cibles.', noMatch: 'Aucune cible ne correspond à « {0} ».',
+    st_ok: 'OK', st_jitter: 'Gigue', st_loss: 'Perte', st_down: 'Hors service', st_nodata: 'Sans données', probeErr: 'Mesure impossible',
+    loading: 'Chargement', noData: 'Aucune donnée sur cette période', unreachable: 'Sans réponse · injoignable', fetchFail: 'Chargement impossible : {0}',
+    chartLabel: '{0}, répartition de la latence sur {1}',
+    mP50: 'p50 · 5 dernières min', mP95: 'p95', mJitter: 'Gigue', mLoss: 'Perte', mAvail: 'Disponibilité · 30 j',
+    sWin: 'cette période {0}', sBase: 'référence {0} · 30 j', sJitter: 'écart moyen entre réponses', sBursts: '{0} rafales', sAvail: 'selon les paquets livrés',
+    edit: 'Modifier', events: 'Anomalies', config: 'Réglages de mesure', noEvents: 'Aucune anomalie sur cette période.',
+    colStart: 'Début', colStatus: 'État', colWhat: 'Quoi', colDur: 'Durée', ongoing: 'en cours',
+    evLoss: 'perte sur {0} tours de suite, pire {1} %', evLossNow: 'perte sur {0} tours de suite, pire {1} %, actuel {2} %',
+    evDown: 'sans réponse sur {0} tours de suite', evJitter: 'p50 {0}, {1}σ au-dessus de la référence',
+    cAddr: 'Adresse', cProto: 'Protocole', cProbe: 'Mesure', cGroup: 'Groupe', cRule: 'Règles d’anomalie',
+    probeEvery: 'toutes les {0} s · {1}', rule: 'dernier tour sans réponse = hors service ; perte sur 3 tours de suite = perte ; p95 ou gigue 3,5σ au-dessus des 4 dernières heures = gigue',
+    anomSum: 'Cibles en anomalie actuellement. FOGPING enregistre, il ne notifie pas.', anomNone: 'Toutes les cibles sont saines.',
+    colTarget: 'Cible', colAddr: 'Adresse', colLoss: 'Perte', colBursts: 'Rafales', colName: 'Nom', colType: 'Protocole', colGroup: 'Groupe', colInterval: 'Intervalle',
+    tgtSum: '{0} cibles', tgtSumLocal: '{0} cibles (cet hôte)', export: 'Exporter', import: 'Importer…', readOnly: 'Lecture seule : lancez fogping avec --edit pour ajouter, modifier ou supprimer des cibles.',
+    phHost: 'hôte ou IP', phPort: 'port', phName: 'nom (facultatif)', phGroup: 'groupe (facultatif)', phPace: 'Rythme', phIv: 'Intervalle en secondes (remplace le rythme)', phIvShort: 'intervalle (s)',
+    optional: ' (facultatif)', add: 'Ajouter', save: 'Enregistrer', cancel: 'Annuler', del: 'Supprimer', fromPace: ' (rythme)',
+    confirmDel: 'Arrêter de mesurer « {0} » ?\nSon historique est conservé et reprend si une cible du même nom est rajoutée.',
+    dropHint: 'Déposez un fichier .json sur cette carte pour l’importer.',
+    ieWarn: 'L’import fait mesurer à cet hôte chaque adresse ci-dessous. N’importez que des fichiers de confiance.', ieAdd: '{0} à ajouter', ieSkip: '{0} ignorées', ieInvalid: '{0} invalides',
+    ieStAdd: '+ ajouter', ieStSkip: 'ignorer', ieStInvalid: '✕ invalide', ieRestore: 'restaure l’historique d’une cible supprimée portant ce nom', ieExists: 'une cible porte déjà ce nom', ieDupe: 'même nom plus haut dans ce fichier',
+    ieConfirm: 'Importer {0} cibles', ieNothing: 'Rien à importer', ieTooBig: 'Le fichier dépasse 1 Mo.', ieFailed: 'Échec de l’import :', ieDone: '{0} cibles importées.',
+    setView: 'Ce navigateur', setTheme: 'Thème', themeLight: 'Clair', themeDark: 'Sombre', setServer: 'Cette instance',
+    sVersion: 'Version', sRetention: 'Données conservées', sRaw: 'Échantillons bruts conservés', sEditable: 'Cibles modifiables', yes: 'oui', no: 'non (lecture seule)',
+    colOrigin: 'Source', oSynced: 'leader', oLocal: 'cet hôte', pause: 'Mettre en pause', saveLocal: 'Enregistrer en local', resume: 'Reprendre',
+    confirmStop: 'Mettre en pause « {0} » sur cet hôte seulement ?\nLe leader et les autres nœuds continuent de la mesurer. À la reprise, elle suit les réglages actuels du leader.',
+    saveLocalHint: 'Prérempli avec les réglages de « {0} ». Renommez-la, ajoutez-la en cible locale, puis mettez la synchronisée en pause.',
+    stoppedTitle: 'En pause sur cet hôte', stoppedHint: 'Ces cibles viennent du leader et ne sont en pause qu’ici. Les changements du leader s’appliquent à leur reprise.',
+    clashTitle: 'Non synchronisées ici', clashHint: 'Ces cibles du leader ne sont pas mesurées sur cet hôte. En cas de conflit de nom, la cible locale prime ; renommer l’une ou l’autre règle le problème à la prochaine synchronisation.',
+    clTitle: 'Grappe', clRole: 'Rôle', rStandalone: 'autonome', rLeader: 'leader', rFollower: 'suiveur',
+    clRevision: 'Révision de configuration', clNodes: 'Nœuds', clNodesOf: '{0} / {1} (leader inclus)', clLeader: 'Leader', clName: 'Nom du nœud',
+    clApplied: 'Révision appliquée', clSync: 'Dernière synchro', clError: 'Erreur de synchro', never: 'jamais', ago: 'il y a {0}',
+    clHintStandalone: 'Autonome. Lancez avec --leader pour mener une grappe ; les autres instances rejoignent avec --join. Voir docs/CLUSTER.md.',
+    clLeaveBtn: "Quitter la grappe", clSyncedKeep: "Garder les cibles synchronisées comme locales", clSyncedStop: "Arrêter les cibles synchronisées", confirmLeave: "Quitter la grappe ? Cet hôte redevient autonome.", clStopLead: "Ne plus être leader", confirmStopLead: "Ne plus être leader ? Les nœuds rattachés continuent de sonder les dernières cibles reçues.", clLeftNote: "C’est fait. Demandez à l’administrateur du leader de révoquer le nœud « {0} ».",
+    clSetupHint: "Autonome. Faites de cet hôte le leader ici, ou rejoignez un leader existant avec un code d’accès. La voie en ligne de commande est dans docs/CLUSTER.md.", clMakeLeader: "Faire de cet hôte le leader", confirmLeader: "Faire de cet hôte le leader de la grappe ? Il le reste après un redémarrage.", clJoinTitle: "Rejoindre un leader existant", phLeader: "Adresse du leader, par ex. https://leader:8518", phCode: "Code d’accès", phNode: "Nom de cet hôte (facultatif)", clJoinBtn: "Rejoindre", codeWeb: "Ou dans l’interface web de l’hôte qui rejoint : Réglages → Grappe → Rejoindre un leader existant, avec l’adresse de cette page et le code :",
+    clHintLeader: 'Les grappes non enregistrées sont limitées à {0} nœuds, leader inclus. Une arrivée comme nœud {1} est refusée ; les nœuds déjà présents ne sont pas touchés.',
+    clHintFollower: 'Les cibles synchronisées peuvent être mises en pause ici, pas modifiées. Pour partir : fogping --leave=keep (elles deviennent locales) ou --leave=stop (leur mesure s’arrête).',
+    colNode: 'Nœud', colVersion: 'Version', colSeen: 'Vu pour la dernière fois', colConfig: 'Configuration', upToDate: 'à jour', behind: 'en retard · révision {0}',
+    revoked: 'révoqué', revoke: 'Révoquer', confirmRevoke: 'Révoquer le nœud « {0} » ?\nSon jeton est invalidé aussitôt ; il continue de mesurer avec la dernière configuration reçue.',
+    clash_local: 'une cible locale porte ce nom ici', clash_synced: 'une autre cible synchronisée porte ce nom ici', clash_stopped: 'le nom appartient à une cible en pause ici', clash_deleted: 'le nom appartient à une cible supprimée ici',
+    waiting: 'en attente de sa première synchro', justNow: 'à l’instant',
+    codeTTL: 'Valable', codeUses: 'Arrivées', codeMake: 'Créer un code d’accès',
+    codeOnce: 'Le code d’accès n’est montré que cette fois. Valable jusqu’à {0}, pour {1} arrivée(s). Sur l’hôte qui rejoint, lancez :',
+    themeDusk: 'Crépuscule', tabGeneral: 'Général', tabCoffee: 'Buy me a coffee', tabStyle: 'Style et identité',
+    styleTitle: 'Style de page', styleHint: 'Le thème est stocké dans ce navigateur seulement.', styleLocked: 'Le thème Crépuscule est réservé aux enregistrés.',
+    brandLocked: 'Un en-tête et un pied de page personnalisés sont réservés aux enregistrés.',
+    logoTitle: 'Logo', logoHint: 'Remplace le logo FOGPING dans la barre du haut. PNG, JPEG ou GIF, 256 Ko max ; 48 pixels de haut recommandés.',
+    logoLocked: 'Un logo personnalisé est réservé aux enregistrés ; sans enregistrement, le logo FOGPING s’affiche.', logoNone: 'Non défini (logo FOGPING)',
+    logoUpload: 'Téléverser', logoRemove: 'Retirer', logoBig: 'Le fichier dépasse 256 Ko.',
+    regTitle: 'Enregistrement', regStatus: 'État', regNone: 'non enregistré', regActive: 'enregistré', regExpiredS: 'expiré', regTo: 'Enregistré au nom de',
+    regNodes: 'Limite de nœuds de la grappe', regId: 'Id de clé', regExpires: 'Valable jusqu’à', regNever: 'sans expiration', regProblem: 'Problème',
+    regHint: 'L’enregistrement permet les grappes de plus de 3 nœuds, le thème Crépuscule et un logo, un en-tête et un pied de page personnalisés ; l’onglet Buy me a coffee devient Style et identité. Un hôte seul n’a pas besoin d’enregistrement.',
+    regUnavailable: 'Cette version ne contient pas de clé publique d’enregistrement et ne peut pas être enregistrée.',
+    regKeyLabel: 'Clé d’enregistrement', regKeyPh: 'Collez la clé d’enregistrement (une ligne commençant par FPK1.)', regInstall: 'Enregistrer', regRemove: 'Retirer la clé',
+    regConfirmRemove: 'Retirer la clé d’enregistrement ?\nLes nœuds présents continuent ; les nouvelles arrivées comptent dans la limite non enregistrée (3 nœuds). Le thème Crépuscule et le logo, l’en-tête et le pied de page personnalisés sont désactivés.',
+    regReplace: 'Remplacer la clé…', clHintLeaderReg: 'La clé d’enregistrement permet jusqu’à {0} nœuds, leader inclus.',
+    regDone: 'Enregistré au nom de {0}.',
+    brandTitle: 'En-tête et pied de page', brandHint: 'Affichés en texte simple en haut et en bas de chaque page.', brandHead: 'En-tête', brandFoot: 'Pied de page', brandSaved: 'Enregistré.',
+    recordOnly: 'FOGPING enregistre les anomalies dans l’interface et son journal ; il n’envoie aucune notification. Pour les alertes, faites récupérer les données par Zabbix.',
+  },
+  ru: {
+    skip: 'К содержанию', search: 'Поиск', searchPh: 'Поиск целей, адресов, групп', language: 'Язык',
+    run: 'Проверка идёт', runBad: 'Связь потеряна', runRefused: 'Доступ запрещён', navDash: 'Обзор', navTargets: 'Цели', navSites: 'Площадки', navAnom: 'Аномалии', navSettings: 'Настройки', logout: 'Выйти',
+    sitesSum: 'Площадок: {0}', colSite: 'Площадка', colRole: 'Роль', colVer: 'Версия', colLastReport: 'Посл. отчёт', roleLeader: 'Ведущий', roleFollower: 'Ведомый', roleNone: 'Один',
+    siteSelf: 'Этот хост', site_online: 'В сети', site_delayed: 'Задержка', site_offline: 'Не в сети',
+    otherNodes: 'Другие узлы', peersLoading: 'Загрузка других площадок…', peersNone: 'Других площадок нет',
+    peersNoTarget: 'На этой площадке нет этой цели или отчёта по ней', peersOffline: 'Нет данных · не в сети',
+    footTargets: 'Цели', footRetention: 'Хранится', days: '{0} дн.', range: 'Период', lgMedian: 'медиана', lgLoss: 'потери',
+    dashSum: 'Целей: {0} · за {1} · обновлено {2}', dashSumAnom: 'Целей: {0}, аномальных: {3} · за {1} · обновлено {2}',
+    noTargets: 'Целей пока нет.', noTargetsEdit: 'Целей пока нет. Добавьте на странице «Цели».', noMatch: 'Нет цели, подходящей под «{0}».',
+    st_ok: 'Норма', st_jitter: 'Джиттер', st_loss: 'Потери', st_down: 'Недоступна', st_nodata: 'Нет данных', probeErr: 'Нельзя проверить',
+    loading: 'Загрузка', noData: 'За этот период данных нет', unreachable: 'Нет ответа · недоступна', fetchFail: 'Не удалось загрузить: {0}',
+    chartLabel: '{0}, распределение задержки за {1}',
+    mP50: 'p50 · 5 мин', mP95: 'p95', mJitter: 'Джиттер', mLoss: 'Потери', mAvail: 'Доступность · 30 дн.',
+    sWin: 'за период {0}', sBase: 'база {0} · 30 дн.', sJitter: 'средний разрыв между ответами', sBursts: 'Всплесков: {0}', sAvail: 'по доставленным пакетам',
+    edit: 'Изменить', events: 'Аномалии', config: 'Настройки проверки', noEvents: 'За этот период аномалий нет.',
+    colStart: 'Начало', colStatus: 'Статус', colWhat: 'Что', colDur: 'Длительность', ongoing: 'идёт',
+    evLoss: 'потери {0} раундов подряд, худшее {1}%', evLossNow: 'потери {0} раундов подряд, худшее {1}%, сейчас {2}%',
+    evDown: 'нет ответа {0} раундов подряд', evJitter: 'p50 {0}, на {1}σ выше базы',
+    cAddr: 'Адрес', cProto: 'Протокол', cProbe: 'Проверка', cGroup: 'Группа', cRule: 'Правила аномалий',
+    probeEvery: 'каждые {0} с · {1}', rule: 'нет ответа в посл. раунде = недоступна; потери 3 раунда подряд = потери; p95 или джиттер на 3.5σ выше посл. 4 часов = джиттер',
+    anomSum: 'Цели, сейчас в аномальном состоянии. FOGPING записывает, но не уведомляет.', anomNone: 'Все цели в норме.',
+    colTarget: 'Цель', colAddr: 'Адрес', colLoss: 'Потери', colBursts: 'Всплески', colName: 'Имя', colType: 'Протокол', colGroup: 'Группа', colInterval: 'Интервал',
+    tgtSum: 'Целей: {0}', tgtSumLocal: 'Целей: {0} (этот хост)', export: 'Экспорт', import: 'Импорт…', readOnly: 'Только чтение: запустите fogping с --edit, чтобы добавлять, менять или удалять цели.',
+    phHost: 'хост или IP', phPort: 'порт', phName: 'имя (необяз.)', phGroup: 'группа (необяз.)', phPace: 'Темп', phIv: 'Интервал в секундах (заменяет темп)', phIvShort: 'интервал (с)',
+    optional: ' (необяз.)', add: 'Добавить', save: 'Сохранить', cancel: 'Отмена', del: 'Удалить', fromPace: ' (темп)',
+    confirmDel: 'Прекратить проверку «{0}»?\nИстория сохранится и продолжится, если цель с тем же именем добавить снова.',
+    dropHint: 'Перетащите файл .json на эту карточку для импорта.',
+    ieWarn: 'Импорт заставит этот хост проверять все адреса ниже. Импортируйте только доверенные файлы.', ieAdd: 'Добавить: {0}', ieSkip: 'Пропущено: {0}', ieInvalid: 'Недопустимо: {0}',
+    ieStAdd: '+ добавить', ieStSkip: 'пропустить', ieStInvalid: '✕ недопустимо', ieRestore: 'восстановит историю удалённой цели с этим именем', ieExists: 'цель с этим именем уже есть', ieDupe: 'то же имя раньше в этом файле',
+    ieConfirm: 'Импортировать целей: {0}', ieNothing: 'Нечего импортировать', ieTooBig: 'Файл больше 1 МБ.', ieFailed: 'Импорт не удался:', ieDone: 'Импортировано целей: {0}.',
+    setView: 'Этот браузер', setTheme: 'Тема', themeLight: 'Светлая', themeDark: 'Тёмная', setServer: 'Этот экземпляр',
+    sVersion: 'Версия', sRetention: 'Хранение данных', sRaw: 'Хранение сырых замеров', sEditable: 'Цели можно менять', yes: 'да', no: 'нет (только чтение)',
+    colOrigin: 'Источник', oSynced: 'ведущий', oLocal: 'этот хост', pause: 'Пауза проверки', saveLocal: 'Сохранить как локальную', resume: 'Продолжить',
+    confirmStop: 'Приостановить проверку «{0}» только на этом хосте?\nВедущий и другие узлы продолжат её проверять. После возобновления она продолжится с текущими настройками ведущего.',
+    saveLocalHint: 'Заполнено настройками «{0}». Переименуйте, добавьте как локальную цель, затем приостановите синхронизированную.',
+    stoppedTitle: 'На паузе на этом хосте', stoppedHint: 'Эти цели от ведущего и приостановлены только здесь. Изменения ведущего применятся при возобновлении.',
+    clashTitle: 'Не синхронизированы здесь', clashHint: 'Эти цели ведущего здесь не проверяются. При конфликте имён локальная цель важнее; переименование любой решит это при след. синхронизации.',
+    clTitle: 'Кластер', clRole: 'Роль', rStandalone: 'один', rLeader: 'ведущий', rFollower: 'ведомый',
+    clRevision: 'Ревизия конфигурации', clNodes: 'Узлы', clNodesOf: '{0} / {1} (с ведущим)', clLeader: 'Ведущий', clName: 'Имя узла',
+    clApplied: 'Применённая ревизия', clSync: 'Посл. синхронизация', clError: 'Ошибка синхронизации', never: 'никогда', ago: '{0} назад',
+    clHintStandalone: 'Один. Запустите с --leader, чтобы вести кластер; другие экземпляры присоединяются через --join. См. docs/CLUSTER.md.',
+    clLeaveBtn: "Выйти из кластера", clSyncedKeep: "Оставить синхронизированные цели как локальные", clSyncedStop: "Остановить синхронизированные цели", confirmLeave: "Выйти из кластера? Хост снова станет одиночным.", clStopLead: "Перестать быть ведущим", confirmStopLead: "Перестать быть ведущим? Присоединённые узлы продолжат проверять последние полученные цели.", clLeftNote: "Готово. Попросите администратора ведущего отозвать узел «{0}».",
+    clSetupHint: "Один. Сделайте этот хост ведущим здесь или присоединитесь к существующему ведущему по коду. Способ через командную строку — в docs/CLUSTER.md.", clMakeLeader: "Сделать этот хост ведущим", confirmLeader: "Сделать этот хост ведущим кластера? Он останется ведущим после перезапуска.", clJoinTitle: "Присоединиться к ведущему", phLeader: "Адрес ведущего, например https://leader:8518", phCode: "Код присоединения", phNode: "Имя этого хоста (необязательно)", clJoinBtn: "Присоединиться", codeWeb: "Или в веб-интерфейсе присоединяющегося хоста: Настройки → Кластер → Присоединиться к ведущему, с адресом этой страницы и кодом:",
+    clHintLeader: 'Без регистрации кластер ограничен {0} узлами, включая ведущего. Присоединение узлом {1} будет отклонено; уже присоединившиеся не затронуты.',
+    clHintFollower: 'Синхронизированные цели здесь можно приостановить, но не изменить. Чтобы выйти: fogping --leave=keep (станут локальными) или --leave=stop (проверка прекратится).',
+    colNode: 'Узел', colVersion: 'Версия', colSeen: 'Видели', colConfig: 'Конфигурация', upToDate: 'актуальна', behind: 'отстаёт · ревизия {0}',
+    revoked: 'отозван', revoke: 'Отозвать', confirmRevoke: 'Отозвать узел «{0}»?\nЕго токен сразу станет недействителен; он продолжит проверку с посл. полученной конфигурацией.',
+    clash_local: 'здесь есть локальная цель с этим именем', clash_synced: 'здесь есть другая синхронизированная цель с этим именем', clash_stopped: 'имя принадлежит цели на паузе здесь', clash_deleted: 'имя принадлежит удалённой цели здесь',
+    waiting: 'ждёт первой синхронизации', justNow: 'только что',
+    codeTTL: 'Действует', codeUses: 'Присоединений', codeMake: 'Создать код присоединения',
+    codeOnce: 'Код присоединения показан только сейчас. Действует до {0}, на присоединений: {1}. На присоединяющемся хосте выполните:',
+    themeDusk: 'Сумерки', tabGeneral: 'Общее', tabCoffee: 'Угостить кофе', tabStyle: 'Стиль и брендинг',
+    styleTitle: 'Стиль страницы', styleHint: 'Тема хранится только в этом браузере.', styleLocked: 'Тема «Сумерки» — функция регистрации.',
+    brandLocked: 'Свои шапка и подвал — функции регистрации.',
+    logoTitle: 'Логотип', logoHint: 'Заменяет надпись FOGPING в верхней панели. PNG, JPEG или GIF, до 256 КБ; рекомендуется высота 48 пикселей.',
+    logoLocked: 'Свой логотип — функция регистрации; без неё показана надпись FOGPING.', logoNone: 'Не задан (надпись FOGPING)',
+    logoUpload: 'Загрузить', logoRemove: 'Убрать', logoBig: 'Файл больше 256 КБ.',
+    regTitle: 'Регистрация', regStatus: 'Статус', regNone: 'не зарегистрирован', regActive: 'зарегистрирован', regExpiredS: 'истёк', regTo: 'Зарегистрирован на',
+    regNodes: 'Лимит узлов кластера', regId: 'Id ключа', regExpires: 'Действует до', regNever: 'без срока', regProblem: 'Проблема',
+    regHint: 'Регистрация включает кластеры больше 3 узлов, тему «Сумерки», свой логотип, шапку и подвал; вкладка «Угостить кофе» станет «Стиль и брендинг». Одному хосту регистрация не нужна.',
+    regUnavailable: 'В этой сборке нет открытого ключа регистрации, зарегистрировать её нельзя.',
+    regKeyLabel: 'Ключ регистрации', regKeyPh: 'Вставьте ключ регистрации (одна строка, начинается с FPK1.)', regInstall: 'Зарегистрировать', regRemove: 'Убрать ключ',
+    regConfirmRemove: 'Убрать ключ регистрации?\nПрисоединившиеся узлы продолжат работу; новые присоединения будут считаться по лимиту без регистрации (3 узла). Тема «Сумерки» и свои логотип, шапка и подвал отключатся.',
+    regReplace: 'Заменить ключ…', clHintLeaderReg: 'Ключ регистрации разрешает до {0} узлов, включая ведущего.',
+    regDone: 'Зарегистрирован на {0}.',
+    brandTitle: 'Шапка и подвал', brandHint: 'Показываются обычным текстом вверху и внизу каждой страницы.', brandHead: 'Шапка', brandFoot: 'Подвал', brandSaved: 'Сохранено.',
+    recordOnly: 'FOGPING записывает аномалии в интерфейсе и логе; уведомлений он не шлёт. Для оповещений пусть Zabbix забирает данные.',
+  },
+};
+const LANGS = ['en', 'zh', 'es', 'ar', 'fr', 'ru', 'ja'];
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let lang = lsGet('fp_lang');
+if (!LANGS.includes(lang)) {
+  const n = (navigator.language || 'en').toLowerCase();
+  lang = LANGS.find(l => n.startsWith(l)) || 'en';
+}
+const T = (k, ...a) => String((DICT[lang] && DICT[lang][k]) ?? DICT.en[k] ?? k).replace(/\{(\d)\}/g, (_, i) => a[+i] ?? '');
+function applyWords() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = T(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = T(e.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-label]').forEach(e => { e.setAttribute('aria-label', T(e.dataset.i18nLabel)); });
+  $('lang').value = lang; $('lang2').value = lang;
+}
+
+// ---- numbers -----------------------------------------------------------------
+// Monospace, fixed decimals, the unit after a space.
+const isNum = v => typeof v === 'number' && isFinite(v);
+const fmtMs = v => !isNum(v) ? '–' : (v < 1 ? v.toFixed(2) : v.toFixed(1)) + ' ms';
+const fmtPct = v => !isNum(v) ? '–' : v.toFixed(v > 0 && v < 0.1 ? 2 : 1) + '%';
+const pad = n => String(n).padStart(2, '0');
+const hhmm = s => { const d = new Date(s * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const mmdd = s => { const d = new Date(s * 1000); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 3600) return Math.max(1, Math.round(sec / 60)) + ' min';
+  if (sec < 86400) {
+    const mins = Math.round(sec / 60);
+    return `${Math.floor(mins / 60)} h ${pad(mins % 60)} min`;
+  }
+  const hrs = Math.round(sec / 3600);
+  return `${Math.floor(hrs / 24)} d ${hrs % 24} h`;
+}
+// Linear-interpolated quantile of a sorted array.
+function quant(srt, p) {
+  if (!srt.length) return undefined;
+  return srt[Math.floor((srt.length - 1) * Math.round(p * 100) / 100)];
+}
+
+// Never mix packet counts and round counts in one weighted mean.
+function hourlyMean(rows, key, weight) {
+  const valid = (rows || []).filter(b => isNum(b[key]));
+  const estimate = valid.some(b => !(b[weight] > 0));
+  let sum = 0, count = 0;
+  for (const b of valid) {
+    const n = estimate ? (b.n || 1) : b[weight];
+    sum += b[key] * n;
+    count += n;
+  }
+  return {value: count ? sum / count : undefined, estimate};
+}
+// Weighted median of [value, weight] pairs.
+function wmed(arr) {
+  arr = arr.filter(x => isNum(x[0]) && x[1] > 0).sort((a, b) => a[0] - b[0]);
+  if (!arr.length) return undefined;
+  const half = arr.reduce((s, x) => s + x[1], 0) / 2;
+  let acc = 0;
+  for (const [v, w] of arr) { acc += w; if (acc >= half) return v; }
+  return arr[arr.length - 1][0];
+}
+
+// ---- server ------------------------------------------------------------------
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (res.status === 401) { location.href = '/login'; throw new Error('sign in'); }
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(d.error || `HTTP ${res.status}`); e.status = res.status; throw e; }
+  return d;
+}
+async function sendBody(method, url, body, type) {
+  const res = await fetch(url, { method, headers: { 'Content-Type': type }, body });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+  return d;
+}
+async function sendJSON(method, url, body) {
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' },
+    body: body == null ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+  return d;
+}
+
+// ---- state -------------------------------------------------------------------
+const RANGES = { '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000 };
+let range = lsGet('fp_range');
+if (!RANGES[range]) range = '6h';
+let summary = { targets: [], counts: {} }, summaryAt = 0, summaryOK = true, summarySite = 0;
+// The server's reason when it refuses us outright (403), shown above the page:
+// "connection lost" would send the operator looking in the wrong place.
+let refusedMsg = '';
+let localSummary = { targets: [], counts: {} }; // this host's summary, for the Targets page while viewing a follower
+let cfgs = [];            // GET /api/targets: interval, pace, options per target
+let sites = [];           // GET /api/sites: local host + reporting followers
+let currentSite = 0;      // 0 = local host, >0 = follower node id
+let info = {};            // GET /api/version
+let cluster = { role: 'standalone' }; // GET /api/cluster
+let reg = {};             // GET /api/registration
+let branding = {};        // GET /api/branding
+let probeTypes = [];
+const series = new Map(); // `${name}|${range}` -> { at, model } or { at, error }
+const detail = new Map(); // name -> { at, p50recent, base95, avail }
+let query = '';
+
+const cfgOf = name => cfgs.find(c => c.name === name);
+const probeCfgOf = it => currentSite > 0 ? (it.interval_sec ? { interval_sec: it.interval_sec, pace: it.pace || 'normal' } : null) : cfgOf(it.name);
+const detailKey = (site, it) => `${site}|${it.uid || it.name}`;
+const typeInfo = type => probeTypes.find(p => p.type === type) || { type, label: String(type || '').toUpperCase(), uses_port: false, options: [] };
+const BAD = ['down', 'loss', 'jitter'];
+const isFollower = () => cluster.role === 'follower';
+const synced = c => !!c && c.origin === 'synced';
+const ago = sec => !sec ? T('never') : Date.now() / 1000 - sec < 60 ? T('justNow') : T('ago', fmtDur(Date.now() / 1000 - sec));
+const fullTime = sec => new Date(sec * 1000).toLocaleString(document.documentElement.lang);
+
+// ---- the model behind one fog chart --------------------------------------------
+// Raw rounds (windows up to 24 h) are pooled into time buckets and the five fog
+// percentiles computed from every reply; hourly rows (longer windows) carry them
+// already ("fog"). Rows rolled up by an older fogping only have min/p50/p90:
+// their outer band is min..p90 and they have no inner band.
+function buildModel(d, from, to, intervalSec) {
+  const out = { from, to, buckets: [], hourly: d.tier === 'hourly' };
+  if (out.hourly) {
+    let bursts = 0;
+    const loss = hourlyMean(d.buckets, 'loss', 'sent');
+    const jitter = hourlyMean(d.buckets, 'jitter', 'jitter_n');
+    const p50s = [], p95s = [];
+    for (const b of d.buckets || []) {
+      let q = null;
+      if (b.fog && b.fog.length === 5) q = b.fog;
+      else if (b.q) q = [b.q[0], b.q[1], b.q[1], b.q[1], b.q[2]];
+      const n = b.n || 1, p95 = isNum(b.p95) ? b.p95 : (b.q ? b.q[2] : undefined);
+      out.buckets.push({ t0: b.t, t1: b.t + 3600, q, loss: isNum(b.loss) ? b.loss : null,
+        down: !q && n > 0, burst: (b.bursts || 0) > 0, legacy: !b.fog });
+      if (q) { p50s.push([q[2], n]); p95s.push([p95, n]); }
+      bursts += b.bursts || 0;
+    }
+    out.stats = { p50: wmed(p50s), p95: wmed(p95s), loss: loss.value, jitter: jitter.value, bursts,
+      lossEstimate: loss.estimate, jitterEstimate: jitter.estimate };
+    return out;
+  }
+  const span = to - from;
+  const step = Math.max(intervalSec || 60, Math.ceil(span / 180));
+  const nb = Math.ceil(span / step);
+  const acc = Array.from({ length: nb }, () => ({ ms: [], s: 0, r: 0, b: false }));
+  const pool = [];
+  let sent = 0, recv = 0, bursts = 0, jit = 0, jn = 0;
+  for (const r of d.rounds || []) {
+    if (!r.s) continue; // could not be measured: not loss, left out of everything
+    const i = Math.min(nb - 1, Math.floor((r.t - from) / step));
+    if (i < 0) continue;
+    const a = acc[i], ms = r.ms || [];
+    a.s += r.s; a.r += r.r; if (r.b) { a.b = true; bursts++; }
+    for (const v of ms) { a.ms.push(v); pool.push(v); }
+    if (ms.length > 1) {
+      let sum = 0;
+      for (let k = 1; k < ms.length; k++) sum += Math.abs(ms[k] - ms[k - 1]);
+      jit += sum / (ms.length - 1);
+      jn++;
+    }
+    sent += r.s; recv += r.r;
+  }
+  acc.forEach((a, i) => {
+    if (!a.s) return;
+    a.ms.sort((x, y) => x - y);
+    out.buckets.push({ t0: from + i * step, t1: from + (i + 1) * step,
+      q: a.ms.length ? [.1, .25, .5, .75, .9].map(p => quant(a.ms, p)) : null,
+      loss: (a.s - a.r) / a.s * 100, down: a.r === 0, burst: a.b });
+  });
+  pool.sort((x, y) => x - y);
+  out.stats = { p50: quant(pool, .5), p95: quant(pool, .95), loss: sent ? (sent - recv) / sent * 100 : undefined,
+                jitter: jn ? jit / jn : undefined, bursts };
+  return out;
+}
+
+// Anomaly events in a window, from the buckets: runs of no-reply buckets (down),
+// of loss bursts or loss of 5% and more (loss), and of a median far above the
+// window's own (jitter: robust z of 3.5 and at least 1 ms, like the server's
+// status rule). Runs of one kind at most one bucket apart are merged.
+function findEvents(m) {
+  const bs = m.buckets, ev = [];
+  const meds = bs.filter(b => b.q).map(b => b.q[2]).sort((a, b) => a - b);
+  const base = quant(meds, .5);
+  const mad = quant(meds.map(v => Math.abs(v - base)).sort((a, b) => a - b), .5) || 0;
+  const thr = isNum(base) ? base + Math.max(1, 3.5 * 1.4826 * mad) : Infinity;
+  const kindOf = b => b.down ? 'down' : (b.burst || (b.loss || 0) >= 5) ? 'loss' : (b.q && b.q[2] > thr) ? 'jitter' : null;
+  let cur = null;
+  bs.forEach((b, i) => {
+    const k = kindOf(b);
+    const step = Math.max(60, b.t1 - b.t0);
+    if (k && cur && cur.kind === k && i - cur.last <= 2 && b.t0 - cur.end <= step * 2.5) { cur.last = i; cur.end = b.t1; cur.n++; cur.items.push(b); return; }
+    if (k) { cur = { kind: k, last: i, start: b.t0, end: b.t1, n: 1, items: [b] }; ev.push(cur); }
+  });
+  const bw = bs.length ? bs[0].t1 - bs[0].t0 : 0;
+  for (const e of ev) {
+    e.ongoing = e.end >= m.to - bw;
+    e.maxLoss = Math.max(...e.items.map(b => b.loss || 0));
+    e.nowLoss = e.items[e.items.length - 1].loss || 0;
+    e.peak = Math.max(...e.items.map(b => b.q ? b.q[2] : 0));
+    e.sigma = mad > 0 ? (e.peak - base) / (1.4826 * mad) : null;
+  }
+  return ev;
+}
+function eventText(e) {
+  if (e.kind === 'down') return T('evDown', e.n);
+  if (e.kind === 'loss') return e.ongoing ? T('evLossNow', e.n, e.maxLoss.toFixed(1), e.nowLoss.toFixed(1)) : T('evLoss', e.n, e.maxLoss.toFixed(1));
+  return T('evJitter', fmtMs(e.peak), e.sigma == null ? '>3.5' : e.sigma.toFixed(1));
+}
+
+// ---- drawing -------------------------------------------------------------------
+const SVGNS = 'http://www.w3.org/2000/svg';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// Top of the Y axis: max(10 ms, p90 max x 1.15), on a 1/2/5 step. The 10 ms floor
+// keeps a healthy low-latency link a quiet flat line instead of magnified noise.
+function yScale(vmax) {
+  const top = Math.max(10, vmax * 1.15);
+  const raw = top / 5, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map(k => k * p).find(s => s >= raw);
+  return { step, max: step * Math.ceil(top / step - 1e-9) };
+}
+const TICKS = [300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800];
+// Loss strip steps (by lightness): up to 1%, 5%, 20%, above.
+const lossVar = l => l <= 1 ? '--loss-1' : l <= 5 ? '--loss-2' : l <= 20 ? '--loss-3' : '--loss-4';
+
+function drawChart(svg, m, uid, forceMax) {
+  const W = Math.max(320, Math.round(svg.clientWidth || svg.parentNode.clientWidth || 900)), H = 212;
+  const L = 52, R = W - 12, top = 16, bot = 168;
+  const x = t => Math.max(L, Math.min(R, L + (t - m.from) / (m.to - m.from) * (R - L)));
+  const vmax = forceMax != null ? forceMax : Math.max(0, ...m.buckets.filter(b => b.q).map(b => b.q[4]));
+  const ys = yScale(vmax), y = v => bot - Math.min(v, ys.max) / ys.max * (bot - top);
+  const f = v => v.toFixed(1);
+  const mono = 'font-family:var(--font-mono);font-size:11px';
+  let s = `<defs><pattern id="dz-${uid}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+          `<line x1="0" y1="0" x2="0" y2="8" style="stroke:var(--crit-text);stroke-width:1;opacity:.28"></line></pattern></defs>`;
+  for (let v = 0; v <= ys.max + 1e-9; v += ys.step) {
+    const yy = f(y(v)), last = v + ys.step > ys.max + 1e-9;
+    s += `<line x1="${L}" x2="${R}" y1="${yy}" y2="${yy}" style="stroke:var(--grid);stroke-width:1"></line>` +
+         `<text x="${L - 8}" y="${f(y(v) + 4)}" text-anchor="end" style="fill:var(--ink-muted);${mono}">${+v.toFixed(3)}${last ? 'ms' : ''}</text>`;
+  }
+  // no-reply stretches: thin hatching, not a pink block
+  const evs = findEvents(m);
+  for (const e of evs.filter(e => e.kind === 'down')) {
+    const x0 = x(e.start), x1 = x(e.end);
+    s += `<rect x="${f(x0)}" y="${top}" width="${f(Math.max(1, x1 - x0))}" height="${bot - top}" style="fill:url(#dz-${uid})"></rect>`;
+    if (x1 - x0 > 140) s += `<text x="${f((x0 + x1) / 2)}" y="${f((top + bot) / 2 + 4)}" text-anchor="middle" style="fill:var(--crit-text);font-size:12px">${esc(T('unreachable'))}</text>`;
+  }
+  // fog bands and the median, one shape per stretch of buckets with replies
+  const segs = []; let seg = [];
+  m.buckets.forEach((b, i) => {
+    const prev = m.buckets[i - 1];
+    if (!b.q || (prev && b.t0 - prev.t1 > (b.t1 - b.t0) * 0.5)) { if (seg.length) segs.push(seg); seg = []; }
+    if (b.q) seg.push(b);
+  });
+  if (seg.length) segs.push(seg);
+  for (const sg of segs) {
+    const pts = sg.length === 1 ? [[sg[0].t0, sg[0]], [sg[0].t1, sg[0]]] : sg.map(b => [(b.t0 + b.t1) / 2, b]);
+    const band = (lo, hi) => pts.map(([t, b]) => `${f(x(t))},${f(y(b.q[hi]))}`)
+      .concat(pts.slice().reverse().map(([t, b]) => `${f(x(t))},${f(y(b.q[lo]))}`)).join(' ');
+    s += `<polygon points="${band(0, 4)}" style="fill:var(--fog-outer)"></polygon>`;
+    if (!sg.every(b => b.legacy)) s += `<polygon points="${band(1, 3)}" style="fill:var(--fog-inner)"></polygon>`;
+    s += `<polyline points="${pts.map(([t, b]) => `${f(x(t))},${f(y(b.q[2]))}`).join(' ')}" style="fill:none;stroke:var(--signal);stroke-width:1.5;stroke-linejoin:round"></polyline>`;
+  }
+  // event markers: dashed line and a label at the top; a label that would
+  // collide with the previous one is left out (the line stays)
+  let lastLabel = -1e9;
+  for (const e of evs.slice(-12)) {
+    const xx = x(e.start), col = e.kind === 'jitter' ? '--warn-text' : '--crit-text';
+    s += `<line x1="${f(xx)}" x2="${f(xx)}" y1="${top}" y2="${bot}" style="stroke:var(${col});stroke-width:1;stroke-dasharray:2 3"></line>`;
+    if (xx - lastLabel > 100) {
+      const lab = `${T('st_' + e.kind)} ${(m.to - m.from) > 86400 ? mmdd(e.start) + ' ' : ''}${hhmm(e.start)}`;
+      const left = xx - 4 > L + 90;
+      s += `<text x="${f(left ? xx - 4 : xx + 4)}" y="${top + 10}" text-anchor="${left ? 'end' : 'start'}" style="fill:var(${col});${mono};font-weight:600">${esc(lab)}</text>`;
+      lastLabel = xx;
+    }
+  }
+  // loss strip: 8 px under the chart; loss never recolours the median
+  s += `<rect x="${L}" y="177" width="${R - L}" height="8" style="fill:var(--surface-2)"></rect>`;
+  for (const b of m.buckets) {
+    if (!(b.loss > 0)) continue;
+    const x0 = x(b.t0), x1 = x(b.t1);
+    s += `<rect x="${f(x0)}" y="177" width="${f(Math.max(1.5, x1 - x0))}" height="8" style="fill:var(${lossVar(b.loss)})"><title>${esc(fmtPct(b.loss))}</title></rect>`;
+  }
+  // time axis; the right end is "now", in ink
+  const span = m.to - m.from;
+  const step = TICKS.find(t => span / t <= 7) || 604800;
+  const tz = -new Date().getTimezoneOffset() * 60;
+  for (let t = Math.ceil((m.from + tz) / step) * step - tz; t < m.to; t += step) {
+    const xx = x(t);
+    if (xx < L + 20 || xx > R - 70) continue;
+    s += `<text x="${f(xx)}" y="205" text-anchor="middle" style="fill:var(--ink-muted);${mono}">${step >= 86400 ? mmdd(t) : hhmm(t)}</text>`;
+  }
+  s += `<text x="${R}" y="205" text-anchor="end" style="fill:var(--ink);${mono};font-weight:600">${span > 86400 ? mmdd(m.to) + ' ' : ''}${hhmm(m.to)}</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+  return evs;
+}
+
+// ---- dashboard -------------------------------------------------------------------
+const panels = new Map(); // target uid (or id) -> panel
+const panelKey = it => it.uid || String(it.id);
+let io = null;
+const queue = []; let running = 0;
+
+function statusBadge(st, item) {
+  st = st || 'nodata';
+  const b = el('span', 'b ' + st);
+  let txt = T('st_' + st);
+  if (st === 'loss' && item && isNum(item.loss_pct)) txt += ' ' + fmtPct(item.loss_pct);
+  if (st === 'nodata' && item && item.probe_error) { txt = T('probeErr'); b.title = item.probe_error; }
+  b.textContent = txt;
+  return b;
+}
+function matches(item) {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return [item.name, item.addr, item.group, item.type].some(v => v && String(v).toLowerCase().includes(q));
+}
+
+function makePanel(item) {
+  const wrap = el('div', 'fp-wrap');
+  const fp = el('section', 'fp'); fp.tabIndex = 0;
+  const head = el('div', 'fp-head');
+  const h = el('h2'), hName = el('span'), hState = el('span', 'sr-only');
+  h.append(hName, hState); head.append(h);
+  const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('role', 'img');
+  const note = el('div', 'note', T('loading'));
+  fp.append(head, svg, note);
+  wrap.append(fp);
+  const p = { wrap, fp, hName, hState, svg, note, item };
+  panels.set(panelKey(item), p);
+  // Details only on hover (or keyboard focus): a card floats around the chart,
+  // over its neighbours, without pushing the layout.
+  let tOpen = 0;
+  wrap.addEventListener('mouseenter', () => { clearTimeout(tOpen); tOpen = setTimeout(() => openPop(p), 140); });
+  wrap.addEventListener('mouseleave', () => { clearTimeout(tOpen); if (!p.pinned) closePop(p); });
+  fp.addEventListener('click', () => { if (!p.pop) openPop(p); });
+  fp.addEventListener('focus', () => openPop(p));
+  wrap.addEventListener('focusout', e => { if (!p.pinned && !wrap.contains(e.relatedTarget)) closePop(p); });
+  wrap.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(p); });
+  io.observe(wrap);
+  return p;
+}
+function fillHead(p) {
+  const it = p.item;
+  p.hName.textContent = it.name;
+  // No badge on the panel; screen readers still hear the status with the name.
+  p.hState.textContent = ', ' + T('st_' + (it.status || 'nodata'));
+  p.svg.setAttribute('aria-label', T('chartLabel', it.name, range));
+}
+function showNote(p, text) { p.svg.style.display = 'none'; p.note.hidden = false; p.note.textContent = text; }
+function drawPanel(p) {
+  const c = series.get(`${currentSite}|${p.item.name}|${range}`);
+  if (!c) { p.model = null; fillHead(p); return showNote(p, T('loading')); }
+  if (c.error) return showNote(p, T('fetchFail', c.error));
+  p.model = c.model;
+  fillHead(p);
+  if (!c.model.buckets.length) { p.events = []; return showNote(p, T('noData')); }
+  p.svg.style.display = ''; p.note.hidden = true;
+  p.events = drawChart(p.svg, c.model, p.item.id);
+}
+
+function enqueue(p) {
+  const c = series.get(`${currentSite}|${p.item.name}|${range}`);
+  if (p.queuedRange === range || (c && Date.now() - c.at < 55000)) return;
+  if (p.queuedRange) { p.wantRange = range; return; }
+  p.queuedRange = range; queue.push(p); pump();
+}
+function pump() {
+  while (running < 4 && queue.length) {
+    const p = queue.shift(); running++;
+    loadSeries(p).finally(() => {
+      const next = p.wantRange;
+      p.queuedRange = ''; p.wantRange = ''; running--;
+      if (next && next === range && p.visible && panels.get(panelKey(p.item)) === p) enqueue(p);
+      pump();
+    });
+  }
+}
+async function loadSeries(p) {
+  const site = currentSite, it = p.item, name = it.name, r = range, span = RANGES[r], pk = panelKey(it);
+  const to = Math.floor(Date.now() / 1000), from = to - span;
+  const pc = probeCfgOf(it);
+  try {
+    const nq = site > 0 ? `&node=${site}` : '';
+    const d = await getJSON(`/api/series?target=${encodeURIComponent(name)}&minutes=${span / 60}${nq}`);
+    series.set(`${site}|${name}|${r}`, { at: Date.now(), model: buildModel(d, from, to, pc ? pc.interval_sec : 60) });
+  } catch (e) {
+    series.set(`${site}|${name}|${r}`, { at: Date.now(), error: e.message });
+  }
+  if (site === currentSite && r === range && panels.get(pk) === p) drawPanel(p);
+}
+
+function renderDash() {
+  const list = summary.targets || [];
+  const shown = list.filter(matches);
+  const box = $('panels'), seen = new Set();
+  shown.forEach(it => {
+    const pk = panelKey(it);
+    let p = panels.get(pk);
+    if (p && p.item.name !== it.name) { io.unobserve(p.wrap); p.wrap.remove(); panels.delete(pk); p = null; }
+    if (!p) p = makePanel(it);
+    p.item = it; seen.add(pk);
+    box.append(p.wrap); // worst first: the order of /api/summary
+    drawPanel(p);
+  });
+  for (const [id, p] of panels) if (!seen.has(id)) { io.unobserve(p.wrap); p.wrap.remove(); panels.delete(id); }
+  const empty = $('dashEmpty');
+  empty.hidden = shown.length > 0;
+  empty.textContent = list.length ? T('noMatch', query) : (info.editable ? T('noTargetsEdit') : T('noTargets'));
+  const bad = list.filter(t => BAD.includes(t.status)).length;
+  const cur = sites.find(st => st.id === currentSite);
+  const siteName = cur ? (cur.self ? `${cur.name} (${T('siteSelf')})` : cur.name) : T('siteSelf');
+  $('dashSum').textContent = summaryAt ? `${siteName} · ` + T(bad ? 'dashSumAnom' : 'dashSum', list.length, range, hhmm(summaryAt / 1000), bad) : siteName;
+  document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === range)));
+}
+
+// ---- hover card --------------------------------------------------------------------
+let openP = null;
+function closePop(p) {
+  if (!p.pop) return;
+  p.pinned = false;
+  p.pop.remove(); p.pop = null; p.wrap.classList.remove('open');
+  if (openP === p) openP = null;
+}
+document.addEventListener('click', e => {
+  if (openP && openP.pinned && !openP.wrap.contains(e.target)) closePop(openP);
+});
+function metric(label, value, sub, cls) {
+  const m = el('div', 'm');
+  m.append(el('div', 'l', label), el('div', 'v' + (cls ? ' ' + cls : ''), value), el('div', 's', sub || ''));
+  return m;
+}
+function openPop(p) {
+  if (p.pop) return;
+  if (openP) closePop(openP);
+  openP = p;
+  const it = p.item, st = (p.model && p.model.stats) || {}, c = cfgOf(it.name), long = RANGES[range] > 86400;
+  const pop = el('div', 'fp-pop'); pop.setAttribute('role', 'group'); pop.setAttribute('aria-label', it.name);
+  const topBox = el('div', 'top');
+  const site = currentSite, dk = detailKey(site, it), pc = probeCfgOf(it);
+  const d = detail.get(dk);
+  const mP50 = metric(T('mP50'), d ? fmtMs(d.p50recent) : '…', T('sWin', fmtMs(st.p50)));
+  const mP95 = metric(T('mP95'), fmtMs(st.p95), d && isNum(d.base95) ? T('sBase', fmtMs(d.base95)) : '', it.status === 'jitter' ? 'warn' : '');
+  const mJit = metric(T('mJitter'), (st.jitterEstimate ? '≈' : '') + fmtMs(st.jitter), T('sJitter'));
+  const mLoss = metric(T('mLoss'), (st.lossEstimate ? '≈' : '') + fmtPct(st.loss), T('sBursts', st.bursts || 0), (st.loss || 0) >= 1 ? 'crit' : '');
+  const mAvail = metric(T('mAvail'), d ? (d.estimate ? '≈' : '') + fmtPct(d.avail) : '…', T('sAvail'));
+  topBox.append(mP50, mP95, mJit, mLoss, mAvail);
+  const acts = el('div', 'acts');
+  let peersBox = null;
+  if (it.uid) {
+    const peerBtn = button(T('otherNodes'), '', async () => {
+      if (peersBox && !peersBox.hidden) { peersBox.hidden = true; p.pinned = false; return; }
+      p.pinned = true;
+      if (!peersBox) {
+        peersBox = el('div', 'peers');
+        pop.append(peersBox);
+      }
+      peersBox.hidden = false;
+      peersBox.replaceChildren(el('p', 'peer-empty', T('peersLoading')));
+      const span = RANGES[range];
+      try {
+        const res = await getJSON(`/api/series/peers?uid=${encodeURIComponent(it.uid)}&node=${currentSite}&minutes=${span / 60}`);
+        if (p.pop !== pop) return;
+        peersBox.replaceChildren();
+        const peers = (res && res.peers) || [];
+        if (!peers.length) {
+          peersBox.append(el('p', 'peer-empty', T('peersNone')));
+          return;
+        }
+        const from = res.from, to = res.to;
+        const models = peers.map(pr => ({
+          pr,
+          m: pr.has_target && pr.series ? buildModel(pr.series, from, to, pc ? pc.interval_sec : 60) : null,
+        }));
+        const sharedMax = Math.max(0,
+          ...(p.model ? p.model.buckets.filter(b => b.q).map(b => b.q[4]) : []),
+          ...models.flatMap(x => x.m ? x.m.buckets.filter(b => b.q).map(b => b.q[4]) : [])
+        );
+        models.forEach(({ pr, m }, idx) => {
+          const card = el('div', 'peer-card');
+          const head = el('div', 'peer-head');
+          const dot = el('span', 'site-dot ' + (pr.status || 'offline'));
+          head.append(dot, el('b', '', pr.self ? `${pr.name} (${T('siteSelf')})` : pr.name));
+          head.append(el('span', 'peer-meta', T('site_' + (pr.status || 'offline'))));
+          card.append(head);
+          if (!pr.has_target) {
+            card.append(el('div', 'peer-empty', T('peersNoTarget')));
+          } else if (!m || !m.buckets.some(b => b.q || b.loss > 0)) {
+            card.append(el('div', 'peer-empty', pr.status === 'offline' ? T('peersOffline') : T('noData')));
+          } else {
+            const svg = document.createElementNS(SVGNS, 'svg');
+            svg.style.width = '100%'; svg.style.height = '212px'; svg.style.display = 'block';
+            card.append(svg);
+            peersBox.append(card);
+            drawChart(svg, m, `peer-${it.id}-${idx}`, sharedMax);
+            return;
+          }
+          peersBox.append(card);
+        });
+      } catch (e) {
+        if (p.pop === pop) peersBox.replaceChildren(el('p', 'err', e.message));
+      }
+    });
+    acts.append(peerBtn);
+  }
+  if (currentSite === 0 && info.editable && synced(c)) {
+    acts.append(button(T('pause'), '', () => { closePop(p); stopTarget(c); }));
+  } else if (currentSite === 0 && info.editable && c) {
+    acts.append(button(T('edit'), '', () => { closePop(p); location.hash = '#/targets'; setTimeout(() => fillForm(c), 0); }));
+  }
+  topBox.append(acts);
+  const hole = el('div', 'hole');
+  const bottom = el('div', 'bottom');
+  const evBox = el('div', 'ev'); evBox.append(el('h3', '', T('events')));
+  const evs = (p.events || []).slice().reverse();
+  if (!evs.length) evBox.append(el('p', 'hint', T('noEvents')));
+  else {
+    const tb = el('table', 't'), th = el('thead'), hr = el('tr'), body = el('tbody');
+    ['colStart', 'colStatus', 'colWhat', 'colDur'].forEach(k => hr.append(el('th', '', T(k))));
+    th.append(hr); tb.append(th, body);
+    evs.slice(0, 6).forEach(e => {
+      const tr = el('tr'), sc = el('td');
+      sc.append(statusBadge(e.kind));
+      tr.append(el('td', 'mono', (long ? mmdd(e.start) + ' ' : '') + hhmm(e.start)), sc,
+                el('td', '', eventText(e)), el('td', 'mono', e.ongoing ? T('ongoing') : fmtDur(e.end - e.start)));
+      body.append(tr);
+    });
+    evBox.append(tb);
+  }
+  const cfgBox = el('div', 'cfg'); cfgBox.append(el('h3', '', T('config')));
+  const dl = el('dl', 'kv');
+  const kv = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
+  kv(T('cAddr'), it.addr || '–');
+  kv(T('cProto'), typeInfo(it.type).label);
+  if (pc) kv(T('cProbe'), T('probeEvery', pc.interval_sec, pc.pace));
+  kv(T('cGroup'), it.group || '–');
+  kv(T('cRule'), T('rule'));
+  cfgBox.append(dl);
+  bottom.append(evBox, cfgBox);
+  pop.append(topBox, hole, bottom);
+  p.wrap.append(pop); p.pop = pop; p.wrap.classList.add('open');
+  hole.style.height = p.fp.offsetHeight + 'px';
+  pop.style.top = -topBox.offsetHeight + 'px';
+  if (!d || Date.now() - d.at > 60000) loadDetail(it.name, site, dk).then(() => {
+    const dd = detail.get(dk);
+    if (p.pop !== pop || site !== currentSite || !dd) return;
+    mP50.querySelector('.v').textContent = fmtMs(dd.p50recent);
+    mAvail.querySelector('.v').textContent = (dd.estimate ? '≈' : '') + fmtPct(dd.avail);
+    if (isNum(dd.base95)) mP95.querySelector('.s').textContent = T('sBase', fmtMs(dd.base95));
+  });
+}
+// The hover card's numbers from outside the window: the last 5 minutes, and
+// 30 days of hourly rows for the p95 baseline and availability.
+async function loadDetail(name, site, dk) {
+  try {
+    const nq = site > 0 ? `&node=${site}` : '';
+    const [recent, month] = await Promise.all([
+      getJSON(`/api/series?target=${encodeURIComponent(name)}&minutes=5${nq}`),
+      getJSON(`/api/series?target=${encodeURIComponent(name)}&minutes=43200${nq}`)]);
+    const ms = (recent.rounds || []).flatMap(r => r.s ? r.ms || [] : []).sort((a, b) => a - b);
+    const loss = hourlyMean(month.buckets, 'loss', 'sent'), p95s = [];
+    for (const b of month.buckets || []) {
+      const n = b.n || 1;
+      if (isNum(b.p95)) p95s.push([b.p95, n]); else if (b.q) p95s.push([b.q[2], n]);
+    }
+    detail.set(dk, { at: Date.now(), p50recent: quant(ms, .5), base95: wmed(p95s), avail: isNum(loss.value) ? 100 - loss.value : undefined, estimate: loss.estimate });
+  } catch (e) { /* the card keeps its dashes */ }
+}
+
+// ---- anomalies ---------------------------------------------------------------------
+function renderAnom() {
+  const all = summary.targets || [];
+  const rows = $('anomRows'); rows.replaceChildren();
+  const bad = all.filter(t => BAD.includes(t.status) && matches(t));
+  bad.forEach(t => {
+    const tr = el('tr', 'click'), sc = el('td');
+    sc.append(statusBadge(t.status, t));
+    tr.append(el('td', '', t.name), sc, el('td', 'mono', t.addr), el('td', 'mono', fmtMs(t.p50)), el('td', 'mono', fmtMs(t.p95)),
+              el('td', 'mono', fmtPct(t.loss_pct)), el('td', 'mono', String(t.bursts || 0)));
+    tr.addEventListener('click', () => { setQuery(t.name); location.hash = '#/'; });
+    rows.append(tr);
+  });
+  $('anomEmpty').hidden = bad.length > 0;
+  const n = all.filter(t => BAD.includes(t.status)).length;
+  $('anomCount').hidden = !n; $('anomCount').textContent = n;
+}
+
+// ---- targets -------------------------------------------------------------------------
+let editingId = 0, optValues = {};
+function renderTargets() {
+  const body = $('tgtRows'); body.replaceChildren();
+  const stOf = name => ((currentSite > 0 ? localSummary : summary).targets || []).find(s => s.name === name);
+  cfgs.filter(matches).forEach(t => {
+    const tr = el('tr'), sc = el('td'), s = stOf(t.name);
+    sc.append(statusBadge(s ? s.status : 'nodata', s));
+    tr.append(el('td', '', t.name), sc, el('td', '', typeInfo(t.type).label), el('td', 'mono', t.addr), el('td', '', t.group || ''),
+              el('td', 'mono', t.interval_sec + ' s' + (t.interval_set ? '' : T('fromPace'))));
+    if (isFollower()) {
+      const o = el('td'); o.append(el('span', 'tag ' + (synced(t) ? 'synced' : 'local'), T(synced(t) ? 'oSynced' : 'oLocal')));
+      tr.append(o);
+    }
+    const act = el('td', 'act');
+    if (info.editable && synced(t)) {
+      // The leader's target: paused here, or copied into a local one; never edited.
+      act.append(button(T('pause'), '', () => stopTarget(t)), ' ', button(T('saveLocal'), '', () => saveAsLocal(t)));
+    } else if (info.editable) {
+      act.append(button(T('edit'), '', () => fillForm(t)), ' ', button(T('del'), 'danger', () => deleteTarget(t)));
+    }
+    tr.append(act); body.append(tr);
+  });
+  $('thOrigin').hidden = !isFollower();
+  renderFollowerCards();
+  $('tgtSum').textContent = currentSite > 0 ? T('tgtSumLocal', cfgs.length) : T('tgtSum', cfgs.length);
+  $('tgtForm').hidden = !info.editable; $('ieImport').hidden = !info.editable; $('dropHint').hidden = !info.editable;
+  $('roHint').hidden = info.editable !== false;
+}
+function fillForm(t) {
+  if (!info.editable) return;
+  editingId = t ? t.id : 0;
+  $('fType').value = t ? t.type : (probeTypes[0] ? probeTypes[0].type : '');
+  $('fHost').value = t ? t.host : '';
+  $('fPort').value = t && t.port ? t.port : '';
+  $('fName').value = t ? t.name : '';
+  $('fGroup').value = t && t.group ? t.group : '';
+  $('fPace').value = t ? t.pace : 'normal';
+  $('fIv').value = t && t.interval_set ? t.interval_set : '';
+  $('fSave').textContent = T(t ? 'save' : 'add');
+  $('fCancel').hidden = !t;
+  $('tgtErr').textContent = '';
+  optValues = (t && t.options) || {};
+  syncType();
+  if (t) $('fHost').focus();
+}
+// The type's own options, drawn from the spec the server sent (options.go).
+function drawOptions() {
+  const box = $('fOpts'); box.replaceChildren();
+  (typeInfo($('fType').value).options || []).forEach(s => {
+    const id = 'o_' + s.key;
+    let e;
+    if (s.kind === 'bool') {
+      e = el('input'); e.type = 'checkbox';
+      const w = el('label', 'chk'); w.append(e, document.createTextNode(s.label));
+      e.id = id; e.dataset.key = s.key; e.dataset.kind = s.kind; if (s.help) w.title = s.help;
+      e.checked = (s.key in optValues) ? !!optValues[s.key] : !!s.default;
+      box.append(w); return;
+    }
+    const lab = el('label', 'sr-only', s.label); lab.htmlFor = id;
+    if (s.kind === 'choice') {
+      e = el('select', 'field');
+      s.choices.forEach(c => { const o = el('option', '', c); o.value = c; e.append(o); });
+    } else {
+      e = el('input', 'field mono');
+      if (s.kind === 'int') { e.type = 'number'; e.style.width = '96px'; if (s.min != null) e.min = s.min; if (s.max) e.max = s.max; }
+      else { e.size = 16; if (s.max_len) e.maxLength = s.max_len; }
+      e.placeholder = s.label + (s.required ? '' : T('optional'));
+    }
+    e.id = id; e.dataset.key = s.key; e.dataset.kind = s.kind; e.title = s.help || s.label;
+    if (s.required) e.required = true;
+    const v = (s.key in optValues) ? optValues[s.key] : s.default;
+    if (v !== undefined && v !== null) e.value = v;
+    box.append(lab, e);
+  });
+}
+function readOptions() {
+  const out = {};
+  $('fOpts').querySelectorAll('[data-key]').forEach(e => {
+    const k = e.dataset.key, kind = e.dataset.kind;
+    if (kind === 'bool') out[k] = e.checked;
+    else if (e.value === '') return;
+    else out[k] = kind === 'int' ? +e.value : e.value;
+  });
+  return out;
+}
+function syncType() { $('fPort').hidden = !typeInfo($('fType').value).uses_port; drawOptions(); }
+$('fType').addEventListener('change', syncType);
+$('fCancel').addEventListener('click', () => fillForm(null));
+$('tgtForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = { type: $('fType').value, host: $('fHost').value, port: +$('fPort').value || 0,
+                 name: $('fName').value, group: $('fGroup').value, pace: $('fPace').value,
+                 interval_sec: +$('fIv').value || 0, options: readOptions() };
+  try {
+    if (editingId) await sendJSON('PUT', `/api/targets/${editingId}`, body);
+    else await sendJSON('POST', '/api/targets', body);
+    fillForm(null); await refresh(true);
+  } catch (err) { $('tgtErr').textContent = err.message; }
+});
+function button(text, cls, onClick) {
+  const b = el('button', 'btn' + (cls ? ' ' + cls : ''), text); b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+async function targetAction(t, verb) {
+  try { await sendJSON('POST', `/api/targets/${t.id}/${verb}`); await refresh(true); }
+  catch (err) { $('tgtErr').textContent = err.message; }
+}
+function stopTarget(t) { if (confirm(T('confirmStop', t.name))) targetAction(t, 'stop'); }
+// A local copy of a synced target, to probe it differently here. The name has
+// to change: names are unique on a host, and the synced one keeps its own.
+function saveAsLocal(t) {
+  location.hash = '#/targets';
+  fillForm(Object.assign({}, t, { id: 0 }));
+  editingId = 0;
+  $('fSave').textContent = T('add');
+  $('fName').select();
+  $('ieMsg').className = 'ok-msg'; $('ieMsg').textContent = T('saveLocalHint', t.name);
+}
+// A follower's paused targets and the leader's targets not applied here.
+function renderFollowerCards() {
+  const st = cluster.status || {}, stopped = cluster.stopped || [];
+  const clashes = [...(st.conflicts || []), ...(st.skipped || [])];
+  $('stopCard').hidden = !isFollower() || !stopped.length;
+  $('clashCard').hidden = !isFollower() || !clashes.length;
+  const sb = $('stopRows'); sb.replaceChildren();
+  stopped.forEach(x => {
+    const tr = el('tr'), act = el('td', 'act');
+    if (info.editable) act.append(button(T('resume'), '', () => targetAction(x, 'resume')));
+    tr.append(el('td', '', x.name), act); sb.append(tr);
+  });
+  const cb = $('clashRows'); cb.replaceChildren();
+  // Name clashes come with a kind to word here; skipped targets with the
+  // validator's own (English) message, as the editor shows them.
+  clashes.forEach(x => {
+    const tr = el('tr');
+    tr.append(el('td', '', x.name), el('td', 'hint', x.kind ? T('clash_' + x.kind) : x.reason));
+    cb.append(tr);
+  });
+}
+async function deleteTarget(t) {
+  if (!confirm(T('confirmDel', t.name))) return;
+  try {
+    await sendJSON('DELETE', `/api/targets/${t.id}`);
+    if (editingId === t.id) fillForm(null);
+    await refresh(true);
+  } catch (err) { $('tgtErr').textContent = err.message; }
+}
+
+// Export / import of a netping-targets file (docs/targets-format.md). The server
+// parses and validates; the preview is a dry run of the same request, and the
+// confirmation sends the same bytes again.
+(() => {
+  let pending = null;
+  const msg = (text, bad) => { $('ieMsg').textContent = text; $('ieMsg').className = bad ? 'err' : 'ok-msg'; };
+  const hide = () => { $('iePreview').hidden = true; pending = null; };
+  const addr = r => typeInfo(r.type).uses_port ? (String(r.host).includes(':') ? `[${r.host}]:${r.port}` : `${r.host}:${r.port}`) : r.host;
+  const post = (body, dry) => sendJSON('POST', '/api/targets/import' + (dry ? '?dry_run=1' : ''), body);
+  function show(p, file) {
+    $('ieTitle').textContent = p.name ? `${p.name} (${file})` : file;
+    $('ieSum').textContent = [T('ieAdd', p.add.length), T('ieSkip', p.skip.length), T('ieInvalid', p.invalid.length)].join(' · ');
+    const rows = [
+      ...p.add.map(r => ({ row: r.row, cls: 'add', st: T('ieStAdd'), name: r.name,
+        what: `${typeInfo(r.type).label} ${addr(r)} · ${r.pace || 'normal'}${r.interval ? ' · ' + r.interval + ' s' : ''}`,
+        why: r.restores_history ? T('ieRestore') : '' })),
+      ...p.skip.map(r => ({ row: r.row, cls: 'skip', st: T('ieStSkip'), name: r.name, what: '',
+        why: r.code === 'exists' ? T('ieExists') : r.code === 'duplicate' ? T('ieDupe') : r.reason })),
+      ...p.invalid.map(r => ({ row: r.row, cls: 'invalid', st: T('ieStInvalid'), name: r.name || '', what: '', why: r.error })),
+    ].sort((a, b) => a.row - b.row);
+    const body = $('ieRows'); body.replaceChildren();
+    rows.forEach(r => {
+      const tr = el('tr', r.cls);
+      [['#' + r.row, 'mono'], [r.st, 'st'], [r.name, ''], [r.what, 'mono'], [r.why, '']].forEach(([t, c]) => tr.append(el('td', c, t)));
+      body.append(tr);
+    });
+    $('ieGo').textContent = p.add.length ? T('ieConfirm', p.add.length) : T('ieNothing');
+    $('ieGo').disabled = !p.add.length;
+    $('iePreview').hidden = false;
+  }
+  async function load(file) {
+    hide(); msg('');
+    if (!file) return;
+    if (file.size > 1048576) { msg(T('ieTooBig'), true); return; }
+    try { const body = await file.text(); const p = await post(body, true); pending = body; show(p, file.name); }
+    catch (err) { msg(T('ieFailed') + ' ' + err.message, true); }
+  }
+  $('ieImport').addEventListener('click', () => { $('ieFile').value = ''; $('ieFile').click(); });
+  $('ieFile').addEventListener('change', () => load($('ieFile').files[0]));
+  $('ieCancel').addEventListener('click', () => { hide(); msg(''); });
+  $('ieGo').addEventListener('click', async () => {
+    if (!pending) return;
+    $('ieGo').disabled = true;
+    try { const p = await post(pending, false); hide(); msg(T('ieDone', p.imported)); await refresh(true); }
+    catch (err) { $('ieGo').disabled = false; msg(T('ieFailed') + ' ' + err.message, true); }
+  });
+  const card = $('tgtCard');
+  const files = e => info.editable && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  card.addEventListener('dragover', e => { if (files(e)) { e.preventDefault(); card.classList.add('drop'); } });
+  card.addEventListener('dragleave', () => card.classList.remove('drop'));
+  card.addEventListener('drop', e => { if (!files(e)) return; e.preventDefault(); card.classList.remove('drop'); load(e.dataTransfer.files[0]); });
+})();
+
+// ---- settings ----------------------------------------------------------------------
+function renderSettings() {
+  const theme = document.documentElement.dataset.theme;
+  document.querySelectorAll('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === theme)));
+  const dl = $('srvInfo'); dl.replaceChildren();
+  const kv = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
+  kv(T('sVersion'), info.version ? String(info.version) : '–');
+  if (info.retention_days) kv(T('sRetention'), T('days', info.retention_days));
+  if (info.hot_days) kv(T('sRaw'), T('days', info.hot_days));
+  if (info.editable !== undefined) kv(T('sEditable'), info.editable ? T('yes') : T('no'));
+  renderRegistration();
+  renderCluster();
+}
+function renderRegistration() {
+  const dl = $('regInfo'); dl.replaceChildren();
+  const kv = (k, v, cls) => dl.append(el('dt', '', k), el('dd', cls || '', v));
+  kv(T('regStatus'), reg.registered ? T('regActive') : reg.expired ? T('regExpiredS') : T('regNone'), reg.expired ? 'err' : '');
+  if (reg.licensee) {
+    kv(T('regTo'), reg.licensee);
+    kv(T('regId'), reg.id);
+    kv(T('regExpires'), reg.expires ? fullTime(reg.expires) : T('regNever'));
+  }
+  kv(T('regNodes'), String(reg.node_limit || 3));
+  if (reg.problem) kv(T('regProblem'), reg.problem, 'err');
+  $('regHint').textContent = reg.available === false ? T('regUnavailable') : reg.registered ? '' : T('regHint');
+  $('regHint').hidden = !$('regHint').textContent;
+  $('regForm').hidden = !info.editable || reg.available === false;
+  // With a key installed the box stays closed until asked for, to replace it.
+  const closed = !!reg.licensee && !regReplacing;
+  $('regKey').hidden = closed; $('regInstall').hidden = closed; $('regReplace').hidden = !closed;
+  $('regRemove').hidden = !reg.licensee;
+  if (reg.registered && document.activeElement !== $('bHead') && document.activeElement !== $('bFoot')) {
+    $('bHead').value = branding.header || ''; $('bFoot').value = branding.footer || '';
+  }
+  $('brandForm').querySelectorAll('input,button').forEach(e => { e.disabled = !info.editable || !reg.registered; });
+  if (!reg.registered) { $('bHead').value = ''; $('bFoot').value = ''; }
+  $('brandLocked').hidden = !!reg.registered; $('styleLocked').hidden = !!reg.registered;
+  $('logoLocked').hidden = !!reg.registered;
+  $('logoUpload').disabled = !info.editable || !reg.registered;
+  $('logoRemove').hidden = !branding.logo; $('logoRemove').disabled = !info.editable;
+  const prev = $('logoPrev');
+  if (branding.logo) {
+    if (!prev.firstChild || prev.firstChild.dataset.tag !== branding.logo) {
+      const img = el('img'); img.alt = ''; img.dataset.tag = branding.logo; img.src = logoURL(); prev.replaceChildren(img);
+    }
+  } else prev.replaceChildren(el('span', 'hint', T('logoNone')));
+}
+// What registration changes on every page: the Dusk theme, the header and
+// footer lines, and the name of the last settings tab.
+function applyRegistration() {
+  const on = !!reg.registered;
+  document.querySelector('#themeSeg [data-theme-v="dusk"]').disabled = !on;
+  const tab = $('tabBranding'); tab.dataset.i18n = on ? 'tabStyle' : 'tabCoffee'; tab.textContent = T(tab.dataset.i18n);
+  if (!on && document.documentElement.dataset.theme === 'dusk') {
+    document.documentElement.dataset.theme = 'light';
+    try { localStorage.setItem('fp_theme', 'light'); } catch (e) {}
+  }
+  const line = (id, text) => { $(id).hidden = !(on && text); $(id).textContent = on ? (text || '') : ''; };
+  line('brandHead', branding.header); line('brandFoot', branding.footer);
+  // The custom logo replaces the wordmark while registered.
+  const logo = $('brandLogo'), custom = !!branding.logo; // empty while not registered
+  if (custom && logo.dataset.tag !== branding.logo) { logo.dataset.tag = branding.logo; logo.src = logoURL(); logo.alt = 'logo'; }
+  logo.hidden = !custom; $('wordmark').hidden = custom;
+}
+async function loadRegistration() {
+  try { reg = await getJSON('/api/registration'); } catch (e) { /* keep the last known */ }
+  try { branding = reg.registered ? await getJSON('/api/branding') : {}; } catch (e) { branding = {}; }
+}
+$('regForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('regErr').textContent = '';
+  try {
+    reg = await sendJSON('PUT', '/api/registration', { key: $('regKey').value });
+    $('regKey').value = ''; regReplacing = false;
+    await Promise.all([loadRegistration(), loadCluster()]); applyRegistration(); renderSettings();
+    $('regHint').textContent = T('regDone', reg.licensee); $('regHint').hidden = false;
+  } catch (err) { $('regErr').textContent = err.message; }
+});
+let regReplacing = false;
+$('regReplace').addEventListener('click', () => { regReplacing = true; renderRegistration(); $('regKey').focus(); });
+$('regRemove').addEventListener('click', async () => {
+  if (!confirm(T('regConfirmRemove'))) return;
+  try {
+    reg = await sendJSON('DELETE', '/api/registration'); regReplacing = false;
+    await Promise.all([loadRegistration(), loadCluster()]); applyRegistration(); renderSettings();
+  }
+  catch (err) { $('regErr').textContent = err.message; }
+});
+const logoURL = () => '/api/branding/logo?v=' + encodeURIComponent(branding.logo);
+$('logoUpload').addEventListener('click', () => $('logoFile').click());
+$('logoFile').addEventListener('change', async () => {
+  const f = $('logoFile').files[0]; $('logoFile').value = '';
+  $('logoErr').textContent = '';
+  if (!f) return;
+  if (f.size > 256 * 1024) { $('logoErr').textContent = T('logoBig'); return; }
+  try {
+    branding = await sendBody('PUT', '/api/branding/logo', f, f.type || 'application/octet-stream');
+    applyRegistration(); renderRegistration();
+  } catch (err) { $('logoErr').textContent = err.message; }
+});
+$('logoRemove').addEventListener('click', async () => {
+  $('logoErr').textContent = '';
+  try {
+    branding = await sendJSON('DELETE', '/api/branding/logo');
+    applyRegistration(); renderRegistration();
+  } catch (err) { $('logoErr').textContent = err.message; }
+});
+$('brandForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('brandErr').textContent = ''; $('brandOk').textContent = '';
+  try {
+    branding = await sendJSON('PUT', '/api/branding', { header: $('bHead').value, footer: $('bFoot').value });
+    applyRegistration(); renderRegistration();
+    $('brandOk').textContent = T('brandSaved');
+  } catch (err) { $('brandErr').textContent = err.message; }
+});
+function renderCluster() {
+  const dl = $('clInfo'); dl.replaceChildren();
+  const kv = (k, v, cls) => dl.append(el('dt', '', k), el('dd', cls || '', v));
+  const role = cluster.role || 'standalone', leader = role === 'leader';
+  if (role !== 'standalone') $('clLeftNote').hidden = true;
+  kv(T('clRole'), T({ standalone: 'rStandalone', leader: 'rLeader', follower: 'rFollower' }[role] || 'rStandalone'));
+  let hint = T('clHintStandalone');
+  if (leader) {
+    const nodes = cluster.nodes || [], live = nodes.filter(n => !n.revoked).length + 1;
+    kv(T('clRevision'), String(cluster.revision));
+    kv(T('clNodes'), T('clNodesOf', live, cluster.node_limit));
+    hint = reg.registered ? T('clHintLeaderReg', cluster.node_limit) : T('clHintLeader', cluster.node_limit, cluster.node_limit + 1);
+    const body = $('clNodeRows'); body.replaceChildren();
+    nodes.forEach(n => {
+      const tr = el('tr'), cfg = el('td');
+      if (n.revoked) cfg.append(el('span', 'tag', T('revoked')));
+      else if (!n.applied_revision) cfg.textContent = T('waiting'); // it reports what it applied on its next pull
+      else cfg.textContent = n.applied_revision === cluster.revision ? T('upToDate') : T('behind', n.applied_revision);
+      const act = el('td', 'act');
+      if (info.editable && !n.revoked) act.append(button(T('revoke'), 'danger', () => revokeNode(n)));
+      tr.append(el('td', '', n.name), el('td', 'mono', n.addr || '–'), el('td', 'mono', n.version || '–'), el('td', '', ago(n.last_seen)), cfg, act);
+      body.append(tr);
+    });
+    $('clNodes').hidden = !nodes.length;
+  } else {
+    $('clNodes').hidden = true;
+  }
+  if (role === 'follower') {
+    const st = cluster.status || {};
+    kv(T('clLeader'), cluster.leader);
+    kv(T('clName'), cluster.node_name);
+    kv(T('clApplied'), st.applied_revision ? String(st.applied_revision) : '–');
+    kv(T('clSync'), ago(st.last_sync));
+    if (st.last_error) kv(T('clError'), st.last_error, 'err');
+    hint = T('clHintFollower');
+  }
+  const standalone = role === 'standalone';
+  if (standalone && info.editable) hint = T('clSetupHint');
+  $('clHint').textContent = hint;
+  $('clSetup').hidden = !(standalone && info.editable);
+  $('clLeave').hidden = !(role === 'follower' && info.editable);
+  $('clStopLeadBox').hidden = !(leader && info.editable && !cluster.leader_flag);
+  $('codeForm').hidden = !(leader && info.editable);
+}
+async function revokeNode(n) {
+  if (!confirm(T('confirmRevoke', n.name))) return;
+  try { await sendJSON('DELETE', `/api/cluster/nodes/${n.id}`); await loadCluster(); renderCluster(); }
+  catch (err) { $('codeErr').textContent = err.message; }
+}
+// The code is shown once and kept nowhere: not in storage, not in the URL.
+$('codeForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('codeErr').textContent = '';
+  try {
+    const r = await sendJSON('POST', '/api/cluster/join-codes', { ttl_minutes: +$('cTTL').value, uses: +$('cUses').value || 1 });
+    $('codeOnce').textContent = T('codeOnce', fullTime(r.expires_at), r.uses);
+    $('codeCmd').textContent = `FOGPING_JOIN_CODE='${r.code}' ./fogping --join=${location.origin} --node-name=NAME`;
+    $('codeWebHint').textContent = T('codeWeb');
+    $('codeWeb').textContent = `${location.origin}\n${r.code}`;
+    $('codeOut').hidden = false;
+  } catch (err) { $('codeErr').textContent = err.message; }
+});
+$('clLeaderBtn').addEventListener('click', async () => {
+  $('clSetupErr').textContent = '';
+  if (!confirm(T('confirmLeader'))) return;
+  try { await sendJSON('POST', '/api/cluster/leader', {}); await loadCluster(); renderCluster(); }
+  catch (err) { $('clSetupErr').textContent = err.message; }
+});
+$('clJoinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('clSetupErr').textContent = '';
+  try {
+    await sendJSON('POST', '/api/cluster/follow', { leader: $('jLeader').value.trim(), code: $('jCode').value.trim(), node_name: $('jName').value.trim() });
+    $('jCode').value = '';
+    await loadCluster(); renderCluster();
+  } catch (err) { $('clSetupErr').textContent = err.message; }
+});
+$('clLeaveBtn').addEventListener('click', async () => {
+  $('clLeaveErr').textContent = '';
+  if (!confirm(T('confirmLeave'))) return;
+  try {
+    const r = await sendJSON('POST', '/api/cluster/leave', { synced: $('clSynced').value });
+    $('clLeftNote').textContent = T('clLeftNote', r.node_name || '');
+    $('clLeftNote').hidden = false;
+    await loadCluster(); renderCluster(); refresh(true);
+  } catch (err) { $('clLeaveErr').textContent = err.message; }
+});
+$('clStopLeadBtn').addEventListener('click', async () => {
+  $('clLeaveErr').textContent = '';
+  if (!confirm(T('confirmStopLead'))) return;
+  try { await sendJSON('POST', '/api/cluster/leave', {}); $('codeOut').hidden = true; await loadCluster(); renderCluster(); }
+  catch (err) { $('clLeaveErr').textContent = err.message; }
+});
+async function loadCluster() {
+  try { cluster = await getJSON('/api/cluster'); } catch (e) { /* keep the last known */ }
+}
+document.querySelectorAll('#themeSeg button').forEach(b => b.addEventListener('click', () => {
+  document.documentElement.dataset.theme = b.dataset.themeV;
+  lsSet('fp_theme', b.dataset.themeV);
+  renderSettings();
+}));
+function setLang(v) {
+  if (!LANGS.includes(v)) return;
+  lang = v; lsSet('fp_lang', v);
+  applyWords(); renderAll();
+}
+$('lang').addEventListener('change', () => setLang($('lang').value));
+$('lang2').addEventListener('change', () => setLang($('lang2').value));
+
+// ---- routing, search, refresh -------------------------------------------------------
+const ROUTES = { '': 'dash', 'targets': 'targets', 'sites': 'sites', 'anomalies': 'anom', 'settings': 'settings' };
+const SET_TABS = ['general', 'cluster', 'registration', 'branding'];
+let route = 'dash', setTab = 'general';
+function applyRoute() {
+  const [page, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+  if (page === 'main') return;
+  route = Object.hasOwn(ROUTES, page) ? ROUTES[page] : 'dash';
+  setTab = SET_TABS.includes(sub) ? sub : 'general';
+  document.querySelectorAll('[data-page]').forEach(s => { s.hidden = s.dataset.page !== route; });
+  document.querySelectorAll('[data-page="settings"] [data-tab]').forEach(e => {
+    if (e.tagName === 'A') { if (e.dataset.tab === setTab) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current'); }
+    else e.hidden = e.dataset.tab !== setTab;
+  });
+  document.querySelectorAll('a.nav').forEach(a => { if (a.dataset.route === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (openP) closePop(openP);
+  renderAll();
+}
+let sitesOpen = false;
+function renderSiteSelect() {
+  const listEl = $('siteList');
+  if (!listEl) return;
+  const list = sites.length ? sites : [{ id: 0, name: T('siteSelf'), self: true, status: 'online' }];
+  listEl.replaceChildren();
+  list.forEach(st => {
+    const b = el('button', 'site-item');
+    b.type = 'button';
+    if (st.id === currentSite) b.setAttribute('aria-current', 'true');
+    b.append(el('span', 'site-dot ' + (st.status || 'offline')),
+      el('span', 'nm', st.self ? `${st.name} (${T('siteSelf')})` : st.name));
+    b.title = (st.self ? `${st.name} (${T('siteSelf')})` : st.name) + ' · ' + T('site_' + (st.status || 'offline'));
+    b.addEventListener('click', () => setSite(st.id));
+    listEl.append(b);
+  });
+  listEl.hidden = !sitesOpen;
+  const tg = $('sitesToggle');
+  tg.textContent = sitesOpen ? '−' : '+';
+  tg.setAttribute('aria-expanded', String(sitesOpen));
+}
+function toggleSites(open) {
+  sitesOpen = open === undefined ? !sitesOpen : open;
+  renderSiteSelect();
+}
+// navigate is false when the site went away on its own (revoked, left): the
+// operator stays on the page they are on.
+function setSite(id, navigate = true) {
+  currentSite = Number(id) || 0;
+  summary = { targets: [], counts: {} };
+  summaryAt = 0;
+  summarySite = currentSite;
+  queue.length = 0; // pending series loads belong to the previous site
+  sitesOpen = true;
+  for (const p of panels.values()) { io.unobserve(p.wrap); p.wrap.remove(); }
+  panels.clear();
+  if (openP) closePop(openP);
+  if (navigate && route !== 'dash') location.hash = '#/';
+  renderDash();
+  refresh(false);
+}
+function renderSites() {
+  const rows = $('siteRows'), sum = $('sitesSum');
+  if (!rows) return;
+  const list = sites.length ? sites : [{ id: 0, name: T('siteSelf'), self: true, role: 'standalone', status: 'online', version: info.version || '', last_report_at: 0, target_count: (summary.targets || []).length }];
+  sum.textContent = T('sitesSum', list.length);
+  rows.replaceChildren();
+  list.forEach(st => {
+    const tr = el('tr', 'site-row');
+    tr.addEventListener('click', () => setSite(st.id));
+    const nameTd = el('td');
+    nameTd.append(el('span', 'site-dot ' + (st.status || 'offline')), el('b', '', st.self ? `${st.name} (${T('siteSelf')})` : st.name));
+    const roleLabel = st.role === 'leader' ? T('roleLeader') : st.role === 'follower' ? T('roleFollower') : T('roleNone');
+    const lr = st.self ? T('justNow') : (st.last_report_at ? ago(st.last_report_at) : '–');
+    tr.append(nameTd, el('td', '', T('site_' + (st.status || 'offline'))), el('td', '', roleLabel),
+      el('td', 'mono', st.version || '–'), el('td', '', lr), el('td', 'mono', String(st.target_count ?? '–')));
+    rows.append(tr);
+  });
+}
+async function loadSites() {
+  try {
+    const res = await getJSON('/api/sites');
+    if (Array.isArray(res)) sites = res;
+  } catch (e) {}
+  if (sites.length && currentSite !== 0 && !sites.some(st => st.id === currentSite)) { setSite(0, false); return; }
+  renderSiteSelect();
+}
+function renderAll() {
+  renderSiteSelect();
+  if (route === 'dash') renderDash();
+  if (route === 'targets') renderTargets();
+  if (route === 'sites') renderSites();
+  if (route === 'settings') renderSettings();
+  renderAnom();
+  $('fTargets').textContent = (summary.targets || []).length;
+  $('fRetention').textContent = info.retention_days ? T('days', info.retention_days) : '–';
+  $('runText').textContent = summaryOK ? T('run') : refusedMsg ? T('runRefused') : T('runBad');
+  $('refused').textContent = summaryOK ? '' : refusedMsg;
+  $('refused').hidden = summaryOK || !refusedMsg;
+  $('run').classList.toggle('bad', !summaryOK);
+}
+function setQuery(v) { query = v.trim(); $('q').value = v; renderAll(); }
+let qTimer = 0;
+$('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { query = $('q').value.trim(); renderAll(); }, 150); });
+$('sitesToggle').addEventListener('click', () => toggleSites());
+$('logout').addEventListener('click', async () => { try { await sendJSON('POST', '/api/logout', null); } catch (e) {} location.href = '/login'; });
+// Sites link opens the Sites page; the + toggle expands the sidebar list.
+document.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => {
+  range = b.dataset.r; lsSet('fp_range', range);
+  renderDash();
+  for (const p of panels.values()) if (p.visible) enqueue(p);
+}));
+window.addEventListener('hashchange', applyRoute);
+let rz = 0;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { for (const p of panels.values()) if (p.model && p.model.buckets.length) drawPanel(p); }, 150); });
+
+// The summary orders and colours the dashboard; series load only for charts on
+// screen (or about to be), four at a time.
+let refreshSeq = 0;
+async function refresh(withTargets) {
+  const seq = ++refreshSeq, site = currentSite;
+  const win = Math.min(RANGES[range], 86400) / 60;
+  try {
+    const nq = site > 0 ? `&node=${site}` : '';
+    const [s, t] = await Promise.all([getJSON(`/api/summary?window=${win}m${nq}`),
+      (withTargets || !cfgs.length) ? getJSON('/api/targets') : Promise.resolve(null), loadCluster(), loadSites(),
+      withTargets ? loadRegistration() : Promise.resolve()]);
+    if (seq !== refreshSeq || site !== currentSite) return;
+    summary = s || { targets: [] }; summaryAt = Date.now(); summaryOK = true; summarySite = site; refusedMsg = '';
+    if (site === 0) localSummary = summary;
+    if (t) cfgs = t;
+  } catch (e) {
+    if (seq !== refreshSeq || site !== currentSite) return;
+    summaryOK = false;
+    refusedMsg = e && e.status === 403 ? e.message : '';
+    // Never show one site's numbers under another's name.
+    if (summarySite !== site) { summary = { targets: [], counts: {} }; summaryAt = 0; summarySite = site; }
+  }
+  applyRegistration();
+  renderAll();
+  for (const p of panels.values()) if (p.visible) enqueue(p);
+}
+
+async function start() {
+  applyWords();
+  io = new IntersectionObserver(entries => {
+    for (const en of entries) {
+      const p = [...panels.values()].find(x => x.wrap === en.target);
+      if (!p) continue;
+      p.visible = en.isIntersecting;
+      if (p.visible) enqueue(p);
+    }
+  }, { rootMargin: '400px 0px' });
+  try { info = await getJSON('/api/version'); } catch (e) { info = {}; }
+  $('logout').hidden = !info.auth_required;
+  if (info.version) $('ver').textContent = 'v' + String(info.version).replace(/^v/, '');
+  // Offer only the time ranges the server keeps data for.
+  if (info.retention_days) {
+    document.querySelectorAll('#range button').forEach(b => { b.hidden = RANGES[b.dataset.r] > info.retention_days * 86400; });
+    if (RANGES[range] > info.retention_days * 86400) range = '6h';
+  }
+  try { probeTypes = await getJSON('/api/probe-types') || []; } catch (e) { probeTypes = []; }
+  const sel = $('fType'); sel.replaceChildren();
+  probeTypes.forEach(p => { const o = el('option', '', p.label); o.value = p.type; sel.append(o); });
+  applyRoute();
+  await refresh(true);
+  if (info.editable) fillForm(null);
+  setInterval(() => refresh(false), 60000);
+  setInterval(() => refresh(true), 300000);
+}
+start();
+</script>
+</body>
+</html>

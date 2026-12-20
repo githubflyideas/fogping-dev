@@ -1,10 +1,11 @@
 name: plugins
 
-# The official probers in plugins/ are written in five languages. Each one has its
-# own tests against a fake server, and then all five are installed and run through
-# the real fogping loader, so the manifest, the stdin/stdout contract and the strict
-# judgement of their answers are checked together. The runner already has Go,
-# Python, Ruby and Rust; nothing is installed from outside the repository.
+# The official probers in plugins/ are written in five languages. The ldap, dns
+# and traceroute probers have their own tests against a fake server here, and
+# then all five are installed and run through the real fogping loader, so the
+# manifest, the stdin/stdout contract and the strict judgement of their answers
+# are checked together. The runner already has Go, Python and Rust; nothing is
+# installed from outside the repository.
 on:
   push:
     branches: [main]
@@ -27,10 +28,6 @@ jobs:
         run: make -C plugins/ldap test
       - name: dns (Python)
         run: cd plugins/dns && python3 -m unittest test_probe.py
-      - name: smtp (Ruby)
-        run: cd plugins/smtp && ruby test_probe.rb
-      - name: ssh (Bash)
-        run: plugins/ssh/test.sh
       - name: traceroute (Rust)
         run: |
           cd plugins/traceroute

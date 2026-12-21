@@ -77,7 +77,7 @@ func TestLogoAPI(t *testing.T) {
 	s := newTestStore(t)
 	run := NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
 	reg := loadRegistration(t.TempDir(), testLicenseKeys)
-	h := newMux(&Config{Editable: true, Reg: reg}, s, run, nil)
+	h := newMux(&Config{LocalOnly: true, Reg: reg}, s, run, nil)
 	logo := testImage(t, "png", 160, 32)
 
 	// Unregistered: the wordmark is fixed.
@@ -149,13 +149,13 @@ func TestLogoAPI(t *testing.T) {
 		t.Fatalf("logo lost: %d", w.Code)
 	}
 
-	// Removing needs --edit, not registration.
+	// Removing needs an admin, not registration.
 	ro := newMux(&Config{Reg: reg}, s, run, nil)
 	if w := logoCall(ro, "DELETE", nil); w.Code != 403 {
-		t.Fatalf("delete without --edit: %d", w.Code)
+		t.Fatalf("delete as non-admin: %d", w.Code)
 	}
 	if w := logoCall(ro, "PUT", logo); w.Code != 403 {
-		t.Fatalf("put without --edit: %d", w.Code)
+		t.Fatalf("put as non-admin: %d", w.Code)
 	}
 	apiCall(h, "DELETE", "/api/registration", "", "", "")
 	if w := logoCall(h, "DELETE", nil); w.Code != 200 {

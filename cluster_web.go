@@ -2,7 +2,7 @@ package main
 
 // Setting up a cluster from the web UI: a standalone host can become a leader,
 // or join a leader with a join code, without a restart and without a command
-// line. Both are console writes (--edit, a session, same origin) and are
+// line. Both are console writes (an admin session, same origin) and are
 // remembered, so the next start keeps the role.
 
 import (
@@ -61,7 +61,15 @@ func (a *webApp) becomeLeader(w http.ResponseWriter, r *http.Request, _ int64) {
 		internalErr(w, fmt.Errorf("saving the leader role: %w", err))
 		return
 	}
-	a.cfg.setCluster(newLeader())
+	// Promotion: the account table this host has (a former follower's
+	// replica included) becomes the authoritative one, version and all.
+	if err := a.userStore.makeAuthoritative(); err != nil {
+		internalErr(w, fmt.Errorf("making the accounts local: %w", err))
+		return
+	}
+	leader := newLeader()
+	leader.users = a.userStore
+	a.cfg.setCluster(leader)
 	log.Printf("cluster: this host is now a leader (chosen in the web UI)")
 	writeJSON(w, map[string]any{"role": roleLeader})
 }
@@ -98,7 +106,9 @@ func (a *webApp) followLeader(w http.ResponseWriter, r *http.Request, _ int64) {
 		return
 	}
 	c.file = f
+	c.users = a.userStore
 	a.cfg.setCluster(c)
+	log.Printf("cluster: the leader's accounts will replace this host's account table at the first sync")
 	goBackground(func() { c.syncLoop(a.store, a.run, c.until(a.cfg.Stop)) })
 	goBackground(func() { c.reportLoop(a.store, c.until(a.cfg.Stop)) })
 	log.Printf("cluster: joined %s as %q (from the web UI)", f.Leader, f.NodeName)
@@ -138,7 +148,7 @@ func (a *webApp) leaveCluster(w http.ResponseWriter, r *http.Request, _ int64) {
 			return
 		}
 		a.cfg.setCluster(nil)
-		log.Printf("cluster: this host no longer leads (from the web UI); its followers keep probing what they last had")
+		log.Printf("cluster: this host no longer leads (from the web UI); its followers keep probing what they last had, and its accounts are its own again")
 		writeJSON(w, map[string]any{"role": "standalone"})
 	default:
 		// Under syncMu no pull is applying. If the database change fails the
@@ -162,6 +172,11 @@ func (a *webApp) leaveCluster(w http.ResponseWriter, r *http.Request, _ int64) {
 		}
 		if err := a.run.Reload(); err != nil {
 			log.Printf("reload after leaving: %v", err)
+		}
+		// The synced accounts stay as this host's own table, independent
+		// of the leader from here on.
+		if err := a.userStore.makeAuthoritative(); err != nil {
+			log.Printf("cluster: making the accounts local after leaving: %v", err)
 		}
 		a.cfg.setCluster(nil)
 		log.Printf("cluster: left %s from the web UI; %d synced target(s) %s", c.file.Leader, n, map[bool]string{true: "kept as local", false: "stopped"}[body.Synced == "keep"])

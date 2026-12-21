@@ -35,7 +35,7 @@ fogping answers "how good is this link, and since when", not "is it up". If you 
 **Step 1 — download and start it** (Linux x86-64, one command):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.8.17/fogping-v1.8.17-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.0/fogping-v1.9.0-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Step 2 — open it.** Go to <http://localhost:8518>. A demo target
@@ -52,22 +52,23 @@ example:
 ./fogping user=admin passwd=change-me
 ```
 
-**Step 4 — add your own targets.** Stop it again and add `--edit` — that
-one word is what allows adding, changing and deleting targets in the web
-UI:
-
-```bash
-./fogping --edit user=admin passwd=change-me
-```
-
-Open the UI, click **✎ targets**, add yours. When you are done, stop it
-and start again **without** `--edit` (the step 3 line): the UI turns
-read-only and safe to share. Forgot the password? Nothing is stored
-anywhere — just start again with a new `passwd=`.
+**Step 4 — add your own targets.** Sign in as the admin, click
+**✎ targets**, add yours. A signed-in admin can always change targets —
+there is no separate editing switch and no restart to make the page
+read-only. Instead, under **Settings → Accounts**, make **read-only
+accounts** for everyone who only looks, and admin accounts for the people
+who change things. Those accounts are stored in `data/users.json`
+(password hashes only). With no login configured yet, the first admin
+account can be created from the machine fogping runs on itself
+(`http://localhost:8518`, **Settings → Accounts**) — never from the
+network. Forgot a `passwd=` password? Nothing is stored — start again
+with a new one. A web account's password is reset by another admin under
+**Settings → Accounts**. (The old `--edit` flag is accepted and ignored,
+so old command lines keep working.)
 
 Or with Docker (amd64 / arm64 / armv7) — the same steps apply; the words
-after the image name are fogping's own, so add a login, or `--edit` and a
-login, at the end when you reach those steps:
+after the image name are fogping's own, so add a login at the end when you
+reach that step:
 
 ```bash
 docker build -t fogping https://github.com/githubflyideas/fogping.git#main
@@ -81,7 +82,9 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 One fogping measures from where it runs. To watch the same targets from
 several places, start one fogping as the **leader** and join the others to it
 as **followers**: they pull its target list, probe from where they are, and
-report back, so one page compares the sites. A cluster of up to 3 nodes needs
+report back, so one page compares the sites. Accounts are managed on the
+leader and sync to the followers, so the same people sign in everywhere;
+on a follower they are read-only. A cluster of up to 3 nodes needs
 nothing more; larger ones take a [registration key](docs/REGISTRATION.md).
 **[How to set one up](docs/CLUSTER.md)**.
 
@@ -98,7 +101,7 @@ password in place of `change-me`):
 | Try it, no login | `./fogping` |
 | Require a login | `./fogping user=admin passwd=change-me` |
 | Several users | `./fogping user=alice,bob passwd=alice-pw,bob-pw` |
-| Edit targets | `./fogping --edit user=admin passwd=change-me` |
+| Edit targets and accounts | sign in as an admin in the web UI |
 | Keep 30 days of history (default and max 93) | `./fogping --days=30 user=admin passwd=change-me` |
 | Listen on 127.0.0.1 only (behind a proxy) | `./fogping --localhost` |
 | Run in the background | `nohup ./fogping user=admin passwd=change-me >> fogping.log 2>&1 &` |

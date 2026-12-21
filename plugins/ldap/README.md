@@ -13,7 +13,7 @@ other way to add a type to fogping.)
 
 ```sh
 cd .. && ./install.sh ldap       # make builds ./probe; the LDAP client library is vendored by go.sum
-./fogping --probes --edit --localhost
+./fogping --probes --localhost
 ```
 
 Target type LDAP, host `ldap.example.com`, port `389` (or `636` for ldaps).

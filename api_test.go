@@ -69,7 +69,7 @@ func TestAPIRoutesDocumentedAndMethodBound(t *testing.T) {
 	}
 }
 
-// apiHarness is an instance with a login, --edit, --zabbix and one target with data.
+// apiHarness is an instance with a login, --zabbix and one target with data.
 func apiHarness(t *testing.T) (http.Handler, string, int64) {
 	t.Helper()
 	old := loginFailDelay
@@ -86,7 +86,7 @@ func apiHarness(t *testing.T) (http.Handler, string, int64) {
 		s.Append("api-target", Round{T: now - int64(i)*60, S: 10, R: 9, MS: []float64{1, 2, 3, 4, 5, 6, 7, 8, 9}})
 	}
 	run := NewRunner(ProbeCfg{Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
-	cfg := &Config{Editable: true, StatsToken: testStatsToken, RetentionDays: 93, HotDays: 2}
+	cfg := &Config{LocalOnly: true, StatsToken: testStatsToken, RetentionDays: 93, HotDays: 2}
 	h := newMux(cfg, s, run, map[string]string{"admin": "pw"})
 	w := apiCall(h, "POST", "/api/login", `{"user":"admin","pass":"pw"}`, "", "")
 	if w.Code != 200 {

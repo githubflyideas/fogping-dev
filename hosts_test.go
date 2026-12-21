@@ -27,7 +27,7 @@ func TestAllowHostLetsAProxyNameThrough(t *testing.T) {
 
 	s := newTestStore(t)
 	run := NewRunner(ProbeCfg{Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
-	h := newMux(&Config{Editable: true, Listen: "127.0.0.1:8518", AllowHosts: hosts}, s, run, nil)
+	h := newMux(&Config{LocalOnly: true, Listen: "127.0.0.1:8518", AllowHosts: hosts}, s, run, nil)
 	do := func(method, host, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "/api/targets", strings.NewReader(body))
 		req.Host = host
@@ -70,7 +70,7 @@ func TestWritesWithoutLoginRefuseDomainHosts(t *testing.T) {
 	s, _ := NewStore(t.TempDir(), nil)
 	defer s.Close()
 	run := NewRunner(ProbeCfg{Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
-	h := newMux(&Config{Editable: true, Listen: "127.0.0.1:8518"}, s, run, nil)
+	h := newMux(&Config{LocalOnly: true, Listen: "127.0.0.1:8518"}, s, run, nil)
 	body := `{"name":"x","type":"tcp","host":"127.0.0.1","port":1,"interval_sec":3600}`
 	for _, tc := range []struct {
 		host string
@@ -118,7 +118,7 @@ func TestValidURLHostRejectsHostPort(t *testing.T) {
 // No-login reads refuse a non-literal Host (DNS rebinding).
 func TestNoLoginReadRefusesRebindingHost(t *testing.T) {
 	s := newTestStore(t)
-	mux := newMux(&Config{Editable: true}, s, NewRunner(ProbeCfg{IntervalSec: 60, Packets: 1, TimeoutMs: 50}, s, NewDetector(s)), nil)
+	mux := newMux(&Config{LocalOnly: true}, s, NewRunner(ProbeCfg{IntervalSec: 60, Packets: 1, TimeoutMs: 50}, s, NewDetector(s)), nil)
 	req := httptest.NewRequest("GET", "/api/targets", nil)
 	req.Host = "rebind.attacker.example:8518"
 	w := httptest.NewRecorder()

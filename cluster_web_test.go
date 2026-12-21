@@ -22,7 +22,7 @@ func standaloneMuxStore(t *testing.T) (http.Handler, *Config, *Store) {
 	run := NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
 	stop := make(chan struct{})
 	t.Cleanup(func() { close(stop); run.Stop() })
-	cfg := &Config{Editable: true, DataDir: t.TempDir(), Stop: stop, Reg: loadRegistration(t.TempDir(), testLicenseKeys)}
+	cfg := &Config{LocalOnly: true, DataDir: t.TempDir(), Stop: stop, Reg: loadRegistration(t.TempDir(), testLicenseKeys)}
 	return newMux(cfg, s, run, nil), cfg, s
 }
 

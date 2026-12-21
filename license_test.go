@@ -221,7 +221,7 @@ func TestRegistrationAndBrandingAPI(t *testing.T) {
 	s := newTestStore(t)
 	run := NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
 	reg := loadRegistration(t.TempDir(), testLicenseKeys)
-	h := newMux(&Config{Editable: true, Reg: reg}, s, run, nil)
+	h := newMux(&Config{LocalOnly: true, Reg: reg}, s, run, nil)
 
 	if w := apiCall(h, "PUT", "/api/branding", `{"header":"Acme","footer":""}`, "", ""); w.Code != 403 || !strings.Contains(w.Body.String(), "registration") {
 		t.Fatalf("branding unregistered: %d %s", w.Code, w.Body)
@@ -271,10 +271,10 @@ func TestRegistrationAndBrandingAPI(t *testing.T) {
 	// Read-only instances install nothing.
 	ro := newMux(&Config{Reg: reg}, s, run, nil)
 	if w := apiCall(ro, "PUT", "/api/registration", `{"key":"`+goldenLicense+`"}`, "", ""); w.Code != 403 {
-		t.Fatalf("install without --edit: %d", w.Code)
+		t.Fatalf("install as non-admin: %d", w.Code)
 	}
 	if w := apiCall(ro, "DELETE", "/api/registration", "", "", ""); w.Code != 403 {
-		t.Fatalf("remove without --edit: %d", w.Code)
+		t.Fatalf("remove as non-admin: %d", w.Code)
 	}
 }
 

@@ -23,7 +23,7 @@
 **Étape 1 — téléchargez et lancez-le** (Linux x86-64, une seule commande) :
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.8.17/fogping-v1.8.17-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.0/fogping-v1.9.0-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Étape 2 — ouvrez-le.** Allez sur <http://localhost:8518>. Une cible de
@@ -41,24 +41,25 @@ propre mot de passe — `change-me` n'est qu'un exemple :
 ./fogping user=admin passwd=change-me
 ```
 
-**Étape 4 — ajoutez vos propres cibles.** Arrêtez-le de nouveau et ajoutez
-`--edit` — ce seul mot autorise l'ajout, la modification et la suppression
-de cibles dans l'interface Web :
-
-```bash
-./fogping --edit user=admin passwd=change-me
-```
-
-Ouvrez l'interface, cliquez sur **✎ targets**, ajoutez les vôtres. Quand
-vous avez fini, arrêtez-le et relancez-le **sans** `--edit` (la ligne de
-l'étape 3) : l'interface passe en lecture seule et peut être partagée en
-toute sécurité. Mot de passe oublié ? Rien n'est stocké nulle part —
-relancez simplement avec un nouveau `passwd=`.
+**Étape 4 — ajoutez vos propres cibles.** Connectez-vous comme
+administrateur, cliquez sur **✎ targets**, ajoutez les vôtres. Un
+administrateur connecté peut toujours modifier les cibles — il n'y a pas
+d'interrupteur d'édition séparé, ni de redémarrage pour passer la page en
+lecture seule. À la place, dans **Réglages → Comptes**, créez des
+**comptes en lecture seule** pour ceux qui ne font que regarder, et des
+comptes administrateur pour ceux qui modifient. Ces comptes sont stockés
+dans `data/users.json` (empreintes de mots de passe seulement). Sans
+aucune connexion configurée, le premier compte administrateur se crée
+depuis la machine même où tourne fogping (`http://localhost:8518`,
+**Réglages → Comptes**) — jamais depuis le réseau. Mot de passe `passwd=`
+oublié ? Il n'est pas stocké — relancez avec un nouveau. Le mot de passe
+d'un compte Web est réinitialisé par un autre administrateur dans
+**Réglages → Comptes**. (L'ancienne option `--edit` est acceptée et
+ignorée, les anciennes lignes de commande continuent de fonctionner.)
 
 Ou avec Docker (amd64 / arm64 / armv7) — les mêmes étapes s'appliquent ;
 les mots après le nom de l'image sont ceux de fogping, ajoutez donc une
-connexion, ou `--edit` et une connexion, à la fin quand vous arrivez à ces
-étapes :
+connexion à la fin quand vous arrivez à cette étape :
 
 ```bash
 docker build -t fogping https://github.com/githubflyideas/fogping.git#main
@@ -75,7 +76,11 @@ services **depuis plusieurs lieux**, lancez un fogping par lieu et laissez
 Zabbix interroge le point de terminaison de statistiques en lecture seule
 de chaque fogping une fois par minute et s'occupe de l'agrégation, des
 tableaux de bord et des alertes. **[Un exemple complet et détaillé —
-trois sites, chaque étape](docs/ZABBIX.md)**.
+trois sites, chaque étape](docs/ZABBIX.md)**. fogping a aussi sa propre
+grappe leader/suiveurs ([comment la monter](docs/CLUSTER.md)) : les
+suiveurs copient les cibles du leader et lui rapportent leurs résultats,
+et les comptes sont gérés sur le leader et synchronisés vers les
+suiveurs, où ils sont en lecture seule.
 
 ## Mise en production
 
@@ -87,7 +92,7 @@ Tout ce qui suit est une ligne prête à l'emploi — copiez-la telle quelle
 | Essayer, sans connexion | `./fogping` |
 | Exiger une connexion | `./fogping user=admin passwd=change-me` |
 | Plusieurs utilisateurs | `./fogping user=alice,bob passwd=alice-pw,bob-pw` |
-| Modifier les cibles | `./fogping --edit user=admin passwd=change-me` |
+| Modifier les cibles et les comptes | connectez-vous comme administrateur dans l'interface Web |
 | Garder 30 jours d'historique (défaut et maximum 93) | `./fogping --days=30 user=admin passwd=change-me` |
 | Écouter sur 127.0.0.1 seulement (derrière un proxy) | `./fogping --localhost` |
 | Lancer en arrière-plan | `nohup ./fogping user=admin passwd=change-me >> fogping.log 2>&1 &` |

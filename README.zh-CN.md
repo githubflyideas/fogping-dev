@@ -35,7 +35,7 @@ fogping 回答的是"这条链路质量怎么样、从什么时候开始变差"�
 **第 1 步 — 下载并启动**（Linux x86-64，一条命令）：
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.8.17/fogping-v1.8.17-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.0/fogping-v1.9.0-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **第 2 步 — 打开它。** 访问 <http://localhost:8518>。里面已经有一个演示目标
@@ -50,20 +50,18 @@ mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/
 ./fogping user=admin passwd=change-me
 ```
 
-**第 4 步 — 添加你自己的目标。** 再次停止它，并加上 `--edit`——这一个词
-就允许在 Web 界面中添加、修改和删除目标：
-
-```bash
-./fogping --edit user=admin passwd=change-me
-```
-
-打开界面，点击 **✎ targets**，添加你的目标。完成后，停止它，再**不带**
-`--edit` 重新启动（第 3 步的命令）：界面会变为只读，可以安全地分享。
-忘记密码了？任何地方都没有存储——只需用新的 `passwd=` 重新启动即可。
+**第 4 步 — 添加你自己的目标。** 以管理员登录，点击 **✎ targets**，
+添加你的目标。登录的管理员随时可以增删改目标——没有单独的编辑开关，
+也不需要重启来把页面变成只读。只看的人请在 **设置 → 账号** 里给他们建
+**只读账号**，要改东西的人建管理员账号。这些账号保存在
+`data/users.json` 中（仅密码哈希）。尚未配置任何登录时，可在 fogping
+所在机器本机（`http://localhost:8518`，**设置 → 账号**）创建首个
+管理员账号——不能从网络上创建。忘记 `passwd=` 的密码？它没有存储，
+用新的重新启动即可；网页账号的密码由另一位管理员在 **设置 → 账号**
+重置。（旧的 `--edit` 参数仍被接受但会被忽略，旧命令可继续用。）
 
 或者使用 Docker（amd64 / arm64 / armv7）——同样的步骤适用；镜像名后面的
-词是 fogping 自己的，所以到了相应步骤时，在末尾加上登录信息，或 `--edit`
-加登录信息：
+词是 fogping 自己的，所以到了相应步骤时，在末尾加上登录信息：
 
 ```bash
 docker build -t fogping https://github.com/githubflyideas/fogping.git#main
@@ -76,7 +74,9 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 
 一个 fogping 只从它所在的地方测量。要从几个地方测同一批目标，让一个 fogping
 做 **leader**，其他的作为 **follower** 加入：它们拉取 leader 的目标列表，从各自
-所在的位置探测，再把结果报回 leader，于是一页就能对比各个地点。3 个节点以内的
+所在的位置探测，再把结果报回 leader，于是一页就能对比各个地点。账号在
+leader 上管理并同步到 follower，同一批人在每个节点都能登录；follower
+上账号只读。3 个节点以内的
 集群不需要任何额外东西；更大的集群需要[注册密钥](docs/REGISTRATION.md)。
 **[怎样搭建](docs/CLUSTER.md)**。
 
@@ -93,7 +93,7 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 | 试用，无需登录 | `./fogping` |
 | 要求登录 | `./fogping user=admin passwd=change-me` |
 | 多个用户 | `./fogping user=alice,bob passwd=alice-pw,bob-pw` |
-| 编辑目标 | `./fogping --edit user=admin passwd=change-me` |
+| 编辑目标和账号 | 在 Web 界面以管理员登录 |
 | 保留 30 天历史（默认且最长 93 天） | `./fogping --days=30 user=admin passwd=change-me` |
 | 仅监听 127.0.0.1（位于代理之后） | `./fogping --localhost` |
 | 在后台运行 | `nohup ./fogping user=admin passwd=change-me >> fogping.log 2>&1 &` |

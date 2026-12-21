@@ -3,6 +3,40 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.0 - 2026-12-21
+
+- **Accounts in the web UI.** Settings → Accounts manages admin and
+  read-only accounts, stored in `data/users.json` (mode 0600, PBKDF2
+  password hashes only). With no login configured yet, the first admin can
+  be created from the machine fogping runs on itself — a loopback
+  connection, never from the network. Command-line `user=`/`passwd=`
+  accounts keep working alongside, always as admins.
+- **`--edit` is gone as a switch.** A signed-in admin can always change
+  targets; read-only accounts can only look. This changes what an old
+  start line means: a deployment that was read-only because it lacked
+  `--edit` is now editable by anyone who signs in as an admin, so share
+  the page with read-only accounts, not the admin login. With no login
+  and no `--localhost` the page stays read-only (and visible to whoever
+  can reach the port). The `--edit` flag itself is still accepted and
+  ignored, with a note in the log, so old command lines and container
+  setups keep starting.
+- **Cluster accounts sync from the leader.** The leader's account table
+  rides the existing configuration pull to every follower, versioned and
+  replaced whole; the same people sign in on every node. On a follower,
+  account management is disabled and points at the leader. Leaving a
+  cluster keeps the accounts as that host's own; a promoted follower
+  leads with the table it has, version continuing; joining (or rejoining)
+  a leader overwrites the host's accounts whole, and the web UI warns
+  first. Command-line accounts stay per-host and never sync. Password
+  hashes travel in the pull and sit in every node's `users.json`, so
+  cluster accounts need strong passwords; a leader password change or
+  deletion ends that person's follower sessions once it has synced down.
+  Details: docs/CLUSTER.md.
+- The Anomalies page lists anomaly events (searchable, including
+  recovered ones; the first 80 targets when there are more, with a note),
+  and charts gained a scrub tooltip. Event markers no longer clutter the
+  chart itself.
+
 ## 1.8.17 - 2026-12-20
 
 - No user-visible changes. CI now checks gofmt and go vet, gates

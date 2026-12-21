@@ -24,7 +24,10 @@ import (
 // leader's targets every minute and probes them, keeps its data locally and
 // keeps probing its last configuration when the leader is away. On a follower
 // a synced target can be stopped, and local targets can be added; a sync never
-// touches either choice.
+// touches either choice. Accounts are the opposite: the leader's users.json
+// table is the only one written, and a follower's copy is a read-only
+// replica replaced whole by the same pull, so the same people sign in
+// everywhere and account changes are made in one place.
 
 const (
 	roleLeader   = "leader"
@@ -44,6 +47,7 @@ type Cluster struct {
 	codes *joinCodes // leader
 
 	file    clusterFile // follower
+	users   *UserStore  // account table: authoritative on a leader, a replica on a follower
 	client  *http.Client
 	syncNow chan struct{}
 	mu      sync.Mutex
@@ -308,6 +312,23 @@ func (c *Cluster) syncOnceContext(ctx context.Context, store *Store, run *Runner
 	if !changed {
 		return
 	}
+	if cfg.Accounts != nil && c.users != nil {
+		// The leader's account table replaces this host's whole, in the
+		// same pull as the targets: one channel, one authority.
+		applied, err := c.users.applySynced(*cfg.Accounts)
+		if err != nil {
+			c.mu.Lock()
+			c.etag = ""
+			c.status.LastError = "applying the leader's accounts: " + err.Error()
+			c.mu.Unlock()
+			log.Printf("cluster: applying the leader's accounts (version %d): %v", cfg.Accounts.Version, err)
+			return
+		}
+		if applied {
+			log.Printf("cluster: accounts synced from the leader (version %d, %d account(s))",
+				cfg.Accounts.Version, len(cfg.Accounts.Users))
+		}
+	}
 	res, err := store.applyLeaderConfig(cfg)
 	if err != nil {
 		c.mu.Lock()
@@ -421,9 +442,9 @@ func (c *Cluster) describe() string {
 	case c == nil:
 		return ""
 	case c.Role == roleLeader:
-		return fmt.Sprintf("cluster: leader · followers join with a code made in the web UI (--edit) · up to %d nodes without registration", maxFreeNodes)
+		return fmt.Sprintf("cluster: leader · followers join with a code made in the web UI · accounts managed here sync to followers · up to %d nodes without registration", maxFreeNodes)
 	default:
-		return fmt.Sprintf("cluster: follower %q of %s · local targets can be added with --edit; synced ones can be stopped here", c.file.NodeName, c.file.Leader)
+		return fmt.Sprintf("cluster: follower %q of %s · synced targets and accounts come from the leader; local targets can be added here", c.file.NodeName, c.file.Leader)
 	}
 }
 
@@ -488,6 +509,15 @@ func leaveCmd(dir, how string) error {
 	n, err := store.leaveCluster(how == "keep")
 	store.Close()
 	if err != nil {
+		return err
+	}
+	// The synced accounts stay, as this host's own table now: they keep
+	// signing in, and can be managed here again.
+	if us, err := openUserStore(filepath.Join(dir, "users.json")); err == nil {
+		if err := us.makeAuthoritative(); err != nil {
+			return fmt.Errorf("left, but the accounts could not be made local: %w", err)
+		}
+	} else {
 		return err
 	}
 	if err := os.Remove(path); err != nil {

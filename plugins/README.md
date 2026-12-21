@@ -27,7 +27,7 @@ load from a directory that others can write to; see section 8 of
 
 ```sh
 plugins/install.sh ldap dns smtp ssh traceroute     # or: plugins/install.sh all
-./fogping --probes --edit --localhost               # probes are off unless you say so
+./fogping --probes --localhost               # probes are off unless you say so
 ```
 
 `install.sh` copies each prober into `./probes/<name>/`. Open the editor, pick the

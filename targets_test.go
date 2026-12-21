@@ -105,7 +105,7 @@ func TestWebWriteGates(t *testing.T) {
 	if w := do(ro, "application/json", ""); w.Code != http.StatusForbidden {
 		t.Fatalf("read-only instance must refuse writes, got %d", w.Code)
 	}
-	rw := newMux(&Config{Editable: true}, s, run, nil)
+	rw := newMux(&Config{LocalOnly: true}, s, run, nil)
 	if w := do(rw, "text/plain", ""); w.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("non-JSON body must be refused (CSRF), got %d", w.Code)
 	}

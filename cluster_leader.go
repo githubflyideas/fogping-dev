@@ -267,6 +267,10 @@ type leaderConfig struct {
 	Protocol int          `json:"protocol"`
 	Revision int64        `json:"revision"`
 	Targets  []wireTarget `json:"targets"`
+	// Accounts is the leader's whole account table (users.json), replaced
+	// whole on the follower. Absent only from a leader too old to send it;
+	// a follower then leaves its accounts as they are.
+	Accounts *accountsSnapshot `json:"accounts,omitempty"`
 }
 
 // leaderConfig is what every follower gets: the leader's own active targets
@@ -433,7 +437,11 @@ func (a *webApp) handleConfig(w http.ResponseWriter, r *http.Request) {
 		internalErr(w, err)
 		return
 	}
-	etag := fmt.Sprintf(`"r%d"`, cfg.Revision)
+	snap := a.userStore.snapshot()
+	cfg.Accounts = &snap
+	// The ETag carries the accounts version too: an account change alone
+	// must not be answered 304.
+	etag := fmt.Sprintf(`"r%d-a%d"`, cfg.Revision, snap.Version)
 	w.Header().Set("ETag", etag)
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get("If-None-Match")), []byte(etag)) == 1 {
 		w.WriteHeader(http.StatusNotModified)
@@ -442,7 +450,7 @@ func (a *webApp) handleConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, cfg)
 }
 
-// createJoinCode is a console write: --edit, a session, same origin.
+// createJoinCode is a console write: an admin session, same origin.
 func (a *webApp) createJoinCode(w http.ResponseWriter, r *http.Request, _ int64) {
 	c, ok := a.leaderOnly(w)
 	if !ok {

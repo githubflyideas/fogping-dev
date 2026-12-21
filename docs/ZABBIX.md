@@ -35,8 +35,8 @@ A Zabbix proxy per site works the same way; nothing below changes.
 ## Step 1 — at each site: fogping with `--zabbix`
 
 Install fogping as in the [quick start](../README.md#quick-start), add
-your three targets with `--edit`, then restart it with the Zabbix switch
-on. The switch needs a token — one per site, so a leaked token exposes
+your three targets in the web UI (signed in as an admin), then restart it
+with the Zabbix switch on. The switch needs a token — one per site, so a leaked token exposes
 one location, not all three. Make it with fogping itself (the file is
 created readable by its owner only, and the token is never printed):
 

@@ -20,7 +20,7 @@ func authTestMux(t *testing.T) http.Handler {
 	}
 	t.Cleanup(func() { s.Close() })
 	run := NewRunner(ProbeCfg{Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
-	return newMux(&Config{RetentionDays: 93, HotDays: 3, Editable: true}, s, run,
+	return newMux(&Config{RetentionDays: 93, HotDays: 3, LocalOnly: true}, s, run,
 		map[string]string{"admin": "right"})
 }
 
@@ -147,12 +147,12 @@ func TestVersionHidesSettingsUntilLogin(t *testing.T) {
 }
 
 func TestSessionsPrunesExpiredOnIssue(t *testing.T) {
-	s := &sessions{m: map[string]time.Time{
-		"expired-1": time.Now().Add(-time.Minute),
-		"expired-2": time.Now().Add(-time.Hour),
-		"active-1":  time.Now().Add(time.Hour),
+	s := &sessions{m: map[string]sessionEntry{
+		"expired-1": {user: "a", role: roleAdmin, source: userSourceCLI, exp: time.Now().Add(-time.Minute)},
+		"expired-2": {user: "a", role: roleAdmin, source: userSourceCLI, exp: time.Now().Add(-time.Hour)},
+		"active-1":  {user: "a", role: roleAdmin, source: userSourceCLI, exp: time.Now().Add(time.Hour)},
 	}}
-	fresh := s.issue()
+	fresh := s.issue("a", roleAdmin, userSourceCLI, "")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.m["expired-1"]; ok {

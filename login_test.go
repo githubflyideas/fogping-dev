@@ -160,10 +160,10 @@ func TestLoginRequiresJSON(t *testing.T) {
 }
 
 func TestSessionsAreBounded(t *testing.T) {
-	s := &sessions{m: map[string]time.Time{}}
-	s.m["dead"] = time.Now().Add(-time.Hour)
+	s := &sessions{m: map[string]sessionEntry{}}
+	s.m["dead"] = sessionEntry{user: "a", role: roleAdmin, source: userSourceCLI, exp: time.Now().Add(-time.Hour)}
 	for i := 0; i < maxSessions+50; i++ {
-		s.issue()
+		s.issue("a", roleAdmin, userSourceCLI, "")
 	}
 	if _, ok := s.m["dead"]; ok {
 		t.Error("an expired session was kept")

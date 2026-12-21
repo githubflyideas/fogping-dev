@@ -15,7 +15,7 @@ Single binary
 No Docker
 No make. Just scp and run.
 Embedded SQLite — one file, no server, no setup
-Targets are managed in the web UI — editable only when started with --edit.
+Targets are managed in the web UI — editable when signed in as an admin; read-only accounts can only look.
 
 Download it, extract it, run ./fogping, then go grab a coffee.
 
@@ -24,7 +24,7 @@ When you're back, open http://localhost:8518 and watch your first puff of networ
 ## 中文
 
 FogPing 是一款轻量级的网络链路质量绘图工具。它或许没有 Smokeping 那么强大、成熟，但它足够轻巧。
-单一可执行文件（Single Binary），下载即可使用，无需 Docker、无需 Root 权限、无需外部数据库（内置 SQLite，单文件落盘）。监控目标存放在内置 SQLite 中，只能在 Web 界面里增删改，且仅在以 --edit 启动时可写。
+单一可执行文件（Single Binary），下载即可使用，无需 Docker、无需 Root 权限、无需外部数据库（内置 SQLite，单文件落盘）。监控目标存放在内置 SQLite 中，在 Web 界面里增删改；以管理员账号登录后可写，只读账号仅可查看。
 下载、解压、运行 ./fogping，然后去泡杯咖啡吧。回来打开 http://localhost:8518 看看你的第一缕网络烟雾！
 
 -------------------------------------------------------------------------------------------------
@@ -35,7 +35,7 @@ FogPing 是一款輕量級的網路鏈路品質繪圖工具。
 無需 Docker
 無需 Root 權限
 內建 SQLite，單一檔案落盤
-監控目標存放在內建 SQLite 中，只能在 Web 介面中新增、修改、刪除，且僅在以 --edit 啟動時可寫。
+監控目標存放在內建 SQLite 中，在 Web 介面中新增、修改、刪除；以管理員帳號登入後可寫，唯讀帳號僅可查看。
 下載、解壓、執行 ./fogping，然後去泡杯咖啡吧。回來打開 http://localhost:8518 看看你的第一縷網路煙霧！
 
 
@@ -49,7 +49,7 @@ Un único ejecutable
 Sin Docker
 Sin make. Solo copia con scp y ejecútalo.
 SQLite embebido: un solo archivo, sin servidor
-Los objetivos se gestionan desde la interfaz web, que solo permite cambios si se arranca con --edit.
+Los objetivos se gestionan desde la interfaz web, editable al iniciar sesión como administrador; las cuentas de solo lectura solo pueden mirar.
 
 Descárgalo, descomprímelo y ejecuta ./fogping. Luego ve a prepararte un café.
 
@@ -65,7 +65,7 @@ Un seul exécutable
 Aucun Docker
 Pas de make. Un simple scp, puis exécutez-le.
 SQLite embarqué : un seul fichier, aucun serveur
-Les cibles se gèrent depuis l'interface web, modifiable uniquement si fogping est lancé avec --edit.
+Les cibles se gèrent depuis l'interface web, modifiable une fois connecté comme administrateur ; les comptes en lecture seule ne peuvent que regarder.
 
 Téléchargez-le, décompressez-le et lancez ./fogping.
 
@@ -83,7 +83,7 @@ Binário único
 Sem Docker
 Sem make. Basta copiar com scp e executar.
 SQLite embutido: um único ficheiro, sem servidor
-Os alvos são geridos na interface web, que só permite alterações quando iniciada com --edit.
+Os alvos são geridos na interface web, editável ao iniciar sessão como administrador; contas só de leitura apenas podem ver.
 
 Baixe, extraia e execute ./fogping.
 
@@ -101,7 +101,7 @@ Eine einzige ausführbare Datei
 Kein Docker
 Kein make. Einfach per scp kopieren und starten.
 Eingebettetes SQLite — eine Datei, kein Server
-Ziele werden in der Weboberfläche verwaltet – änderbar nur, wenn fogping mit --edit gestartet wurde.
+Ziele werden in der Weboberfläche verwaltet – änderbar, wenn man als Administrator angemeldet ist; Nur-Lesen-Konten können nur schauen.
 
 Herunterladen, entpacken und ./fogping starten.
 
@@ -119,7 +119,7 @@ FogPing — лёгкий инструмент для визуализации к
 Без Docker
 Без make. Просто скопируйте через scp и запустите.
 Встроенный SQLite — один файл, без сервера
-Цели управляются в веб-интерфейсе; изменять их можно только при запуске с --edit.
+Цели управляются в веб-интерфейсе; изменять их можно, войдя как администратор, а аккаунты только для чтения могут лишь смотреть.
 
 Скачайте, распакуйте и запустите ./fogping.
 
@@ -138,7 +138,7 @@ Smokeping ほど高機能ではありませんが、その代わり驚くほど�
 Docker 不要
 make 不要。scp して実行するだけ。
 SQLite 内蔵。ファイル 1 つ、サーバも設定も不要
-監視対象は Web UI で管理します。追加・編集・削除できるのは --edit で起動したときだけです。
+監視対象は Web UI で管理します。追加・編集・削除は管理者アカウントでサインインしたときにでき、閲覧専用アカウントは見るだけです。
 
 ダウンロードして展開し、./fogping を実行したら、コーヒーでも淹れましょう。
 
@@ -154,7 +154,7 @@ Smokeping만큼 강력하지는 않지만, 놀라울 정도로 가볍습니다.
 Docker 불필요
 make 불필요. scp로 복사한 뒤 바로 실행.
 내장 SQLite — 파일 하나, 서버 불필요
-모니터링 대상은 웹 UI에서 관리하며, --edit으로 실행했을 때만 추가·수정·삭제할 수 있습니다.
+모니터링 대상은 웹 UI에서 관리하며, 관리자 계정으로 로그인했을 때 추가·수정·삭제할 수 있고 읽기 전용 계정은 보기만 할 수 있습니다.
 
 다운로드하고 압축을 푼 뒤 ./fogping을 실행하세요.
 
@@ -173,7 +173,7 @@ Satu berkas biner
 Tanpa Docker
 Tanpa make. Cukup salin dengan scp lalu jalankan.
 SQLite tertanam — satu berkas, tanpa server
-Target dikelola lewat antarmuka web, dan hanya bisa diubah bila dijalankan dengan --edit.
+Target dikelola lewat antarmuka web, dan bisa diubah bila masuk sebagai admin; akun hanya-baca hanya bisa melihat.
 
 Unduh, ekstrak, lalu jalankan ./fogping.
 
@@ -191,7 +191,7 @@ Một tệp thực thi duy nhất
 Không cần Docker
 Không cần make. Chỉ cần scp rồi chạy.
 SQLite nhúng — một tệp duy nhất, không cần máy chủ
-Mục tiêu được quản lý trên giao diện web và chỉ có thể thay đổi khi khởi động với --edit.
+Mục tiêu được quản lý trên giao diện web và có thể thay đổi khi đăng nhập bằng tài khoản quản trị; tài khoản chỉ đọc chỉ xem được.
 
 Tải về, giải nén và chạy ./fogping.
 
@@ -209,7 +209,7 @@ FogPing أداة خفيفة لعرض جودة اتصالات الشبكة.
 لا حاجة إلى Docker
 لا حاجة إلى make، فقط انسخه باستخدام scp ثم شغّله.
 قاعدة بيانات SQLite مدمجة — ملف واحد بلا خادم
-تُدار أهداف المراقبة من واجهة الويب، ولا يمكن تعديلها إلا عند التشغيل مع ‎--edit.
+تُدار أهداف المراقبة من واجهة الويب، ويمكن تعديلها عند تسجيل الدخول كمشرف؛ وحسابات القراءة فقط للعرض فقط.
 
 نزّل البرنامج، فك الضغط، ثم شغّل ./fogping.
 
@@ -227,7 +227,7 @@ FogPing एक हल्का नेटवर्क लिंक गुणव�
 Docker की आवश्यकता नहीं
 make की आवश्यकता नहीं। बस scp करें और चलाएँ।
 अंतर्निहित SQLite — एक फ़ाइल, कोई सर्वर नहीं
-लक्ष्य वेब UI में प्रबंधित होते हैं, और केवल --edit के साथ चलाने पर ही बदले जा सकते हैं।
+लक्ष्य वेब UI में प्रबंधित होते हैं, और एडमिन के रूप में साइन इन करने पर बदले जा सकते हैं; केवल-पढ़ने वाले खाते सिर्फ़ देख सकते हैं।
 
 डाउनलोड करें, अनज़िप करें और ./fogping चलाएँ।
 
@@ -245,7 +245,7 @@ FogPing একটি হালকা নেটওয়ার্ক সংযো
 Docker প্রয়োজন নেই
 make প্রয়োজন নেই। শুধু scp করে চালান।
 অন্তর্নির্মিত SQLite — একটিমাত্র ফাইল, কোনো সার্ভার নয়
-মনিটরিং লক্ষ্যগুলো ওয়েব UI থেকে পরিচালনা করা হয়, এবং কেবল --edit দিয়ে চালালেই পরিবর্তন করা যায়।
+মনিটরিং লক্ষ্যগুলো ওয়েব UI থেকে পরিচালনা করা হয়, এবং অ্যাডমিন হিসেবে সাইন ইন করলে পরিবর্তন করা যায়; শুধু-পড়ার অ্যাকাউন্ট শুধু দেখতে পারে।
 
 ডাউনলোড করুন, আনজিপ করুন এবং ./fogping চালান।
 
@@ -263,7 +263,7 @@ FogPing نیٹ ورک لنک کے معیار کو دکھانے والا ایک �
 Docker کی ضرورت نہیں
 make کی ضرورت نہیں۔ صرف scp کریں اور چلائیں۔
 بلٹ اِن SQLite — ایک فائل، کوئی سرور نہیں
-مانیٹرنگ اہداف ویب UI سے منظم کیے جاتے ہیں، اور صرف ‎--edit کے ساتھ چلانے پر ہی تبدیل کیے جا سکتے ہیں۔
+مانیٹرنگ اہداف ویب UI سے منظم کیے جاتے ہیں، اور ایڈمن کے طور پر سائن ان کرنے پر تبدیل کیے جا سکتے ہیں؛ صرف پڑھنے والے اکاؤنٹ صرف دیکھ سکتے ہیں۔
 
 ڈاؤن لوڈ کریں، ان زپ کریں اور ./fogping چلائیں۔
 
@@ -281,7 +281,7 @@ Tek çalıştırılabilir dosya
 Docker gerekmez
 make gerekmez. scp ile kopyalayın ve çalıştırın.
 Gömülü SQLite — tek dosya, sunucu yok
-Hedefler web arayüzünden yönetilir ve yalnızca --edit ile başlatıldığında değiştirilebilir.
+Hedefler web arayüzünden yönetilir ve yönetici olarak oturum açıldığında değiştirilebilir; salt okunur hesaplar yalnızca bakabilir.
 
 İndirin, arşivi açın ve ./fogping çalıştırın.
 
@@ -299,7 +299,7 @@ FogPing เป็นเครื่องมือขนาดเล็กสำ
 ไม่ต้องใช้ Docker
 ไม่ต้องใช้ make เพียง scp ไฟล์แล้วใช้งานได้ทันที
 ใช้ SQLite ในตัว — ไฟล์เดียว ไม่ต้องติดตั้งเซิร์ฟเวอร์
-จัดการเป้าหมายการตรวจสอบผ่านหน้าเว็บ และแก้ไขได้เฉพาะเมื่อเริ่มด้วย --edit เท่านั้น
+จัดการเป้าหมายการตรวจสอบผ่านหน้าเว็บ และแก้ไขได้เมื่อเข้าสู่ระบบด้วยบัญชีผู้ดูแล ส่วนบัญชีอ่านอย่างเดียวดูได้เท่านั้น
 
 ดาวน์โหลด แตกไฟล์ แล้วรัน ./fogping
 

@@ -77,7 +77,7 @@ func TestSecurityHeadersEverywhere(t *testing.T) {
 	checkPageCSP(t, "open /", w, "index.html")
 
 	// With a login.
-	auth := newMux(&Config{Editable: true}, s, run, map[string]string{"admin": "pw"})
+	auth := newMux(&Config{LocalOnly: true}, s, run, map[string]string{"admin": "pw"})
 	w = do(auth, "GET", "/login", "", "")
 	checkSecurityHeaders(t, "/login", w)
 	checkPageCSP(t, "/login", w, "login.html")

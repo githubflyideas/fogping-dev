@@ -256,7 +256,7 @@ func serveTargetsExport(w http.ResponseWriter, store *Store, app string) {
 }
 
 // serveTargetsImport answers POST /api/targets/import[?dry_run=1]. The caller has
-// already applied the write gate (session, role or --edit, same origin).
+// already applied the write gate (admin session or localhost, same origin).
 func serveTargetsImport(w http.ResponseWriter, r *http.Request, store *Store, run *Runner) {
 	// A JSON content type forces a CORS preflight that is never answered, exactly
 	// as for the other write endpoints.

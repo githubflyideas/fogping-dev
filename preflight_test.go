@@ -13,24 +13,23 @@ import (
 
 func noEnv(string) string { return "" }
 
-// A refused start names every problem at once, and each refusal is the same as
-// before: --edit without a login, --zabbix without a token, too many days.
+// A refused start names every problem at once: --zabbix without a token, too many days.
 func TestPrepareReportsEveryProblem(t *testing.T) {
-	_, problems := prepare(startFlags{days: maxDays + 1, edit: true, zabbix: true}, nil, noEnv)
-	if len(problems) != 3 {
-		t.Fatalf("want 3 problems, got %d: %v", len(problems), problems)
+	_, problems := prepare(startFlags{days: maxDays + 1, localOnly: false, zabbix: true}, nil, noEnv)
+	if len(problems) != 2 {
+		t.Fatalf("want 2 problems, got %d: %v", len(problems), problems)
 	}
 	joined := ""
 	for _, p := range problems {
 		joined += p.Error() + "\n"
 	}
-	for _, want := range []string{"--days", "--zabbix needs a token", "--edit needs a login"} {
+	for _, want := range []string{"--days", "--zabbix needs a token"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in:\n%s", want, joined)
 		}
 	}
-	s, problems := prepare(startFlags{days: 30, edit: true}, []string{"user=admin", "passwd=pw"}, noEnv)
-	if len(problems) != 0 || !s.cfg.Editable || len(s.users) != 1 || !s.cliPasswd {
+	s, problems := prepare(startFlags{days: 30, localOnly: false}, []string{"user=admin", "passwd=pw"}, noEnv)
+	if len(problems) != 0 || !canEdit(len(s.users) > 0, s.localOnly) || len(s.users) != 1 || !s.cliPasswd {
 		t.Fatalf("good setup: %+v %v", s, problems)
 	}
 }
@@ -104,11 +103,11 @@ func TestCheckFindsWhatWouldStopTheStart(t *testing.T) {
 	s := checkSetup(t, dir)
 	s.cfg.Listen = ln.Addr().String() // taken
 	var out bytes.Buffer
-	_, problems := prepare(startFlags{days: 30, edit: true}, nil, noEnv)
+	_, problems := prepare(startFlags{days: 30, localOnly: false}, nil, noEnv)
 	if code := runCheck(&out, s, problems); code != 1 {
 		t.Fatalf("exit %d", code)
 	}
-	for _, want := range []string{"FAIL  --edit needs a login", "newer fogping", "cannot listen", "would NOT start (3 problem(s)"} {
+	for _, want := range []string{"newer fogping", "cannot listen", "would NOT start (2 problem(s)"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in\n%s", want, out.String())
 		}

@@ -28,8 +28,10 @@ func main() {
 		return
 	}
 	localOnly := flag.Bool("localhost", false, "bind 127.0.0.1 only; put Caddy/Nginx in front for auth/TLS")
+	// Deprecated and ignored: admins who sign in can always change
+	// targets now, so old command lines keep working unchanged.
+	edit := flag.Bool("edit", false, "deprecated, ignored: signed-in admins can always change targets")
 	days := flag.Int("days", defaultDays, fmt.Sprintf("days of history to keep (max %d); UI hides windows beyond this", maxDays))
-	edit := flag.Bool("edit", false, "allow adding/editing/deleting targets from the web UI (default: read-only)")
 	showVer := flag.Bool("version", false, "print version")
 	zabbix := flag.Bool("zabbix", false, "serve a read-only GET /api/stats for the Zabbix template (needs FOGPING_ZABBIX_TOKEN)")
 	probes := flag.Bool("probes", false, "load external probers from ./probes (see docs/PROBE-PROTOCOL.md)")
@@ -63,6 +65,9 @@ func main() {
 		os.Exit(2)
 	}
 	var err error
+	if *edit {
+		log.Printf("note: --edit is deprecated and ignored; signed-in admins can always change targets (read-only accounts cannot). Remove it from the command line when convenient")
+	}
 	if *showVer {
 		fmt.Println("fogping", version)
 		return
@@ -84,7 +89,7 @@ func main() {
 		return
 	}
 
-	st, problems := prepare(startFlags{days: *days, localOnly: *localOnly, edit: *edit, zabbix: *zabbix, probe: *probes, publicOnly: *public},
+	st, problems := prepare(startFlags{days: *days, localOnly: *localOnly, zabbix: *zabbix, probe: *probes, publicOnly: *public},
 		append(authArgs, flag.Args()...), os.Getenv)
 	publicOnly.Store(st.publicOnly)
 	tp := *trusted
@@ -137,6 +142,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("fogping did not start: %v", err)
 	}
+	if err := wireClusterAccounts(cfg, cluster, *join); err != nil {
+		log.Fatalf("fogping did not start: accounts: %v", err)
+	}
 	cfg.Cluster = cluster
 	cfg.LeaderFlag = *leader
 	cfg.Reg = loadRegistration(cfg.DataDir, licenseKeys)
@@ -176,24 +184,7 @@ func main() {
 		goBackground(func() { cluster.reportLoop(store, cluster.until(stop)) })
 	}
 
-	mode := "read-only targets (restart with --edit to change them in the web UI)"
-	if cfg.Editable {
-		mode = "targets editable in the web UI"
-	}
-	log.Printf("fogping %s up · %d targets · %s · listening on %s · data in %s · %d-day retention",
-		version, len(run.Targets()), mode, cfg.Listen, cfg.DataDir, cfg.RetentionDays)
-	if len(run.Targets()) == 0 {
-		log.Printf("no active targets — restart with --edit and add them in the web UI")
-	}
-	if l := cluster.describe(); l != "" {
-		log.Printf("%s", l)
-	}
-	log.Printf("security summary (lines marked ! deserve a look):")
-	for _, l := range securitySummary(st, probesLoaded) {
-		log.Printf("  %s", l)
-	}
-	log.Printf("➜  open http://localhost%s for the smoke graph", portOf(cfg.Listen))
-	printNextSteps(cfg, users, st.localOnly)
+	logStartup(cfg, st, run, users, cluster, probesLoaded)
 
 	srv := newWebServer(cfg, store, run, users)
 	go func() {
@@ -228,9 +219,53 @@ func main() {
 	log.Printf("fogping shut down")
 }
 
+// wireClusterAccounts connects the account table to the cluster role:
+// a follower's replica is replaced by the leader's at the first sync;
+// standalone or leader, this host's table is the authoritative one (a
+// replica left over from following a leader becomes this host's own,
+// accounts and version kept).
+func wireClusterAccounts(cfg *Config, cluster *Cluster, join string) error {
+	if cluster != nil {
+		cluster.users = cfg.Users
+	}
+	if cfg.Users != nil && (cluster == nil || cluster.Role == roleLeader) {
+		if err := cfg.Users.makeAuthoritative(); err != nil {
+			return err
+		}
+	}
+	if cluster != nil && cluster.Role == roleFollower && join != "" {
+		log.Printf("cluster: the leader's accounts replace this host's account table at the first sync; manage accounts on the leader")
+	}
+	return nil
+}
+
+// logStartup prints the up line, the cluster line, the security summary
+// and the next steps.
+func logStartup(cfg *Config, st setup, run *Runner, users map[string]string, cluster *Cluster, probesLoaded []string) {
+	hasLogin := len(users) > 0 || (cfg.Users != nil && cfg.Users.HasUsers())
+	mode := "read-only targets (configure a login or restart with --localhost to change them in the web UI)"
+	if hasLogin || st.localOnly {
+		mode = "targets editable in the web UI"
+	}
+	log.Printf("fogping %s up · %d targets · %s · listening on %s · data in %s · %d-day retention",
+		version, len(run.Targets()), mode, cfg.Listen, cfg.DataDir, cfg.RetentionDays)
+	if len(run.Targets()) == 0 {
+		log.Printf("no active targets — add them in the web UI")
+	}
+	if l := cluster.describe(); l != "" {
+		log.Printf("%s", l)
+	}
+	log.Printf("security summary (lines marked ! deserve a look):")
+	for _, l := range securitySummary(st, probesLoaded) {
+		log.Printf("  %s", l)
+	}
+	log.Printf("➜  open http://localhost%s for the smoke graph", portOf(cfg.Listen))
+	printNextSteps(cfg, users, st.localOnly)
+}
+
 // splitArgs lets user=/passwd= and --flags come in any order. Go's flag package
-// stops at the first non-flag argument, so `fogping user=a passwd=b --edit` would
-// otherwise treat --edit as a stray positional. key=value words go to auth; flags
+// stops at the first non-flag argument, so `fogping user=a passwd=b --localhost`
+// would otherwise treat --localhost as a stray positional. key=value words go to auth; flags
 // and bare values (`--days 300`) stay with the flags.
 // aliasArgs accepts the subcommand spellings pingping uses for the same two
 // operations — `check` and `gen-token FILE` — so the family's commands read
@@ -387,24 +422,16 @@ func portOf(listen string) string {
 
 // printNextSteps spoon-feeds the exact command line for whatever this start
 // cannot do yet, so a first-time user never has to guess a flag from the
-// chart page: no login yet → the login line; targets read-only → the --edit
-// line for this start's own mode. Every line can be copied as printed.
+// chart page: no login yet → the login line. Every line can be copied as
+// printed.
 func printNextSteps(cfg *Config, users map[string]string, localOnly bool) {
 	var lines []string
-	if len(users) == 0 && !localOnly {
+	hasLogin := len(users) > 0 || (cfg.Users != nil && cfg.Users.HasUsers())
+	if !hasLogin && !localOnly {
 		lines = append(lines,
 			"  set a login:     ./fogping user=admin passwd=change-me",
-			"  keep it private: FOGPING_PASSWD=change-me ./fogping user=admin   (the password stays off the command line)")
-	}
-	if !cfg.Editable {
-		switch {
-		case localOnly:
-			lines = append(lines, "  add targets:     ./fogping --localhost --edit   then open the UI and click ✎ targets")
-		case len(users) == 0:
-			lines = append(lines, "  add targets:     ./fogping --edit user=admin passwd=change-me   then open the UI and click ✎ targets")
-		default:
-			lines = append(lines, "  add targets:     ./fogping --edit (with your usual login)   then open the UI and click ✎ targets")
-		}
+			"  keep it private: FOGPING_PASSWD=change-me ./fogping user=admin   (the password stays off the command line)",
+			"  or localhost:    ./fogping --localhost   (this machine only, editable without a login)")
 	}
 	lines = append(lines, "  every command:   ./fogping help")
 	log.Printf("next steps — copy a line, restart, done:")
@@ -413,14 +440,10 @@ func printNextSteps(cfg *Config, users map[string]string, localOnly bool) {
 	}
 }
 
-// checkEditAllowed is the rule that --edit needs a login or --localhost. It is its own
-// function so a test can hold it: this refusal is deliberate, and a convenience that
-// starts the program anyway would leave an editable console open to anyone.
-func checkEditAllowed(edit, hasLogin, localOnly bool) error {
-	if edit && !hasLogin && !localOnly {
-		return fmt.Errorf("--edit needs a login or --localhost, e.g.:  ./fogping --edit user=admin passwd=change-me")
-	}
-	return nil
+// canEdit reports whether configuration writes are permitted: either login is
+// configured (CLI or users.json) or the server is bound to localhost only.
+func canEdit(hasLogin, localOnly bool) bool {
+	return hasLogin || localOnly
 }
 
 // retentionDue says whether the daily retention should run now: once a day,

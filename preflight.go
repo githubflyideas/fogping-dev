@@ -37,6 +37,7 @@ import (
 type setup struct {
 	cfg          *Config
 	users        map[string]string
+	userStore    *UserStore
 	localOnly    bool
 	probes       bool
 	publicOnly   bool // probes may only reach public addresses
@@ -46,9 +47,9 @@ type setup struct {
 
 // startFlags are the parsed flags prepare works from.
 type startFlags struct {
-	days                           int
-	localOnly, edit, zabbix, probe bool
-	publicOnly                     bool
+	days                     int
+	localOnly, zabbix, probe bool
+	publicOnly               bool
 }
 
 // prepare turns flags, key=value arguments and the environment into a setup. It
@@ -80,15 +81,19 @@ func prepare(f startFlags, args []string, getenv func(string) string) (setup, []
 	if f.localOnly {
 		s.cfg.Listen = "127.0.0.1" + portOf(s.cfg.Listen)
 	}
-	s.cfg.Editable = f.edit
+	s.cfg.LocalOnly = f.localOnly
 	s.publicOnly = f.publicOnly || getenv("FOGPING_PUBLIC_ONLY") == "1"
 	if s.publicOnly && s.probes {
 		problems = append(problems, errors.New("--public-only cannot be combined with --probes: an external prober can reach any address"))
 	}
-	// The security rule stands exactly as before; it is only collected with the rest.
-	if err := checkEditAllowed(s.cfg.Editable, len(users) > 0, f.localOnly); err != nil {
-		problems = append(problems, err)
+	us, err := openUserStore(filepath.Join(s.cfg.DataDir, "users.json"))
+	if err != nil {
+		problems = append(problems, fmt.Errorf("users.json: %v", err))
+	} else {
+		s.userStore = us
+		s.cfg.Users = us
 	}
+
 	return s, problems
 }
 
@@ -111,33 +116,20 @@ func securitySummary(s setup, probesLoaded []string) []string {
 	if !s.localOnly {
 		line(true, "transport", "plain HTTP: logins and pages cross the network unencrypted; put an HTTPS reverse proxy in front")
 	}
-	switch {
-	case len(s.users) > 0:
-		// Every issue with the login is named, not just the first.
-		var issues []string
-		if weak := weakPasswords(s.users); weak > 0 {
-			issues = append(issues, fmt.Sprintf("%d password(s) shorter than %d characters", weak, minPasswordLen))
-		}
-		if s.cliPasswd {
-			issues = append(issues, "the password is on the command line, visible in ps")
-		}
-		text := fmt.Sprintf("on, %d user(s)", len(s.users))
-		if len(issues) > 0 {
-			text += "; " + strings.Join(issues, "; ")
-		}
-		line(len(issues) > 0, "login", text)
-	case s.localOnly:
-		line(false, "login", "off (only this machine can connect; put a reverse proxy with login in front)")
-	default:
-		line(true, "login", "OFF: anyone who can reach the port can see the charts")
+	localUsers := 0
+	if s.userStore != nil {
+		localUsers = s.userStore.Count()
 	}
+	totalUsers := len(s.users) + localUsers
+	risky, text := loginSummary(s, totalUsers)
+	line(risky, "login", text)
 	if s.publicOnly {
 		line(false, "targets", "public addresses only (private, loopback, link-local and cloud-metadata addresses are refused)")
 	}
-	if s.cfg.Editable {
-		line(false, "editing", "on (targets can be changed in the web UI)")
+	if canEdit(totalUsers > 0, s.localOnly) {
+		line(false, "editing", "on (admins can change targets in the web UI)")
 	} else {
-		line(false, "editing", "off (read-only)")
+		line(false, "editing", "off (read-only: configure a login or use --localhost)")
 	}
 	if s.cfg.StatsToken != "" {
 		line(false, "zabbix", "on: GET /api/stats with a read-only token")
@@ -156,6 +148,31 @@ func securitySummary(s setup, probesLoaded []string) []string {
 		line(true, "probes", "on, running with fogping's privileges: "+strings.Join(probesLoaded, ", "))
 	}
 	return out
+}
+
+// loginSummary is the login line of the security summary: whether it
+// deserves a second look, and the words. Every issue with the login is
+// named, not just the first.
+func loginSummary(s setup, totalUsers int) (bool, string) {
+	switch {
+	case totalUsers > 0:
+		var issues []string
+		if weak := weakPasswords(s.users); weak > 0 {
+			issues = append(issues, fmt.Sprintf("%d password(s) shorter than %d characters", weak, minPasswordLen))
+		}
+		if s.cliPasswd {
+			issues = append(issues, "the password is on the command line, visible in ps")
+		}
+		text := fmt.Sprintf("on, %d user(s)", totalUsers)
+		if len(issues) > 0 {
+			text += "; " + strings.Join(issues, "; ")
+		}
+		return len(issues) > 0, text
+	case s.localOnly:
+		return false, "off (only this machine can connect; put a reverse proxy with login in front)"
+	default:
+		return true, "OFF: anyone who can reach the port can see the charts"
+	}
 }
 
 // runCheck is --check: it reports on the configuration and the machine and exits

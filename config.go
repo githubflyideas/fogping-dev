@@ -11,18 +11,19 @@ import (
 )
 
 // Program parameters are constants. Targets live in SQLite (the targets table) and
-// are changed only through the web UI, when started with --edit.
+// are changed through the web UI by admins (or from localhost when no login is set).
 type Config struct {
 	Listen        string
 	DataDir       string
 	Probe         ProbeCfg
 	HotDays       int             // full samples kept this long
 	RetentionDays int             // downsampled data kept this long
-	Editable      bool            // --edit: web UI may create/update/delete targets
+	LocalOnly     bool            // --localhost: bound to 127.0.0.1; editable without a login
 	StatsToken    string          // non-empty turns on GET /api/stats (stats.go)
 	AllowHosts    []string        // --allow-host: names accepted without a login (web.go hostOK)
 	Cluster       *Cluster        // nil: standalone; otherwise leader or follower (cluster.go)
 	Reg           *Registration   // the installed registration key, if any (license.go)
+	Users         *UserStore      // local web-managed accounts (<DataDir>/users.json, users.go)
 	Stop          <-chan struct{} // closed at shutdown; ends loops started at run time
 
 	LeaderFlag bool // started with --leader: the web UI cannot drop the role

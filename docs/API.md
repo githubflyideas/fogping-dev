@@ -51,8 +51,13 @@ These are enforced by tests (`api_test.go`): code that breaks one does not pass 
    the `fogping_session` cookie. Machine clients use a bearer token
    (`Authorization: Bearer …`) where an endpoint says so. The `/api/stats` token is read-only by
    design: it can read statistics and nothing else, and there are no write
-   tokens. Every write needs a signed-in session. A missing or bad
-   credential is `401`. Writes also refuse a cross-origin browser request (`403`).
+   tokens. Every write needs a signed-in admin session — with two
+   exceptions: started with `--localhost` and no login configured, writes
+   from this machine need no session (the proxy in front is then the access
+   control), and the first admin account can be created from this machine
+   itself while no login exists yet (see `POST /api/users`). A read-only
+   account's writes are `403`. A missing or bad credential is `401`. Writes
+   also refuse a cross-origin browser request (`403`).
 7. **Documented.** Every endpoint is listed below. A test compares this table with
    the routes the code registers, both ways.
 
@@ -62,37 +67,42 @@ These are enforced by tests (`api_test.go`): code that breaks one does not pass 
 |---|---|---|---|
 | POST | /api/login | none | Sign in. Body `{"user": "…", "pass": "…"}`; sets the session cookie. Repeated failures from one address get `429`. |
 | POST | /api/logout | none | Sign out: the session ends on the server too. Safe to call without one. |
-| GET | /api/version | none / session | `{"version"}` for everyone; with a session (or no login configured) also `retention_days`, `hot_days`, `editable`. |
+| GET | /api/version | none / session | `{"version"}` for everyone; with a session (or no login configured) also `retention_days`, `hot_days`, `editable`, `auth_required`, `user`, `role`, `user_source` (`cli`, `local` or `synced`), `accounts_synced`, `cluster_role`, and on a follower `managed_on_leader` with `leader`. |
+| GET | /api/users | admin session | List command-line and `users.json` accounts: `{"users": [{"id", "username", "role", "source", "created_at", "updated_at"}], "synced", "accounts_version"}`, plus `managed_on_leader` and `leader` on a cluster follower. `source` is `cli`, `local`, or `synced` (a follower's replica of the leader's table). Before any login exists, only this machine itself may call it. |
+| POST | /api/users | admin session (or localhost bootstrap) | Create a local account in `users.json`. Body `{"username", "password", "role"}` (`role`: `"admin"` or `"readonly"`, password >= 8 chars). When no accounts exist yet, only this machine itself may bootstrap the first account — a loopback connection and a local `Host`, not the `Host` header alone — and its role must be `"admin"`. On a cluster follower: `403`, accounts are managed on the leader. |
+| PUT | /api/users/{id} | admin session | Update a local account's `role` and/or `password`. Atomically refuses demoting the last admin (`409`). Password change revokes active sessions. On a cluster follower: `403` (managed on the leader). |
+| DELETE | /api/users/{id} | admin session | Delete a local account and revoke its active sessions. Refuses self-deletion (`400`) or deleting the last admin (`409`). On a cluster follower: `403` (managed on the leader). |
+| POST | /api/me/password | session | Change the signed-in local account's own password. Body `{"current_password", "new_password"}`. Revokes all other sessions for that user. Command-line accounts get `409` (change the start line); on a cluster follower `403` (change it on the leader). |
 | GET | /api/probe-types | session | The probe types this fogping can run, in display order: `[{"type", "label", "uses_port", "options"}]`; `options` are the type's own settings ([spec](OPTIONS.md)). The UI builds its type filter and form from it. |
 | GET | /api/targets | session | Every target with its last-hour and last-day summary. |
-| POST | /api/targets | session, `--edit` | Create a target. Unknown fields are refused. Body fields: `name`, `type`, `host`, `port`, `pace`, `interval_sec`, `options` (an object; keys per [the type's spec](OPTIONS.md)), and `group` (optional dashboard group, at most 64 characters). Every target gets a `uid` from the server. |
-| PUT | /api/targets/{id} | session, `--edit` | Replace a target. On a cluster follower only local targets can be replaced; a synced one gets `409`. |
-| DELETE | /api/targets/{id} | session, `--edit` | Delete a target (its history is kept). On a follower a synced target is stopped instead (`409` here). |
-| POST | /api/targets/{id}/stop | session, `--edit` | Follower: stop a synced target on this host only. Syncs leave it stopped. |
-| POST | /api/targets/{id}/resume | session, `--edit` | Follower: resume a stopped synced target; it comes back with the next sync, as the leader has it now. |
+| POST | /api/targets | admin session | Create a target. Unknown fields are refused. Body fields: `name`, `type`, `host`, `port`, `pace`, `interval_sec`, `options` (an object; keys per [the type's spec](OPTIONS.md)), and `group` (optional dashboard group, at most 64 characters). Every target gets a `uid` from the server. |
+| PUT | /api/targets/{id} | admin session | Replace a target. On a cluster follower only local targets can be replaced; a synced one gets `409`. |
+| DELETE | /api/targets/{id} | admin session | Delete a target (its history is kept). On a follower a synced target is stopped instead (`409` here). |
+| POST | /api/targets/{id}/stop | admin session | Follower: stop a synced target on this host only. Syncs leave it stopped. |
+| POST | /api/targets/{id}/resume | admin session | Follower: resume a stopped synced target; it comes back with the next sync, as the leader has it now. |
 | GET | /api/targets/export | session | The target list as a `netping-targets` file ([format](targets-format.md)). |
-| POST | /api/targets/import | session, `--edit` | Import a `netping-targets` file. `?dry_run=1` reports without applying. |
+| POST | /api/targets/import | admin session | Import a `netping-targets` file. `?dry_run=1` reports without applying. |
 | GET | /api/series | session | Rounds for one target: `?target=NAME`, optional `?node=ID`, and either `?minutes=N` or `?from=&to=` (Unix seconds; a value that is not a number, or `from` after `to`, is a `400`). |
 | GET | /api/series/peers | session | Series for one target UID across every other site: `?uid=UID`, optional `?node=ID` (excluded current site), and either `?minutes=N` or `?from=&to=`. |
 | GET | /api/sites | session | Local host plus reporting followers (standalone returns only this host). |
 | GET | /api/summary | session | Every target's status and dashboard row in one call, worst first: `?window=4h` (1m to 24h), optional `?node=ID` for a reporting follower. See below. |
 | GET | /api/cluster | session | This node's role (`standalone`, `leader`, `follower`) and, per role, the nodes or the sync status. See "Clusters" below. |
-| POST | /api/cluster/leader | session, `--edit` | Standalone host: become the cluster leader, now and at every later start (a `cluster-leader` file in the data directory). `409` when already in a cluster. |
-| POST | /api/cluster/follow | session, `--edit` | Standalone host: join a leader. Body `{"leader": "https://leader:8518", "code": "…", "node_name": "…"}` (`node_name` optional, default the host name). Starts following at once; `409` when already in a cluster. |
-| POST | /api/cluster/leave | session, `--edit` | Become standalone again, now and at the next start. A follower leaves its leader; body (optional) `{"synced": "keep"}` keeps its synced targets as local ones, `"stop"` stops them (history kept). A leader stops leading; its followers keep probing what they last had. `409` when standalone, or for a leader started with `--leader`. |
-| POST | /api/cluster/join-codes | session, `--edit` | Leader: make a join code. Body (optional) `{"ttl_minutes": 15, "uses": 1}`. |
+| POST | /api/cluster/leader | admin session | Standalone host: become the cluster leader, now and at every later start (a `cluster-leader` file in the data directory). `409` when already in a cluster. |
+| POST | /api/cluster/follow | admin session | Standalone host: join a leader. Body `{"leader": "https://leader:8518", "code": "…", "node_name": "…"}` (`node_name` optional, default the host name). Starts following at once; `409` when already in a cluster. **Joining replaces this host's whole account table with the leader's at the first sync** — warn the user first, as the web UI does. |
+| POST | /api/cluster/leave | admin session | Become standalone again, now and at the next start. A follower leaves its leader; body (optional) `{"synced": "keep"}` keeps its synced targets as local ones, `"stop"` stops them (history kept). A leader stops leading; its followers keep probing what they last had. `409` when standalone, or for a leader started with `--leader`. |
+| POST | /api/cluster/join-codes | admin session | Leader: make a join code. Body (optional) `{"ttl_minutes": 15, "uses": 1}`. |
 | POST | /api/cluster/join | join code | Leader: admit a follower. Body `{"code", "node_name"}`; returns the node's token once. `fogping --join` calls it. |
-| GET | /api/cluster/config | node token | Leader: the configuration a follower pulls, with an `ETag` (`304` when unchanged). |
+| GET | /api/cluster/config | node token | Leader: the configuration a follower pulls — targets and the whole account table (`accounts`: `{"version", "next_id", "users"}` with password hashes) — with an `ETag` covering both (`304` when unchanged). |
 | POST | /api/cluster/report | node token | Leader: accept a follower report — complete active-target snapshot (heartbeat, deletion propagation) plus up to 200 rounds. Needs `Content-Type: application/json`; a body over 2 MiB is a `413`. Validated; future/ancient/unknown rounds drop individually. |
-| DELETE | /api/cluster/nodes/{id} | session, `--edit` | Leader: revoke a follower. It keeps probing its last configuration. |
+| DELETE | /api/cluster/nodes/{id} | admin session | Leader: revoke a follower. It keeps probing its last configuration. |
 | GET | /api/registration | session | Registration state and the cluster node limit. See [REGISTRATION.md](REGISTRATION.md). |
-| PUT | /api/registration | session, `--edit` | Install a registration key. Body `{"key": "FPK1.…"}`. |
-| DELETE | /api/registration | session, `--edit` | Remove the installed key. Nodes already in a cluster keep running. |
+| PUT | /api/registration | admin session | Install a registration key. Body `{"key": "FPK1.…"}`. |
+| DELETE | /api/registration | admin session | Remove the installed key. Nodes already in a cluster keep running. |
 | GET | /api/branding | session | The custom header and footer, plain text, and `logo`: a tag that changes with the custom logo, empty for none. All empty while not registered. |
-| PUT | /api/branding | session, `--edit`, registered | Set the header and footer. Body `{"header": "…", "footer": "…"}`, one line each, at most 120 and 240 characters. |
+| PUT | /api/branding | admin session, registered | Set the header and footer. Body `{"header": "…", "footer": "…"}`, one line each, at most 120 and 240 characters. |
 | GET | /api/branding/logo | session | The custom logo image; 404 when none is set or while not registered. |
-| PUT | /api/branding/logo | session, `--edit`, registered | Set the logo. The body is the image itself: PNG, JPEG or GIF, at most 256 KB and 2048 pixels a side. |
-| DELETE | /api/branding/logo | session, `--edit` | Remove the custom logo; the FOGPING wordmark returns. |
+| PUT | /api/branding/logo | admin session, registered | Set the logo. The body is the image itself: PNG, JPEG or GIF, at most 256 KB and 2048 pixels a side. |
+| DELETE | /api/branding/logo | admin session | Remove the custom logo; the FOGPING wordmark returns. |
 | GET | /api/stats | bearer token | Per-target summary of the last 5 minutes, for Zabbix. Exists only with `--zabbix` ([template](../zabbix/template_fogping/7.0/README.md)). |
 
 "session" means: a signed-in session when fogping was started with a login,
@@ -174,4 +184,13 @@ On a follower:
 
 `GET /api/targets` gives every target an `origin`: `local` (added on this host)
 or `synced` (from the leader).
+
+Accounts follow the same pull: the leader's `users.json` table is the only
+one written, and each follower replaces its copy whole (versioned, never
+merged) and refuses account changes with `403`. Command-line
+(`user=`/`passwd=`) accounts are per-host and never sync. Sessions are local
+to each host; a leader password change or deletion ends that person's
+follower sessions once it has synced down. The full model, including why
+password hashes travel and what leaving, promotion and rejoining do to the
+table: [CLUSTER.md](CLUSTER.md#accounts).
 

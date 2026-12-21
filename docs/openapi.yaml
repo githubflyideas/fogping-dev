@@ -101,6 +101,168 @@ paths:
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /api/users:
+    get:
+      tags: [auth]
+      operationId: listUsers
+      summary: List command-line and users.json accounts (admin).
+      description: |
+        `source` is `cli` (command-line account, this host only), `local`
+        (this host's own users.json table) or `synced` (a cluster follower's
+        read-only replica of the leader's table). On a follower the answer
+        also carries `managed_on_leader` and `leader`. Before any login
+        exists, only this machine itself may call this.
+      responses:
+        "200":
+          description: Account list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, synced, accounts_version]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/UserAccount" }
+                  synced: { type: boolean, description: "This table is a follower's replica of the leader's." }
+                  accounts_version: { type: integer, format: int64, description: Table version; rises on every account change on the authoritative host. }
+                  managed_on_leader: { type: boolean, description: Follower only; account changes are refused here. }
+                  leader: { type: string, description: Follower only; the leader accounts are managed on. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+    post:
+      tags: [auth]
+      operationId: createUser
+      summary: Create a local account (admin), or bootstrap the first admin from this machine.
+      description: |
+        When no accounts exist yet, only this machine itself may create the
+        first account — a loopback connection and a local Host, not the Host
+        header alone — and its role must be `admin`. On a cluster follower
+        this is always `403`: accounts are managed on the leader.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, minLength: 2, maxLength: 64 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+                role: { type: string, enum: [admin, readonly], default: readonly }
+      responses:
+        "201":
+          description: Created account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserAccount" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/users/{id}:
+    put:
+      tags: [auth]
+      operationId: updateUser
+      summary: Update a local account's role and/or password (admin).
+      description: |
+        Demoting the last admin is refused (`409`). A password change
+        revokes the account's sessions. On a cluster follower: `403`,
+        accounts are managed on the leader.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { type: string, enum: [admin, readonly] }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "200":
+          description: Updated account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserAccount" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/Internal" }
+    delete:
+      tags: [auth]
+      operationId: deleteUser
+      summary: Delete a local account (admin).
+      description: |
+        Self-deletion is `400`, deleting the last admin `409`. The account's
+        sessions are revoked. On a cluster follower: `403`, accounts are
+        managed on the leader.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/me/password:
+    post:
+      tags: [auth]
+      operationId: changeMyPassword
+      summary: Change the signed-in local account's own password.
+      description: |
+        Revokes the account's other sessions. Command-line accounts get
+        `409` (change the start line); on a cluster follower `403` (change
+        it on the leader).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "200":
+          description: Password changed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/logout:
     post:
       tags: [auth]
@@ -126,7 +288,8 @@ paths:
         "200":
           description: >
             `version` for everyone; with a session (or no login configured)
-            also `retention_days`, `hot_days` and `editable`.
+            also `retention_days`, `hot_days`, `editable`, the caller's account
+            and the cluster/account-sync state.
           content:
             application/json:
               schema:
@@ -136,7 +299,15 @@ paths:
                   version: { type: string }
                   retention_days: { type: integer }
                   hot_days: { type: integer }
-                  editable: { type: boolean }
+                  editable: { type: boolean, description: 'This caller may change targets (admin, or localhost with no login).' }
+                  auth_required: { type: boolean }
+                  user: { type: string }
+                  role: { type: string, enum: [admin, readonly] }
+                  user_source: { type: string, enum: [cli, local, synced] }
+                  accounts_synced: { type: boolean, description: The account table is a follower's replica of the leader's. }
+                  cluster_role: { type: string, enum: [standalone, leader, follower] }
+                  managed_on_leader: { type: boolean, description: Follower only; account changes are refused here. }
+                  leader: { type: string, description: Follower only. }
         "405": { $ref: "#/components/responses/MethodNotAllowed" }
   /api/probe-types:
     get:
@@ -171,7 +342,7 @@ paths:
     post:
       tags: [targets]
       operationId: createTarget
-      summary: Create a target (needs `--edit`). Unknown fields are refused.
+      summary: Create a target (needs an admin). Unknown fields are refused.
       requestBody:
         required: true
         content:
@@ -197,7 +368,7 @@ paths:
     put:
       tags: [targets]
       operationId: replaceTarget
-      summary: Replace a target (needs `--edit`).
+      summary: Replace a target (needs an admin).
       requestBody:
         required: true
         content:
@@ -221,7 +392,7 @@ paths:
     delete:
       tags: [targets]
       operationId: deleteTarget
-      summary: Delete a target (needs `--edit`); its history is kept.
+      summary: Delete a target (needs an admin); its history is kept.
       responses:
         "200":
           description: The deleted target as it was.
@@ -256,7 +427,7 @@ paths:
     post:
       tags: [targets]
       operationId: importTargets
-      summary: Import a `netping-targets` file (needs `--edit`).
+      summary: Import a `netping-targets` file (needs an admin).
       parameters:
         - name: dry_run
           in: query
@@ -364,7 +535,7 @@ paths:
     post:
       tags: [targets, cluster]
       operationId: stopTarget
-      summary: Stop a synced target on this follower only (needs `--edit`).
+      summary: Stop a synced target on this follower only (needs an admin).
       responses:
         "200":
           description: The stopped target.
@@ -384,7 +555,7 @@ paths:
     post:
       tags: [targets, cluster]
       operationId: resumeTarget
-      summary: Resume a synced target stopped here (needs `--edit`); it comes back with the next sync.
+      summary: Resume a synced target stopped here (needs an admin); it comes back with the next sync.
       responses:
         "200":
           description: The resumed target.
@@ -416,7 +587,7 @@ paths:
     post:
       tags: [cluster]
       operationId: becomeLeader
-      summary: Make this standalone host the cluster leader, now and at every later start (needs `--edit`).
+      summary: Make this standalone host the cluster leader, now and at every later start (needs an admin).
       responses:
         "200":
           description: This host now leads.
@@ -430,7 +601,7 @@ paths:
     post:
       tags: [cluster]
       operationId: followLeader
-      summary: Join a leader with a join code from this standalone host (needs `--edit`).
+      summary: Join a leader with a join code from this standalone host (needs an admin). Joining replaces this host's whole account table with the leader's at the first sync.
       requestBody:
         required: true
         content:
@@ -465,7 +636,7 @@ paths:
     post:
       tags: [cluster]
       operationId: leaveCluster
-      summary: Become standalone again, now and at the next start (needs `--edit`).
+      summary: Become standalone again, now and at the next start (needs an admin).
       requestBody:
         required: false
         content:
@@ -497,7 +668,7 @@ paths:
     post:
       tags: [cluster]
       operationId: createJoinCode
-      summary: Make a join code (leader, needs `--edit`).
+      summary: Make a join code (leader, needs an admin).
       requestBody:
         required: false
         content:
@@ -678,7 +849,7 @@ paths:
     delete:
       tags: [cluster]
       operationId: revokeNode
-      summary: Revoke a follower's token (leader, needs `--edit`). It keeps probing its last configuration.
+      summary: Revoke a follower's token (leader, needs an admin). It keeps probing its last configuration.
       responses:
         "200":
           description: Revoked.
@@ -706,7 +877,7 @@ paths:
     put:
       tags: [registration]
       operationId: installRegistration
-      summary: Install a registration key (needs `--edit`). It is verified offline and kept in the data directory.
+      summary: Install a registration key (needs an admin). It is verified offline and kept in the data directory.
       requestBody:
         required: true
         content:
@@ -732,7 +903,7 @@ paths:
     delete:
       tags: [registration]
       operationId: removeRegistration
-      summary: Remove the installed registration key (needs `--edit`). Nodes already in a cluster keep running.
+      summary: Remove the installed registration key (needs an admin). Nodes already in a cluster keep running.
       responses:
         "200":
           description: Removed.
@@ -758,7 +929,7 @@ paths:
     put:
       tags: [registration]
       operationId: setBranding
-      summary: Set the custom header and footer (registered, needs `--edit`).
+      summary: Set the custom header and footer (registered, needs an admin).
       requestBody:
         required: true
         content:
@@ -799,7 +970,7 @@ paths:
     put:
       tags: [registration]
       operationId: setLogo
-      summary: Set the custom logo (registered, needs `--edit`).
+      summary: Set the custom logo (registered, needs an admin).
       description: "The body is the image: PNG, JPEG or GIF, at most 256 KB and 2048 pixels a side. SVG is refused."
       requestBody:
         required: true
@@ -821,7 +992,7 @@ paths:
     delete:
       tags: [registration]
       operationId: deleteLogo
-      summary: Remove the custom logo (needs `--edit`).
+      summary: Remove the custom logo (needs an admin).
       responses:
         "200":
           description: Removed.
@@ -863,7 +1034,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     Forbidden:
-      description: Read-only instance (no `--edit`) or a cross-origin browser request.
+      description: Read-only for this caller (no login configured and not bound to localhost, a read-only account, a cluster follower for account changes, or a remote first-admin bootstrap) or a cross-origin browser request.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -1145,6 +1316,37 @@ components:
         protocol: { type: integer, const: 1 }
         revision: { type: integer, format: int64 }
         targets: { type: array, items: { $ref: "#/components/schemas/WireTarget" } }
+        accounts:
+          $ref: "#/components/schemas/AccountsSnapshot"
+          description: The leader's whole account table, replaced whole on the follower. Absent only from a leader too old to send it.
+    AccountsSnapshot:
+      type: object
+      required: [version, next_id, users]
+      properties:
+        version: { type: integer, format: int64, description: Rises on every account change on the leader. }
+        next_id: { type: integer, format: int64 }
+        users:
+          type: array
+          items:
+            type: object
+            required: [id, username, role, password_hash, created_at, updated_at]
+            properties:
+              id: { type: integer, format: int64 }
+              username: { type: string }
+              role: { type: string, enum: [admin, readonly] }
+              password_hash: { type: string, description: "PBKDF2-HMAC-SHA256 hash. It travels so followers can sign people in while the leader is away; weak passwords are crackable from any node." }
+              created_at: { type: integer, format: int64 }
+              updated_at: { type: integer, format: int64 }
+    UserAccount:
+      type: object
+      required: [id, username, role, source]
+      properties:
+        id: { type: integer, format: int64, description: "0 for a command-line account." }
+        username: { type: string }
+        role: { type: string, enum: [admin, readonly] }
+        source: { type: string, enum: [cli, local, synced] }
+        created_at: { type: integer, format: int64 }
+        updated_at: { type: integer, format: int64 }
     ClusterNode:
       type: object
       required: [id, name, created, last_seen, applied_revision, version, addr, revoked]

@@ -167,7 +167,8 @@
      axes must not flip when the page is right-to-left. */
   svg { direction:ltr; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
-  .fp svg { display:block; width:100%; height:212px; }
+  .fp svg { display:block; width:100%; height:212px; cursor:crosshair; }
+  .fp-tip { position:absolute; pointer-events:none; z-index:20; background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:11px; line-height:1.45; box-shadow:0 4px 12px rgba(0,0,0,.12); white-space:nowrap; color:var(--ink); }
   .fp .note { height:212px; display:flex; align-items:center; justify-content:center; color:var(--ink-muted); font-size:12px; }
   /* Hover card: sits behind the chart (z-index 0 under the panel's 1) and
      reaches above and below it, over the neighbours, never into the flow. */
@@ -370,17 +371,26 @@
 
     <!-- Anomalies: what is wrong now. Record only: nothing here sends a notice. -->
     <section data-page="anom" hidden>
-      <div class="head"><div><h1 data-i18n="navAnom">Anomalies</h1><p class="sum" data-i18n="anomSum"></p></div></div>
+      <div class="head">
+        <div><h1 data-i18n="navAnom">Anomalies</h1><p class="sum" id="anomSumText" data-i18n="anomSum"></p></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <input class="field" id="anomQuery" type="search" data-i18n-ph="anomSearchPh" placeholder="Search target, address, group, status…" style="min-width:220px">
+          <select class="field" id="anomRange" style="width:100px" aria-label="Range">
+            <option value="1h">1h</option><option value="4h">4h</option><option value="12h">12h</option><option value="1d">1d</option><option value="7d">7d</option><option value="30d">30d</option>
+          </select>
+        </div>
+      </div>
       <div class="card">
+        <p class="hint" id="anomCapWarn" hidden style="margin-bottom:8px"></p>
         <table class="t">
-          <thead><tr><th data-i18n="colTarget">Target</th><th data-i18n="colStatus">Status</th><th data-i18n="colAddr">Address</th><th>p50</th><th>p95</th><th data-i18n="colLoss">Loss</th><th data-i18n="colBursts">Bursts</th></tr></thead>
+          <thead><tr><th data-i18n="colStart">Start</th><th data-i18n="colTarget">Target</th><th data-i18n="colGroup">Group</th><th data-i18n="colStatus">Status</th><th data-i18n="colWhat">What</th><th data-i18n="colDur">Duration</th></tr></thead>
           <tbody id="anomRows"></tbody>
         </table>
         <p class="empty" id="anomEmpty" hidden data-i18n="anomNone"></p>
       </div>
     </section>
 
-    <!-- Targets: the list, and the editor when fogping runs with --edit. -->
+    <!-- Targets: the list, and the editor for a signed-in admin. -->
     <section data-page="targets" hidden>
       <div class="head"><div><h1 data-i18n="navTargets">Targets</h1><p class="sum" id="tgtSum"></p></div>
         <div class="right row">
@@ -448,6 +458,7 @@
            installation is registered, then "Style and branding". -->
       <nav class="tabs" id="setTabs" aria-label="Settings">
         <a href="#/settings/general" data-tab="general" data-i18n="tabGeneral">General</a>
+        <a href="#/settings/accounts" data-tab="accounts" data-i18n="tabAccounts">Accounts</a>
         <a href="#/settings/cluster" data-tab="cluster" data-i18n="clTitle">Cluster</a>
         <a href="#/settings/registration" data-tab="registration" data-i18n="regTitle">Registration</a>
         <a href="#/settings/branding" data-tab="branding" id="tabBranding" data-i18n="tabCoffee">Buy me a coffee</a>
@@ -465,6 +476,41 @@
         <h2 data-i18n="setServer">This fogping</h2>
         <dl class="kv" id="srvInfo"></dl>
         <p class="hint" style="margin-top:12px" data-i18n="recordOnly"></p>
+      </div>
+      <div class="card" data-tab="accounts">
+        <h2 data-i18n="accMeTitle">Current account</h2>
+        <dl class="kv" id="accMeInfo"></dl>
+        <form id="myPassForm" autocomplete="off" hidden style="margin-top:12px">
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <input class="field" id="myCurPass" type="password" data-i18n-ph="accCurPassPh" placeholder="Current password" required style="max-width:200px">
+            <input class="field" id="myNewPass" type="password" minlength="8" data-i18n-ph="accNewPassPh" placeholder="New password (8+ chars)" required style="max-width:220px">
+            <button class="btn primary" type="submit" data-i18n="accSavePass">Change password</button>
+          </div>
+          <span class="err" id="myPassErr" role="alert"></span>
+          <p class="hint" id="myPassOk" hidden></p>
+        </form>
+      </div>
+      <div class="card" id="accAdminCard" data-tab="accounts" hidden>
+        <h2 data-i18n="accListTitle">Accounts</h2>
+        <p class="hint" id="accHint" style="margin-bottom:10px" data-i18n="accLocalNote"></p>
+        <div class="tw"><table class="tbl"><thead><tr>
+          <th data-i18n="accColUser">Username</th>
+          <th data-i18n="accColRole">Role</th>
+          <th data-i18n="accColSource">Source</th>
+          <th></th>
+        </tr></thead><tbody id="accBody"></tbody></table></div>
+        <form id="accAddForm" autocomplete="off" style="margin-top:12px">
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <input class="field" id="accUser" type="text" data-i18n-ph="accUserPh" placeholder="Username" required style="max-width:160px">
+            <input class="field" id="accPass" type="password" minlength="8" data-i18n-ph="accPassPh" placeholder="Password (8+ chars)" required style="max-width:180px">
+            <select class="field" id="accRole" style="width:130px">
+              <option value="readonly" data-i18n="accRoleReadonly">Read-only</option>
+              <option value="admin" data-i18n="accRoleAdmin">Admin</option>
+            </select>
+            <button class="btn primary" type="submit" data-i18n="accAddBtn">Add account</button>
+          </div>
+          <span class="err" id="accErr" role="alert"></span>
+        </form>
       </div>
       <div class="card" id="regCard" data-tab="registration">
         <h2 data-i18n="regTitle">Registration</h2>
@@ -536,6 +582,7 @@
             <input class="field" id="jName" maxlength="64" data-i18n-ph="phNode" aria-label="Node name">
             <button class="btn primary" type="submit" data-i18n="clJoinBtn">Join</button>
           </form>
+          <p class="hint" style="margin-top:8px" data-i18n="clJoinWarn"></p>
           <span class="err" id="clSetupErr" role="alert"></span>
         </div>
         <div id="clLeave" hidden style="margin-top:12px">
@@ -580,6 +627,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 // records, it does not notify.
 const DICT = {
   zh: {
+    tabAccounts: '账号', accMeTitle: '当前账号', accCurPassPh: '当前密码', accNewPassPh: '新密码（至少 8 位）', accSavePass: '修改密码', accPassSaved: '密码已更新，其他设备会话已失效。', accListTitle: '账号管理', accLocalNote: '账号保存在数据目录的 users.json 中（仅密码哈希）。集群中以主节点为准：主节点账号同步到从节点，请在主节点管理。只读账号仅可查看，不能修改配置。', accColUser: '用户名', accColRole: '角色', accColSource: '来源', accRoleAdmin: '管理员', accRoleReadonly: '只读', accSrcCLI: '启动参数', accSrcLocal: '本地文件', accUserPh: '用户名', accPassPh: '密码（至少 8 位）', accAddBtn: '添加账号', accResetPass: '重置密码', accResetPrompt: '为「{0}」输入新密码（至少 8 位）：', accDelBtn: '删除', accDelConfirm: '确认删除账号「{0}」？', accNone: '尚未配置登录账号（仅本机可直接创建首个管理员）。', accCliNote: '启动参数账号请通过命令行或 passwd-file 修改密码。', accBootNote: '当前未启用登录，请从本机创建首个管理员账号以开启认证。', accSyncedNote: '本机是从节点：账号由主节点（{0}）同步而来，在此只读。请到主节点增删改账号、重置密码；变更在下次同步后生效。', accSrcSynced: '主节点同步', clJoinWarn: '加入后，主节点的账号表将整表覆盖本机账号，本机现有账号会被替换；账号在此只读，改到主节点管理。确认加入？',
     skip: '跳到内容', search: '搜索', searchPh: '搜索目标、地址、分组', language: '界面语言',
     run: '探测运行中', runBad: '连接中断', runRefused: '访问被拒绝', navDash: '仪表盘', navTargets: '目标', navSites: '站点', navAnom: '异常', navSettings: '设置', logout: '退出登录',
     sitesSum: '共 {0} 个站点', colSite: '站点', colRole: '角色', colVer: '版本', colLastReport: '最后上报', roleLeader: '主节点', roleFollower: '从节点', roleNone: '单机',
@@ -601,8 +649,9 @@ const DICT = {
     cAddr: '地址', cProto: '协议', cProbe: '探测', cGroup: '分组', cRule: '异常规则',
     probeEvery: '每 {0} s · {1}', rule: '最近一轮无响应：不可达；连续 3 轮丢包：丢包；p95 或抖动超出 4 小时基线 3.5σ：抖动',
     anomSum: '当前处于异常状态的目标。FOGPING 仅记录，不告警。', anomNone: '所有目标运行正常。',
+    anomSearchPh: '搜索目标、地址、分组、状态或事件内容', anomLoading: '正在加载异常事件…', anomCountSum: '过去 {0} 共 {1} 条异常事件（含已恢复）', anomCapWarn: '当前共有 {0} 个目标，为避免浏览器卡顿仅检索前 {1} 个目标的异常事件；可通过搜索框缩小范围。', tipRange: 'p10–p90', tipUnreach: '不可达（100% 丢包）', colGroup: '分组',
     colTarget: '目标', colAddr: '地址', colLoss: '丢包', colBursts: '突发', colName: '名称', colType: '协议', colGroup: '分组', colInterval: '间隔',
-    tgtSum: '{0} 个目标', tgtSumLocal: '{0} 个目标（当前编辑本机目标）', export: '导出', import: '导入…', readOnly: '只读模式：以 --edit 启动后方可增删改目标。',
+    tgtSum: '{0} 个目标', tgtSumLocal: '{0} 个目标（当前编辑本机目标）', export: '导出', import: '导入…', readOnly: '只读：以管理员账号登录后可增删改目标；尚无登录账号时，请在本机（localhost）创建首个管理员。',
     phHost: '主机或 IP', phPort: '端口', phName: '名称（可选）', phGroup: '分组（可选）', phPace: '节奏', phIv: '间隔秒数（优先于节奏）', phIvShort: '间隔 (s)',
     optional: '（可选）', add: '添加', save: '保存', cancel: '取消', del: '删除', fromPace: '（节奏）',
     confirmDel: '停止探测「{0}」？\n历史数据将保留；以同名重新添加后自动续接。',
@@ -624,7 +673,7 @@ const DICT = {
     clLeaveBtn: "退出集群", clSyncedKeep: "同步来的目标保留为本机目标", clSyncedStop: "同步来的目标停止探测", confirmLeave: "退出集群？本机将恢复单机。", clStopLead: "不再作为主节点", confirmStopLead: "不再作为主节点？已加入的节点会继续探测它们最后拿到的目标。", clLeftNote: "已退出。请让主节点管理员吊销节点「{0}」。",
     clSetupHint: "单机模式。可在此把本机设为主节点，或用加入码加入已有主节点。命令行方式见 docs/CLUSTER.md。", clMakeLeader: "设为主节点", confirmLeader: "把本机设为集群主节点？重启后仍保持主节点角色。", clJoinTitle: "加入已有主节点", phLeader: "主节点地址，例如 https://leader:8518", phCode: "加入码", phNode: "本机名称（可选）", clJoinBtn: "加入", codeWeb: "或在待加入主机的网页里：设置 → 集群 → 加入已有主节点，填入本页地址和加入码：",
     clHintLeader: '未注册时，集群上限为 {0} 个节点（含主节点）。第 {1} 个节点的加入请求将被拒绝，已加入的节点不受影响。',
-    clHintFollower: '同步目标仅可在本机暂停，不可修改。退出集群：fogping --leave=keep（转为本机目标）或 --leave=stop（停止探测）。',
+    clHintFollower: '同步目标仅可在本机暂停，不可修改；账号由主节点同步，在此只读，请到主节点管理。退出集群：fogping --leave=keep（转为本机目标）或 --leave=stop（停止探测）；账号副本保留并转为本机账号。',
     colNode: '节点', colVersion: '版本', colSeen: '最近联系', colConfig: '配置', upToDate: '最新', behind: '落后 · 版本 {0}',
     revoked: '已吊销', revoke: '吊销', confirmRevoke: '吊销节点「{0}」？\n其令牌立即失效；该节点将继续按最后获取的配置探测。',
     clash_local: '本机存在同名目标', clash_synced: '与另一同步目标重名', clash_stopped: '与本机已暂停的目标重名', clash_deleted: '与本机已删除的目标重名',
@@ -649,6 +698,7 @@ const DICT = {
     recordOnly: 'FOGPING 仅在界面与日志中记录异常，不发送通知。告警请由 Zabbix 拉取数据实现。',
   },
   ja: {
+    tabAccounts: 'アカウント', accMeTitle: '現在のアカウント', accCurPassPh: '現在のパスワード', accNewPassPh: '新しいパスワード（8文字以上）', accSavePass: 'パスワード変更', accPassSaved: 'パスワードを更新しました（他のセッションは無効化されました）。', accListTitle: 'アカウント管理', accLocalNote: 'アカウントはデータディレクトリの users.json に保存されます（パスワードハッシュのみ）。クラスターではリーダーが正で、アカウントはフォロワーへ同期されます。管理はリーダーで行ってください。閲覧専用アカウントは設定を変更できません。', accColUser: 'ユーザー名', accColRole: '権限', accColSource: '種別', accRoleAdmin: '管理者', accRoleReadonly: '閲覧専用', accSrcCLI: '起動引数', accSrcLocal: 'ローカルファイル', accUserPh: 'ユーザー名', accPassPh: 'パスワード（8文字以上）', accAddBtn: 'アカウント追加', accResetPass: 'パスワード再設定', accResetPrompt: '{0} の新しいパスワード（8文字以上）：', accDelBtn: '削除', accDelConfirm: 'アカウント {0} を削除しますか？', accNone: 'ログインアカウントは未設定です。', accCliNote: '起動引数アカウントのパスワードは起動オプションで変更してください。', accBootNote: 'ログインはまだ無効です。localhost から最初の管理者アカウントを作成してください。', accSyncedNote: 'このホストはフォロワーです。アカウントはリーダー（{0}）から同期され、ここでは読み取り専用です。追加・変更・削除とパスワード再設定はリーダーで行ってください。変更は次回同期後に反映されます。', accSrcSynced: 'リーダーから同期', clJoinWarn: '参加すると、リーダーのアカウント表がこのホストのアカウントを丸ごと置き換えます。アカウントはここでは読み取り専用になり、管理はリーダーで行います。参加しますか？',
     skip: '本文へ移動', search: '検索', searchPh: 'ターゲット・アドレス・グループを検索', language: '表示言語',
     run: '計測中', runBad: '接続が切れています', runRefused: 'アクセスが拒否されました', navDash: 'ダッシュボード', navTargets: 'ターゲット', navSites: 'サイト', navAnom: '異常', navSettings: '設定', logout: 'ログアウト',
     sitesSum: '{0} サイト', colSite: 'サイト', colRole: '役割', colVer: 'バージョン', colLastReport: '最終報告', roleLeader: 'リーダー', roleFollower: 'フォロワー', roleNone: '単体',
@@ -670,8 +720,9 @@ const DICT = {
     cAddr: 'アドレス', cProto: 'プロトコル', cProbe: '計測', cGroup: 'グループ', cRule: '異常の条件',
     probeEvery: '{0} 秒ごと · {1}', rule: '最新の周期に応答なし = 到達不能、3 周期連続ロス = ロス、p95 か揺らぎが 4 時間のベースラインより 3.5σ 高い = 揺らぎ',
     anomSum: '現在異常の状態にあるターゲットです。FOGPING は記録だけで、通知はしません。', anomNone: '現在すべてのターゲットが正常です。',
+    anomSearchPh: 'ターゲット・アドレス・グループ・状態で検索', anomLoading: '異常イベントを読み込み中…', anomCountSum: '過去 {0} の異常イベント {1} 件（復旧済み含む）', anomCapWarn: '全 {0} ターゲットのうち先頭 {1} 件の異常イベントのみ読み込んでいます。', tipRange: 'p10–p90', tipUnreach: '到達不能（100% ロス）', colGroup: 'グループ',
     colTarget: 'ターゲット', colAddr: 'アドレス', colLoss: 'ロス', colBursts: 'バースト', colName: '名前', colType: 'プロトコル', colGroup: 'グループ', colInterval: '間隔',
-    tgtSum: '{0} ターゲット', tgtSumLocal: '{0} ターゲット（このホストの設定）', export: 'エクスポート', import: 'インポート…', readOnly: '読み取り専用です。ターゲットの変更は fogping を --edit で起動すると使えます。',
+    tgtSum: '{0} ターゲット', tgtSumLocal: '{0} ターゲット（このホストの設定）', export: 'エクスポート', import: 'インポート…', readOnly: '読み取り専用です。管理者アカウントでサインインするとターゲットを変更できます。アカウントがまだ無い場合は、このマシン（localhost）から最初の管理者を作成してください。',
     phHost: 'ホストまたは IP', phPort: 'ポート', phName: '名前（任意）', phGroup: 'グループ（任意）', phPace: 'ペース', phIv: '間隔の秒数（ペースより優先）', phIvShort: '間隔 (s)',
     optional: '（任意）', add: '追加', save: '保存', cancel: 'キャンセル', del: '削除', fromPace: '（ペース）',
     confirmDel: '「{0}」の計測を止めますか？\n履歴は残り、同じ名前で追加し直すと続きから表示されます。',
@@ -693,7 +744,7 @@ const DICT = {
     clLeaveBtn: "クラスターから抜ける", clSyncedKeep: "同期したターゲットをこのホストのものとして残す", clSyncedStop: "同期したターゲットの計測を止める", confirmLeave: "クラスターから抜けますか？このホストは単独に戻ります。", clStopLead: "リーダーをやめる", confirmStopLead: "リーダーをやめますか？参加中のノードは最後に受け取ったターゲットを計測し続けます。", clLeftNote: "抜けました。リーダーの管理者にノード「{0}」の取り消しを依頼してください。",
     clSetupHint: "単独で動いています。ここでこのホストをリーダーにするか、参加コードで既存のリーダーに参加できます。コマンドでの方法は docs/CLUSTER.md。", clMakeLeader: "このホストをリーダーにする", confirmLeader: "このホストをクラスターのリーダーにしますか？再起動後もリーダーのままです。", clJoinTitle: "既存のリーダーに参加", phLeader: "リーダーのアドレス（例 https://leader:8518）", phCode: "参加コード", phNode: "このホストの名前（任意）", clJoinBtn: "参加", codeWeb: "または参加するホストの Web 画面で：設定 → クラスター → 既存のリーダーに参加。このページのアドレスと参加コードを入力：",
     clHintLeader: '登録なしのクラスターは {0} ノード（リーダーを含む）までです。{1} 台目の参加は断られ、参加済みのノードには影響しません。',
-    clHintFollower: '同期されたターゲットはこのホストで止められますが、変更はできません。離脱：fogping --leave=keep（このホストのターゲットにする）か --leave=stop（計測を止める）。',
+    clHintFollower: '同期されたターゲットはこのホストで止められますが、変更はできません。アカウントはリーダーから同期され、ここでは読み取り専用です。管理はリーダーで行ってください。離脱：fogping --leave=keep（このホストのターゲットにする）か --leave=stop（計測を止める）。アカウントの複製は残り、このホストのアカウントになります。',
     colNode: 'ノード', colVersion: 'バージョン', colSeen: '最終接続', colConfig: '設定', upToDate: '最新', behind: '遅れ · リビジョン {0}',
     revoked: '失効', revoke: '失効させる', confirmRevoke: 'ノード「{0}」を失効させますか？\nトークンはすぐ無効になり、ノードは最後に受け取った設定で計測を続けます。',
     clash_local: 'このホストに同じ名前のターゲットがあります', clash_synced: '同期された別のターゲットがこの名前を使っています', clash_stopped: 'この名前はこのホストで止めたターゲットのものです', clash_deleted: 'この名前はこのホストで削除したターゲットのものです',
@@ -718,6 +769,7 @@ const DICT = {
     recordOnly: 'FOGPING は異常を画面とログに記録するだけで、通知はしません。アラートが必要なときは Zabbix がデータを取得して行います。',
   },
   en: {
+    tabAccounts: 'Accounts', accMeTitle: 'Current account', accCurPassPh: 'Current password', accNewPassPh: 'New password (8+ chars)', accSavePass: 'Change password', accPassSaved: 'Password updated. Other sessions signed out.', accListTitle: 'Accounts', accLocalNote: 'Accounts are stored in users.json in the data directory (password hashes only). In a cluster the leader is authoritative: its accounts sync to followers, so manage accounts on the leader. Read-only accounts can view but not change anything.', accColUser: 'Username', accColRole: 'Role', accColSource: 'Source', accRoleAdmin: 'Admin', accRoleReadonly: 'Read-only', accSrcCLI: 'CLI', accSrcLocal: 'Local file', accUserPh: 'Username', accPassPh: 'Password (8+ chars)', accAddBtn: 'Add account', accResetPass: 'Reset password', accResetPrompt: 'Enter a new password for {0} (8+ chars):', accDelBtn: 'Delete', accDelConfirm: 'Delete account {0}?', accNone: 'No login accounts configured yet (localhost may create the first admin).', accCliNote: 'CLI account passwords are changed via startup arguments or passwd-file.', accBootNote: 'Login is not enabled yet. Create the first admin account from localhost to enable authentication.', accSyncedNote: 'This host is a follower: accounts sync from the leader ({0}) and are read-only here. Add, change, delete and reset passwords on the leader; changes take effect here at the next sync.', accSrcSynced: 'Synced from leader', clJoinWarn: 'Joining replaces this host’s whole account table with the leader’s: accounts here now will be overwritten, and accounts become read-only here, managed on the leader. Join anyway?',
     skip: 'Skip to content', search: 'Search', searchPh: 'Search targets, addresses, groups', language: 'Language',
     run: 'Probing', runBad: 'Connection lost', runRefused: 'Access refused', navDash: 'Dashboard', navTargets: 'Targets', navSites: 'Sites', navAnom: 'Anomalies', navSettings: 'Settings', logout: 'Log out',
     sitesSum: '{0} site(s)', colSite: 'Site', colRole: 'Role', colVer: 'Version', colLastReport: 'Last report', roleLeader: 'Leader', roleFollower: 'Follower', roleNone: 'Standalone',
@@ -739,8 +791,9 @@ const DICT = {
     cAddr: 'Address', cProto: 'Protocol', cProbe: 'Probe', cGroup: 'Group', cRule: 'Anomaly rules',
     probeEvery: 'every {0} s · {1}', rule: 'latest round got no reply = down; loss in 3 rounds in a row = loss; p95 or jitter 3.5σ above the last 4 hours = jitter',
     anomSum: 'Targets in an anomalous state now. FOGPING records, it does not notify.', anomNone: 'All targets are healthy.',
+    anomSearchPh: 'Search target, address, group, status, or event', anomLoading: 'Loading anomaly events…', anomCountSum: '{1} anomaly event(s) in the last {0} (including recovered)', anomCapWarn: 'Showing anomaly events from the first {1} of {0} targets to keep the browser responsive.', tipRange: 'p10–p90', tipUnreach: 'Unreachable (100% loss)', colGroup: 'Group',
     colTarget: 'Target', colAddr: 'Address', colLoss: 'Loss', colBursts: 'Bursts', colName: 'Name', colType: 'Protocol', colGroup: 'Group', colInterval: 'Interval',
-    tgtSum: '{0} targets', tgtSumLocal: '{0} targets (this host)', export: 'Export', import: 'Import…', readOnly: 'Read-only: start fogping with --edit to add, change or remove targets.',
+    tgtSum: '{0} targets', tgtSumLocal: '{0} targets (this host)', export: 'Export', import: 'Import…', readOnly: 'Read-only: sign in as an admin to add, change or remove targets. With no login account yet, create the first admin from this machine (localhost).',
     phHost: 'host or IP', phPort: 'port', phName: 'name (optional)', phGroup: 'group (optional)', phPace: 'Pace', phIv: 'Interval in seconds (overrides pace)', phIvShort: 'interval (s)',
     optional: ' (optional)', add: 'Add', save: 'Save', cancel: 'Cancel', del: 'Delete', fromPace: ' (pace)',
     confirmDel: 'Stop probing "{0}"?\nIts history is kept and resumes if a target of the same name is added again.',
@@ -762,7 +815,7 @@ const DICT = {
     clLeaveBtn: "Leave the cluster", clSyncedKeep: "Keep synced targets as local ones", clSyncedStop: "Stop the synced targets", confirmLeave: "Leave the cluster? This host becomes standalone.", clStopLead: "Stop leading", confirmStopLead: "Stop leading? Joined nodes keep probing the targets they last received.", clLeftNote: "Left. Ask the leader's admin to revoke node \"{0}\".",
     clSetupHint: "Standalone. Make this host the leader here, or join an existing leader with a join code. The command-line way is in docs/CLUSTER.md.", clMakeLeader: "Make this host the leader", confirmLeader: "Make this host the cluster leader? It stays the leader after restarts.", clJoinTitle: "Join an existing leader", phLeader: "Leader address, e.g. https://leader:8518", phCode: "Join code", phNode: "This host's name (optional)", clJoinBtn: "Join", codeWeb: "Or in the joining host's web UI: Settings → Cluster → Join an existing leader, with this page's address and the code:",
     clHintLeader: 'Unregistered clusters are limited to {0} nodes, the leader included. A join as node {1} is refused; nodes already joined are unaffected.',
-    clHintFollower: 'Synced targets can be paused here but not changed. To leave: fogping --leave=keep (they become local targets) or --leave=stop (they stop being probed).',
+    clHintFollower: 'Synced targets can be paused here but not changed; accounts sync from the leader and are read-only here — manage them on the leader. To leave: fogping --leave=keep (they become local targets) or --leave=stop (they stop being probed); the account replica stays and becomes this host’s own accounts.',
     colNode: 'Node', colVersion: 'Version', colSeen: 'Last seen', colConfig: 'Configuration', upToDate: 'up to date', behind: 'behind · revision {0}',
     revoked: 'revoked', revoke: 'Revoke', confirmRevoke: 'Revoke node "{0}"?\nIts token is invalidated immediately; it continues probing with the last configuration it received.',
     clash_local: 'a local target here has this name', clash_synced: 'another synced target here has this name', clash_stopped: 'the name belongs to a target paused here', clash_deleted: 'the name belongs to a deleted target here',
@@ -787,6 +840,7 @@ const DICT = {
     recordOnly: 'FOGPING records anomalies in the interface and its log; it sends no notifications. For alerting, have Zabbix pull the data.',
   },
   es: {
+    tabAccounts: 'Cuentas', accMeTitle: 'Cuenta actual', accCurPassPh: 'Contraseña actual', accNewPassPh: 'Nueva contraseña (8+ caracteres)', accSavePass: 'Cambiar contraseña', accPassSaved: 'Contraseña actualizada. Otras sesiones cerradas.', accListTitle: 'Cuentas', accLocalNote: 'Las cuentas se guardan en users.json en el directorio de datos (solo hashes de contraseña). En un clúster manda el líder: sus cuentas se sincronizan a los seguidores, así que gestiónalas en el líder. Las cuentas de solo lectura no pueden cambiar nada.', accColUser: 'Usuario', accColRole: 'Rol', accColSource: 'Origen', accRoleAdmin: 'Administrador', accRoleReadonly: 'Solo lectura', accSrcCLI: 'CLI', accSrcLocal: 'Archivo local', accUserPh: 'Usuario', accPassPh: 'Contraseña (8+ caracteres)', accAddBtn: 'Añadir cuenta', accResetPass: 'Restablecer', accResetPrompt: 'Nueva contraseña para {0} (8+ caracteres):', accDelBtn: 'Eliminar', accDelConfirm: '¿Eliminar la cuenta {0}?', accNone: 'Sin cuentas configuradas (localhost puede crear el primer administrador).', accCliNote: 'Las contraseñas CLI se cambian desde los argumentos de inicio.', accBootNote: 'El inicio de sesión no está activo. Cree la primera cuenta de administrador desde localhost.', accSyncedNote: 'Este equipo es un seguidor: las cuentas se sincronizan desde el líder ({0}) y aquí son de solo lectura. Añade, cambia, elimina y restablece contraseñas en el líder; los cambios llegan en la próxima sincronización.', accSrcSynced: 'Sincronizada del líder', clJoinWarn: 'Al unirse, la tabla de cuentas del líder reemplaza por completo las cuentas de este equipo: las actuales se sobrescribirán y las cuentas serán de solo lectura aquí, gestionadas en el líder. ¿Unirse de todos modos?',
     skip: 'Saltar al contenido', search: 'Buscar', searchPh: 'Buscar objetivos, direcciones, grupos', language: 'Idioma',
     run: 'Sondeando', runBad: 'Conexión perdida', runRefused: 'Acceso rechazado', navDash: 'Panel', navTargets: 'Objetivos', navSites: 'Sitios', navAnom: 'Anomalías', navSettings: 'Ajustes', logout: 'Cerrar sesión',
     sitesSum: '{0} sitio(s)', colSite: 'Sitio', colRole: 'Rol', colVer: 'Versión', colLastReport: 'Último informe', roleLeader: 'Líder', roleFollower: 'Seguidor', roleNone: 'Independiente',
@@ -808,8 +862,9 @@ const DICT = {
     cAddr: 'Dirección', cProto: 'Protocolo', cProbe: 'Sondeo', cGroup: 'Grupo', cRule: 'Reglas de anomalía',
     probeEvery: 'cada {0} s · {1}', rule: 'última ronda sin respuesta = caído; pérdida en 3 rondas seguidas = pérdida; p95 o jitter 3,5σ sobre las últimas 4 horas = jitter',
     anomSum: 'Objetivos en estado anómalo ahora. FOGPING registra, no notifica.', anomNone: 'Todos los objetivos están bien.',
+    anomSearchPh: 'Buscar objetivo, dirección, grupo o evento', anomLoading: 'Cargando eventos anómalos…', anomCountSum: '{1} evento(s) en las últimas {0} (incluye recuperados)', anomCapWarn: 'Mostrando eventos de los primeros {1} de {0} objetivos para mantener el rendimiento.', tipRange: 'p10–p90', tipUnreach: 'Inalcanzable (100% pérdida)', colGroup: 'Grupo',
     colTarget: 'Objetivo', colAddr: 'Dirección', colLoss: 'Pérdida', colBursts: 'Ráfagas', colName: 'Nombre', colType: 'Protocolo', colGroup: 'Grupo', colInterval: 'Intervalo',
-    tgtSum: '{0} objetivos', tgtSumLocal: '{0} objetivos (este equipo)', export: 'Exportar', import: 'Importar…', readOnly: 'Solo lectura: arranca fogping con --edit para añadir, cambiar o eliminar objetivos.',
+    tgtSum: '{0} objetivos', tgtSumLocal: '{0} objetivos (este equipo)', export: 'Exportar', import: 'Importar…', readOnly: 'Solo lectura: inicia sesión como administrador para añadir, cambiar o eliminar objetivos. Si aún no hay cuentas, crea el primer administrador desde esta máquina (localhost).',
     phHost: 'host o IP', phPort: 'puerto', phName: 'nombre (opcional)', phGroup: 'grupo (opcional)', phPace: 'Ritmo', phIv: 'Intervalo en segundos (sustituye al ritmo)', phIvShort: 'intervalo (s)',
     optional: ' (opcional)', add: 'Añadir', save: 'Guardar', cancel: 'Cancelar', del: 'Eliminar', fromPace: ' (ritmo)',
     confirmDel: '¿Dejar de sondear "{0}"?\nSu historial se conserva y se reanuda si se añade de nuevo un objetivo con el mismo nombre.',
@@ -831,7 +886,7 @@ const DICT = {
     clLeaveBtn: "Salir del clúster", clSyncedKeep: "Conservar los objetivos sincronizados como locales", clSyncedStop: "Detener los objetivos sincronizados", confirmLeave: "¿Salir del clúster? Este equipo vuelve a ser independiente.", clStopLead: "Dejar de ser líder", confirmStopLead: "¿Dejar de ser líder? Los nodos unidos siguen sondeando los objetivos que recibieron por última vez.", clLeftNote: "Hecho. Pide al administrador del líder que revoque el nodo «{0}».",
     clSetupHint: "Independiente. Convierte este equipo en líder aquí, o únete a un líder existente con un código de unión. La vía por línea de comandos está en docs/CLUSTER.md.", clMakeLeader: "Convertir este equipo en líder", confirmLeader: "¿Convertir este equipo en líder del clúster? Seguirá siéndolo tras reiniciar.", clJoinTitle: "Unirse a un líder existente", phLeader: "Dirección del líder, p. ej. https://leader:8518", phCode: "Código de unión", phNode: "Nombre de este equipo (opcional)", clJoinBtn: "Unirse", codeWeb: "O en la interfaz web del equipo que se une: Ajustes → Clúster → Unirse a un líder existente, con la dirección de esta página y el código:",
     clHintLeader: 'Los clústeres sin registrar están limitados a {0} nodos, líder incluido. Una unión como nodo {1} se rechaza; los nodos ya unidos no se ven afectados.',
-    clHintFollower: 'Los objetivos sincronizados se pueden pausar aquí, pero no cambiar. Para salir: fogping --leave=keep (se vuelven locales) o --leave=stop (dejan de sondearse).',
+    clHintFollower: 'Los objetivos sincronizados se pueden pausar aquí, pero no cambiar; las cuentas se sincronizan desde el líder y aquí son de solo lectura: gestiónalas en el líder. Para salir: fogping --leave=keep (se vuelven locales) o --leave=stop (dejan de sondearse); la copia de cuentas se queda y pasa a ser propia de este equipo.',
     colNode: 'Nodo', colVersion: 'Versión', colSeen: 'Visto por última vez', colConfig: 'Configuración', upToDate: 'al día', behind: 'atrasado · revisión {0}',
     revoked: 'revocado', revoke: 'Revocar', confirmRevoke: '¿Revocar el nodo "{0}"?\nSu token se invalida de inmediato; seguirá sondeando con la última configuración recibida.',
     clash_local: 'un objetivo local aquí tiene este nombre', clash_synced: 'otro objetivo sincronizado aquí tiene este nombre', clash_stopped: 'el nombre pertenece a un objetivo pausado aquí', clash_deleted: 'el nombre pertenece a un objetivo eliminado aquí',
@@ -856,6 +911,7 @@ const DICT = {
     recordOnly: 'FOGPING registra las anomalías en la interfaz y en su registro; no envía notificaciones. Para alertas, haz que Zabbix extraiga los datos.',
   },
   ar: {
+    tabAccounts: 'الحسابات', accMeTitle: 'الحساب الحالي', accCurPassPh: 'كلمة المرور الحالية', accNewPassPh: 'كلمة مرور جديدة (8+ أحرف)', accSavePass: 'تغيير كلمة المرور', accPassSaved: 'تم تحديث كلمة المرور وإنهاء الجلسات الأخرى.', accListTitle: 'الحسابات', accLocalNote: 'تُحفظ الحسابات في users.json في مجلد البيانات (بصمات كلمات المرور فقط). في الكتلة القائد هو المرجع: تُزامَن حساباته إلى التابعين، فأدر الحسابات على القائد. حسابات القراءة فقط لا تستطيع تغيير شيء.', accColUser: 'اسم المستخدم', accColRole: 'الدور', accColSource: 'المصدر', accRoleAdmin: 'مشرف', accRoleReadonly: 'قراءة فقط', accSrcCLI: 'سطر الأوامر', accSrcLocal: 'ملف محلي', accUserPh: 'اسم المستخدم', accPassPh: 'كلمة المرور (8+ أحرف)', accAddBtn: 'إضافة حساب', accResetPass: 'إعادة تعيين', accResetPrompt: 'أدخل كلمة مرور جديدة لـ {0} (8+ أحرف):', accDelBtn: 'حذف', accDelConfirm: 'حذف الحساب {0}؟', accNone: 'لم يتم إعداد حسابات بعد.', accCliNote: 'يتم تغيير كلمة مرور حساب سطر الأوامر من إعدادات التشغيل.', accBootNote: 'تسجيل الدخول غير مفعل بعد. أنشئ أول حساب مشرف من localhost.', accSyncedNote: 'هذا المضيف تابع: تُزامَن الحسابات من القائد ({0}) وهي هنا للقراءة فقط. أضف وغيّر واحذف وأعد تعيين كلمات المرور على القائد؛ تسري التغييرات هنا عند المزامنة التالية.', accSrcSynced: 'متزامنة من القائد', clJoinWarn: 'عند الانضمام يحل جدول حسابات القائد محل حسابات هذا المضيف بالكامل: ستُستبدل الحسابات الحالية وتصبح الحسابات هنا للقراءة فقط وتُدار على القائد. الانضمام رغم ذلك؟',
     skip: 'تخطَّ إلى المحتوى', search: 'بحث', searchPh: 'ابحث عن أهداف أو عناوين أو مجموعات', language: 'اللغة',
     run: 'جارٍ القياس', runBad: 'انقطع الاتصال', runRefused: 'تم رفض الوصول', navDash: 'لوحة المعلومات', navTargets: 'الأهداف', navSites: 'المواقع', navAnom: 'الحالات الشاذة', navSettings: 'الإعدادات', logout: 'تسجيل الخروج',
     sitesSum: '{0} موقع', colSite: 'الموقع', colRole: 'الدور', colVer: 'الإصدار', colLastReport: 'آخر تقرير', roleLeader: 'القائد', roleFollower: 'تابع', roleNone: 'مستقل',
@@ -877,8 +933,9 @@ const DICT = {
     cAddr: 'العنوان', cProto: 'البروتوكول', cProbe: 'القياس', cGroup: 'المجموعة', cRule: 'قواعد الشذوذ',
     probeEvery: 'كل {0} ث · {1}', rule: 'آخر جولة بلا رد = متوقف؛ فقد في 3 جولات متتالية = فقد؛ p95 أو الاهتزاز 3.5σ فوق آخر 4 ساعات = اهتزاز',
     anomSum: 'أهداف في حالة شاذة الآن. FOGPING يسجّل ولا يُشعِر.', anomNone: 'كل الأهداف سليمة.',
+    anomSearchPh: 'ابحث بالهدف أو العنوان أو المجموعة أو الحدث', anomLoading: 'جارٍ تحميل الأحداث الشاذة…', anomCountSum: '{1} حدثاً خلال آخر {0} (يشمل المستعادة)', anomCapWarn: 'يتم عرض أحداث أول {1} من {0} هدفاً للحفاظ على سرعة المتصفح.', tipRange: 'p10–p90', tipUnreach: 'غير قابل للوصول (فقدان 100%)', colGroup: 'المجموعة',
     colTarget: 'الهدف', colAddr: 'العنوان', colLoss: 'الفقد', colBursts: 'الدفعات', colName: 'الاسم', colType: 'البروتوكول', colGroup: 'المجموعة', colInterval: 'الفاصل',
-    tgtSum: '{0} هدف', tgtSumLocal: '{0} هدف (هذا المضيف)', export: 'تصدير', import: 'استيراد…', readOnly: 'للقراءة فقط: شغّل fogping مع --edit لإضافة الأهداف أو تغييرها أو حذفها.',
+    tgtSum: '{0} هدف', tgtSumLocal: '{0} هدف (هذا المضيف)', export: 'تصدير', import: 'استيراد…', readOnly: 'للقراءة فقط: سجّل الدخول كمشرف لإضافة الأهداف أو تغييرها أو حذفها. إن لم توجد حسابات بعد، أنشئ أول مشرف من هذا الجهاز (localhost).',
     phHost: 'مضيف أو IP', phPort: 'المنفذ', phName: 'الاسم (اختياري)', phGroup: 'المجموعة (اختياري)', phPace: 'الإيقاع', phIv: 'الفاصل بالثواني (يتجاوز الإيقاع)', phIvShort: 'الفاصل (ث)',
     optional: ' (اختياري)', add: 'إضافة', save: 'حفظ', cancel: 'إلغاء', del: 'حذف', fromPace: ' (إيقاع)',
     confirmDel: 'إيقاف قياس "{0}"؟\nيُحفظ سجلّه ويُستأنف إذا أُضيف هدف بالاسم نفسه مجددًا.',
@@ -900,7 +957,7 @@ const DICT = {
     clLeaveBtn: "مغادرة المجموعة", clSyncedKeep: "الإبقاء على الأهداف المتزامنة كأهداف محلية", clSyncedStop: "إيقاف الأهداف المتزامنة", confirmLeave: "مغادرة المجموعة؟ يعود هذا المضيف مستقلًا.", clStopLead: "التوقف عن القيادة", confirmStopLead: "التوقف عن القيادة؟ تواصل العقد المنضمة فحص آخر أهداف استلمتها.", clLeftNote: "تمت المغادرة. اطلب من مسؤول القائد إلغاء العقدة «{0}».",
     clSetupHint: "مستقل. اجعل هذا المضيف قائدًا هنا، أو انضم إلى قائد موجود برمز انضمام. طريقة سطر الأوامر في docs/CLUSTER.md.", clMakeLeader: "اجعل هذا المضيف القائد", confirmLeader: "جعل هذا المضيف قائد المجموعة؟ يبقى قائدًا بعد إعادة التشغيل.", clJoinTitle: "الانضمام إلى قائد موجود", phLeader: "عنوان القائد، مثل https://leader:8518", phCode: "رمز الانضمام", phNode: "اسم هذا المضيف (اختياري)", clJoinBtn: "انضمام", codeWeb: "أو من واجهة الويب للمضيف المنضم: الإعدادات ← المجموعة ← الانضمام إلى قائد موجود، بعنوان هذه الصفحة والرمز:",
     clHintLeader: 'المجموعات غير المسجّلة محدودة بـ {0} عقدة شاملًا القائد. الانضمام كعقدة {1} يُرفض؛ والعقد المنضمّة أصلًا لا تتأثر.',
-    clHintFollower: 'الأهداف المتزامَنة يمكن إيقافها هنا مؤقتًا لا تغييرها. للمغادرة: fogping --leave=keep (تصبح أهدافًا محلية) أو --leave=stop (يتوقف قياسها).',
+    clHintFollower: 'الأهداف المتزامَنة يمكن إيقافها هنا مؤقتًا لا تغييرها؛ والحسابات تُزامَن من القائد وهي هنا للقراءة فقط: أدرها على القائد. للمغادرة: fogping --leave=keep (تصبح أهدافًا محلية) أو --leave=stop (يتوقف قياسها)؛ وتبقى نسخة الحسابات وتصبح حسابات هذا المضيف نفسه.',
     colNode: 'العقدة', colVersion: 'الإصدار', colSeen: 'آخر ظهور', colConfig: 'الإعدادات', upToDate: 'محدَّث', behind: 'متأخر · المراجعة {0}',
     revoked: 'ملغى', revoke: 'إلغاء', confirmRevoke: 'إلغاء العقدة "{0}"؟\nيُبطَل رمزها فورًا؛ وتواصل القياس بآخر إعدادات تلقّتها.',
     clash_local: 'هدف محلي هنا يحمل هذا الاسم', clash_synced: 'هدف متزامَن آخر هنا يحمل هذا الاسم', clash_stopped: 'الاسم يخصّ هدفًا موقوفًا هنا', clash_deleted: 'الاسم يخصّ هدفًا محذوفًا هنا',
@@ -925,6 +982,7 @@ const DICT = {
     recordOnly: 'FOGPING يسجّل الحالات الشاذة في الواجهة وسجلّه؛ ولا يرسل إشعارات. للتنبيه، اجعل Zabbix يجلب البيانات.',
   },
   fr: {
+    tabAccounts: 'Comptes', accMeTitle: 'Compte actuel', accCurPassPh: 'Mot de passe actuel', accNewPassPh: 'Nouveau mot de passe (8+ car.)', accSavePass: 'Changer le mot de passe', accPassSaved: 'Mot de passe mis à jour. Autres sessions fermées.', accListTitle: 'Comptes', accLocalNote: 'Les comptes sont stockés dans users.json dans le dossier de données (empreintes de mots de passe seulement). Dans une grappe, le leader fait foi : ses comptes se synchronisent vers les suiveurs, gérez-les donc sur le leader. Les comptes en lecture seule ne peuvent rien modifier.', accColUser: 'Utilisateur', accColRole: 'Rôle', accColSource: 'Source', accRoleAdmin: 'Admin', accRoleReadonly: 'Lecture seule', accSrcCLI: 'CLI', accSrcLocal: 'Fichier local', accUserPh: 'Utilisateur', accPassPh: 'Mot de passe (8+ car.)', accAddBtn: 'Ajouter', accResetPass: 'Réinitialiser', accResetPrompt: 'Nouveau mot de passe pour {0} (8+ car.) :', accDelBtn: 'Supprimer', accDelConfirm: 'Supprimer le compte {0} ?', accNone: 'Aucun compte configuré.', accCliNote: 'Les mots de passe CLI se modifient au démarrage.', accBootNote: 'Connexion désactivée. Créez le premier compte admin depuis localhost.', accSyncedNote: 'Cet hôte est un suiveur : les comptes se synchronisent depuis le leader ({0}) et sont en lecture seule ici. Ajoutez, modifiez, supprimez et réinitialisez les mots de passe sur le leader ; les changements arrivent à la prochaine synchronisation.', accSrcSynced: 'Synchronisé du leader', clJoinWarn: 'En rejoignant, la table des comptes du leader remplace entièrement les comptes de cet hôte : les comptes actuels seront écrasés et les comptes deviendront en lecture seule ici, gérés sur le leader. Rejoindre quand même ?',
     skip: 'Aller au contenu', search: 'Rechercher', searchPh: 'Cibles, adresses, groupes', language: 'Langue',
     run: 'Mesure en cours', runBad: 'Connexion perdue', runRefused: 'Accès refusé', navDash: 'Tableau de bord', navTargets: 'Cibles', navSites: 'Sites', navAnom: 'Anomalies', navSettings: 'Réglages', logout: 'Se déconnecter',
     sitesSum: '{0} site(s)', colSite: 'Site', colRole: 'Rôle', colVer: 'Version', colLastReport: 'Dernier rapport', roleLeader: 'Leader', roleFollower: 'Suiveur', roleNone: 'Autonome',
@@ -946,8 +1004,9 @@ const DICT = {
     cAddr: 'Adresse', cProto: 'Protocole', cProbe: 'Mesure', cGroup: 'Groupe', cRule: 'Règles d’anomalie',
     probeEvery: 'toutes les {0} s · {1}', rule: 'dernier tour sans réponse = hors service ; perte sur 3 tours de suite = perte ; p95 ou gigue 3,5σ au-dessus des 4 dernières heures = gigue',
     anomSum: 'Cibles en anomalie actuellement. FOGPING enregistre, il ne notifie pas.', anomNone: 'Toutes les cibles sont saines.',
+    anomSearchPh: 'Rechercher cible, adresse, groupe ou événement', anomLoading: 'Chargement des anomalies…', anomCountSum: '{1} anomalie(s) sur {0} (rétablies incluses)', anomCapWarn: 'Affichage des événements des {1} premières cibles sur {0} pour préserver la fluidité.', tipRange: 'p10–p90', tipUnreach: 'Injoignable (100 % perte)', colGroup: 'Groupe',
     colTarget: 'Cible', colAddr: 'Adresse', colLoss: 'Perte', colBursts: 'Rafales', colName: 'Nom', colType: 'Protocole', colGroup: 'Groupe', colInterval: 'Intervalle',
-    tgtSum: '{0} cibles', tgtSumLocal: '{0} cibles (cet hôte)', export: 'Exporter', import: 'Importer…', readOnly: 'Lecture seule : lancez fogping avec --edit pour ajouter, modifier ou supprimer des cibles.',
+    tgtSum: '{0} cibles', tgtSumLocal: '{0} cibles (cet hôte)', export: 'Exporter', import: 'Importer…', readOnly: 'Lecture seule : connectez-vous comme administrateur pour ajouter, modifier ou supprimer des cibles. Sans compte pour le moment, créez le premier administrateur depuis cette machine (localhost).',
     phHost: 'hôte ou IP', phPort: 'port', phName: 'nom (facultatif)', phGroup: 'groupe (facultatif)', phPace: 'Rythme', phIv: 'Intervalle en secondes (remplace le rythme)', phIvShort: 'intervalle (s)',
     optional: ' (facultatif)', add: 'Ajouter', save: 'Enregistrer', cancel: 'Annuler', del: 'Supprimer', fromPace: ' (rythme)',
     confirmDel: 'Arrêter de mesurer « {0} » ?\nSon historique est conservé et reprend si une cible du même nom est rajoutée.',
@@ -969,7 +1028,7 @@ const DICT = {
     clLeaveBtn: "Quitter la grappe", clSyncedKeep: "Garder les cibles synchronisées comme locales", clSyncedStop: "Arrêter les cibles synchronisées", confirmLeave: "Quitter la grappe ? Cet hôte redevient autonome.", clStopLead: "Ne plus être leader", confirmStopLead: "Ne plus être leader ? Les nœuds rattachés continuent de sonder les dernières cibles reçues.", clLeftNote: "C’est fait. Demandez à l’administrateur du leader de révoquer le nœud « {0} ».",
     clSetupHint: "Autonome. Faites de cet hôte le leader ici, ou rejoignez un leader existant avec un code d’accès. La voie en ligne de commande est dans docs/CLUSTER.md.", clMakeLeader: "Faire de cet hôte le leader", confirmLeader: "Faire de cet hôte le leader de la grappe ? Il le reste après un redémarrage.", clJoinTitle: "Rejoindre un leader existant", phLeader: "Adresse du leader, par ex. https://leader:8518", phCode: "Code d’accès", phNode: "Nom de cet hôte (facultatif)", clJoinBtn: "Rejoindre", codeWeb: "Ou dans l’interface web de l’hôte qui rejoint : Réglages → Grappe → Rejoindre un leader existant, avec l’adresse de cette page et le code :",
     clHintLeader: 'Les grappes non enregistrées sont limitées à {0} nœuds, leader inclus. Une arrivée comme nœud {1} est refusée ; les nœuds déjà présents ne sont pas touchés.',
-    clHintFollower: 'Les cibles synchronisées peuvent être mises en pause ici, pas modifiées. Pour partir : fogping --leave=keep (elles deviennent locales) ou --leave=stop (leur mesure s’arrête).',
+    clHintFollower: 'Les cibles synchronisées peuvent être mises en pause ici, pas modifiées ; les comptes se synchronisent depuis le leader et sont en lecture seule ici — gérez-les sur le leader. Pour partir : fogping --leave=keep (elles deviennent locales) ou --leave=stop (leur mesure s’arrête) ; la copie des comptes reste et devient celle de cet hôte.',
     colNode: 'Nœud', colVersion: 'Version', colSeen: 'Vu pour la dernière fois', colConfig: 'Configuration', upToDate: 'à jour', behind: 'en retard · révision {0}',
     revoked: 'révoqué', revoke: 'Révoquer', confirmRevoke: 'Révoquer le nœud « {0} » ?\nSon jeton est invalidé aussitôt ; il continue de mesurer avec la dernière configuration reçue.',
     clash_local: 'une cible locale porte ce nom ici', clash_synced: 'une autre cible synchronisée porte ce nom ici', clash_stopped: 'le nom appartient à une cible en pause ici', clash_deleted: 'le nom appartient à une cible supprimée ici',
@@ -994,6 +1053,7 @@ const DICT = {
     recordOnly: 'FOGPING enregistre les anomalies dans l’interface et son journal ; il n’envoie aucune notification. Pour les alertes, faites récupérer les données par Zabbix.',
   },
   ru: {
+    tabAccounts: 'Аккаунты', accMeTitle: 'Текущий аккаунт', accCurPassPh: 'Текущий пароль', accNewPassPh: 'Новый пароль (8+ симв.)', accSavePass: 'Сменить пароль', accPassSaved: 'Пароль обновлён. Другие сессии завершены.', accListTitle: 'Аккаунты', accLocalNote: 'Аккаунты хранятся в users.json в каталоге данных (только хэши паролей). В кластере главный — ведущий: его аккаунты синхронизируются на ведомых, поэтому управляйте аккаунтами на ведущем. Аккаунты только для чтения ничего менять не могут.', accColUser: 'Логин', accColRole: 'Роль', accColSource: 'Источник', accRoleAdmin: 'Админ', accRoleReadonly: 'Только чтение', accSrcCLI: 'CLI', accSrcLocal: 'Локальный файл', accUserPh: 'Логин', accPassPh: 'Пароль (8+ симв.)', accAddBtn: 'Добавить', accResetPass: 'Сбросить пароль', accResetPrompt: 'Новый пароль для {0} (8+ симв.):', accDelBtn: 'Удалить', accDelConfirm: 'Удалить аккаунт {0}?', accNone: 'Аккаунты ещё не настроены.', accCliNote: 'Пароли CLI-аккаунтов меняются в параметрах запуска.', accBootNote: 'Вход ещё не включён. Создайте первого администратора с localhost.', accSyncedNote: 'Этот хост — ведомый: аккаунты синхронизируются с ведущего ({0}) и здесь доступны только для чтения. Добавляйте, меняйте, удаляйте и сбрасывайте пароли на ведущем; изменения вступят в силу здесь при следующей синхронизации.', accSrcSynced: 'Синхронизировано с ведущего', clJoinWarn: 'При присоединении таблица аккаунтов ведущего полностью заменит аккаунты этого хоста: нынешние аккаунты будут перезаписаны, а аккаунты здесь станут только для чтения и будут управляться на ведущем. Всё равно присоединиться?',
     skip: 'К содержанию', search: 'Поиск', searchPh: 'Поиск целей, адресов, групп', language: 'Язык',
     run: 'Проверка идёт', runBad: 'Связь потеряна', runRefused: 'Доступ запрещён', navDash: 'Обзор', navTargets: 'Цели', navSites: 'Площадки', navAnom: 'Аномалии', navSettings: 'Настройки', logout: 'Выйти',
     sitesSum: 'Площадок: {0}', colSite: 'Площадка', colRole: 'Роль', colVer: 'Версия', colLastReport: 'Посл. отчёт', roleLeader: 'Ведущий', roleFollower: 'Ведомый', roleNone: 'Один',
@@ -1015,8 +1075,9 @@ const DICT = {
     cAddr: 'Адрес', cProto: 'Протокол', cProbe: 'Проверка', cGroup: 'Группа', cRule: 'Правила аномалий',
     probeEvery: 'каждые {0} с · {1}', rule: 'нет ответа в посл. раунде = недоступна; потери 3 раунда подряд = потери; p95 или джиттер на 3.5σ выше посл. 4 часов = джиттер',
     anomSum: 'Цели, сейчас в аномальном состоянии. FOGPING записывает, но не уведомляет.', anomNone: 'Все цели в норме.',
+    anomSearchPh: 'Поиск по цели, адресу, группе, статусу или событию', anomLoading: 'Загрузка событий аномалий…', anomCountSum: '{1} событий за {0} (включая восстановленные)', anomCapWarn: 'Показаны события первых {1} из {0} целей для стабильной работы браузера.', tipRange: 'p10–p90', tipUnreach: 'Недоступен (100% потерь)', colGroup: 'Группа',
     colTarget: 'Цель', colAddr: 'Адрес', colLoss: 'Потери', colBursts: 'Всплески', colName: 'Имя', colType: 'Протокол', colGroup: 'Группа', colInterval: 'Интервал',
-    tgtSum: 'Целей: {0}', tgtSumLocal: 'Целей: {0} (этот хост)', export: 'Экспорт', import: 'Импорт…', readOnly: 'Только чтение: запустите fogping с --edit, чтобы добавлять, менять или удалять цели.',
+    tgtSum: 'Целей: {0}', tgtSumLocal: 'Целей: {0} (этот хост)', export: 'Экспорт', import: 'Импорт…', readOnly: 'Только чтение: войдите как администратор, чтобы добавлять, менять или удалять цели. Если аккаунтов ещё нет, создайте первого администратора с этой машины (localhost).',
     phHost: 'хост или IP', phPort: 'порт', phName: 'имя (необяз.)', phGroup: 'группа (необяз.)', phPace: 'Темп', phIv: 'Интервал в секундах (заменяет темп)', phIvShort: 'интервал (с)',
     optional: ' (необяз.)', add: 'Добавить', save: 'Сохранить', cancel: 'Отмена', del: 'Удалить', fromPace: ' (темп)',
     confirmDel: 'Прекратить проверку «{0}»?\nИстория сохранится и продолжится, если цель с тем же именем добавить снова.',
@@ -1038,7 +1099,7 @@ const DICT = {
     clLeaveBtn: "Выйти из кластера", clSyncedKeep: "Оставить синхронизированные цели как локальные", clSyncedStop: "Остановить синхронизированные цели", confirmLeave: "Выйти из кластера? Хост снова станет одиночным.", clStopLead: "Перестать быть ведущим", confirmStopLead: "Перестать быть ведущим? Присоединённые узлы продолжат проверять последние полученные цели.", clLeftNote: "Готово. Попросите администратора ведущего отозвать узел «{0}».",
     clSetupHint: "Один. Сделайте этот хост ведущим здесь или присоединитесь к существующему ведущему по коду. Способ через командную строку — в docs/CLUSTER.md.", clMakeLeader: "Сделать этот хост ведущим", confirmLeader: "Сделать этот хост ведущим кластера? Он останется ведущим после перезапуска.", clJoinTitle: "Присоединиться к ведущему", phLeader: "Адрес ведущего, например https://leader:8518", phCode: "Код присоединения", phNode: "Имя этого хоста (необязательно)", clJoinBtn: "Присоединиться", codeWeb: "Или в веб-интерфейсе присоединяющегося хоста: Настройки → Кластер → Присоединиться к ведущему, с адресом этой страницы и кодом:",
     clHintLeader: 'Без регистрации кластер ограничен {0} узлами, включая ведущего. Присоединение узлом {1} будет отклонено; уже присоединившиеся не затронуты.',
-    clHintFollower: 'Синхронизированные цели здесь можно приостановить, но не изменить. Чтобы выйти: fogping --leave=keep (станут локальными) или --leave=stop (проверка прекратится).',
+    clHintFollower: 'Синхронизированные цели здесь можно приостановить, но не изменить; аккаунты синхронизируются с ведущего и здесь только для чтения — управляйте ими на ведущем. Чтобы выйти: fogping --leave=keep (станут локальными) или --leave=stop (проверка прекратится); копия аккаунтов останется и станет собственной для этого хоста.',
     colNode: 'Узел', colVersion: 'Версия', colSeen: 'Видели', colConfig: 'Конфигурация', upToDate: 'актуальна', behind: 'отстаёт · ревизия {0}',
     revoked: 'отозван', revoke: 'Отозвать', confirmRevoke: 'Отозвать узел «{0}»?\nЕго токен сразу станет недействителен; он продолжит проверку с посл. полученной конфигурацией.',
     clash_local: 'здесь есть локальная цель с этим именем', clash_synced: 'здесь есть другая синхронизированная цель с этим именем', clash_stopped: 'имя принадлежит цели на паузе здесь', clash_deleted: 'имя принадлежит удалённой цели здесь',
@@ -1327,19 +1388,7 @@ function drawChart(svg, m, uid, forceMax) {
     if (!sg.every(b => b.legacy)) s += `<polygon points="${band(1, 3)}" style="fill:var(--fog-inner)"></polygon>`;
     s += `<polyline points="${pts.map(([t, b]) => `${f(x(t))},${f(y(b.q[2]))}`).join(' ')}" style="fill:none;stroke:var(--signal);stroke-width:1.5;stroke-linejoin:round"></polyline>`;
   }
-  // event markers: dashed line and a label at the top; a label that would
-  // collide with the previous one is left out (the line stays)
-  let lastLabel = -1e9;
-  for (const e of evs.slice(-12)) {
-    const xx = x(e.start), col = e.kind === 'jitter' ? '--warn-text' : '--crit-text';
-    s += `<line x1="${f(xx)}" x2="${f(xx)}" y1="${top}" y2="${bot}" style="stroke:var(${col});stroke-width:1;stroke-dasharray:2 3"></line>`;
-    if (xx - lastLabel > 100) {
-      const lab = `${T('st_' + e.kind)} ${(m.to - m.from) > 86400 ? mmdd(e.start) + ' ' : ''}${hhmm(e.start)}`;
-      const left = xx - 4 > L + 90;
-      s += `<text x="${f(left ? xx - 4 : xx + 4)}" y="${top + 10}" text-anchor="${left ? 'end' : 'start'}" style="fill:var(${col});${mono};font-weight:600">${esc(lab)}</text>`;
-      lastLabel = xx;
-    }
-  }
+  // Anomaly events are shown on the dedicated Anomalies page instead of cluttering the chart.
   // loss strip: 8 px under the chart; loss never recolours the median
   s += `<rect x="${L}" y="177" width="${R - L}" height="8" style="fill:var(--surface-2)"></rect>`;
   for (const b of m.buckets) {
@@ -1357,9 +1406,77 @@ function drawChart(svg, m, uid, forceMax) {
     s += `<text x="${f(xx)}" y="205" text-anchor="middle" style="fill:var(--ink-muted);${mono}">${step >= 86400 ? mmdd(t) : hhmm(t)}</text>`;
   }
   s += `<text x="${R}" y="205" text-anchor="end" style="fill:var(--ink);${mono};font-weight:600">${span > 86400 ? mmdd(m.to) + ' ' : ''}${hhmm(m.to)}</text>`;
+  s += `<g class="xhair" style="display:none"><line class="xl" x1="0" x2="0" y1="${top}" y2="${bot}" style="stroke:var(--ink-muted);stroke-width:1;stroke-dasharray:2 2"></line><circle class="xd" cx="0" cy="0" r="3" style="fill:var(--signal);stroke:var(--surface);stroke-width:1.5"></circle></g>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = s;
+  svg._scrub = { m, L, R, top, bot, yMax, W, H };
+  bindChartScrub(svg);
   return evs;
+}
+
+function bindChartScrub(svg) {
+  if (svg._scrubBound) return;
+  svg._scrubBound = true;
+  let tip = null;
+  const hide = () => {
+    const g = svg.querySelector('.xhair');
+    if (g) g.style.display = 'none';
+    if (tip) { tip.remove(); tip = null; }
+  };
+  svg.addEventListener('mouseleave', hide);
+  svg.addEventListener('mousemove', ev => {
+    const sc = svg._scrub;
+    if (!sc || !sc.m || !sc.m.buckets.length) return hide();
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return hide();
+    const mx = (ev.clientX - rect.left) * (sc.W / rect.width);
+    if (mx < sc.L || mx > sc.R) return hide();
+    const tHover = sc.m.from + ((mx - sc.L) / (sc.R - sc.L)) * (sc.m.to - sc.m.from);
+    let best = null, bestD = Infinity;
+    for (const b of sc.m.buckets) {
+      const mid = (b.t0 + b.t1) / 2;
+      const d = Math.abs(mid - tHover);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+    if (!best) return hide();
+    const mid = (best.t0 + best.t1) / 2;
+    const xx = sc.L + ((mid - sc.m.from) / Math.max(1, sc.m.to - sc.m.from)) * (sc.R - sc.L);
+    const g = svg.querySelector('.xhair');
+    if (g) {
+      g.style.display = '';
+      const ln = g.querySelector('.xl');
+      ln.setAttribute('x1', xx.toFixed(1)); ln.setAttribute('x2', xx.toFixed(1));
+      const dot = g.querySelector('.xd');
+      if (best.q) {
+        const yy = sc.bot - (Math.min(best.q[2], sc.yMax) / sc.yMax) * (sc.bot - sc.top);
+        dot.style.display = ''; dot.setAttribute('cx', xx.toFixed(1)); dot.setAttribute('cy', yy.toFixed(1));
+      } else {
+        dot.style.display = 'none';
+      }
+    }
+    const host = svg.parentElement;
+    if (!host) return;
+    if (!tip) { tip = el('div', 'fp-tip'); host.append(tip); }
+    const span = sc.m.to - sc.m.from;
+    const ts = (span > 86400 ? mmdd(mid) + ' ' : '') + hhmm(mid);
+    const lines = [`<b>${esc(ts)}</b>`];
+    if (best.q) {
+      lines.push(`p50: ${esc(fmtMs(best.q[2]))}`);
+      lines.push(`${esc(T('tipRange'))}: ${esc(fmtMs(best.q[0]))} – ${esc(fmtMs(best.q[4]))}`);
+      lines.push(`${esc(T('lgLoss'))}: ${esc(fmtPct(best.loss || 0))}`);
+    } else {
+      lines.push(esc(T('tipUnreach')));
+    }
+    tip.innerHTML = lines.join('<br>');
+    const px = ev.clientX - rect.left + svg.offsetLeft;
+    const py = Math.max(8, ev.clientY - rect.top + svg.offsetTop - tip.offsetHeight - 10);
+    tip.style.top = py + 'px';
+    if (px + tip.offsetWidth + 16 > host.clientWidth) {
+      tip.style.left = Math.max(4, px - tip.offsetWidth - 12) + 'px';
+    } else {
+      tip.style.left = (px + 12) + 'px';
+    }
+  });
 }
 
 // ---- dashboard -------------------------------------------------------------------
@@ -1578,23 +1695,7 @@ function openPop(p) {
   topBox.append(acts);
   const hole = el('div', 'hole');
   const bottom = el('div', 'bottom');
-  const evBox = el('div', 'ev'); evBox.append(el('h3', '', T('events')));
-  const evs = (p.events || []).slice().reverse();
-  if (!evs.length) evBox.append(el('p', 'hint', T('noEvents')));
-  else {
-    const tb = el('table', 't'), th = el('thead'), hr = el('tr'), body = el('tbody');
-    ['colStart', 'colStatus', 'colWhat', 'colDur'].forEach(k => hr.append(el('th', '', T(k))));
-    th.append(hr); tb.append(th, body);
-    evs.slice(0, 6).forEach(e => {
-      const tr = el('tr'), sc = el('td');
-      sc.append(statusBadge(e.kind));
-      tr.append(el('td', 'mono', (long ? mmdd(e.start) + ' ' : '') + hhmm(e.start)), sc,
-                el('td', '', eventText(e)), el('td', 'mono', e.ongoing ? T('ongoing') : fmtDur(e.end - e.start)));
-      body.append(tr);
-    });
-    evBox.append(tb);
-  }
-  const cfgBox = el('div', 'cfg'); cfgBox.append(el('h3', '', T('config')));
+  const cfgBox = el('div', 'cfg'); cfgBox.style.gridColumn = '1 / -1'; cfgBox.append(el('h3', '', T('config')));
   const dl = el('dl', 'kv');
   const kv = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
   kv(T('cAddr'), it.addr || '–');
@@ -1603,7 +1704,7 @@ function openPop(p) {
   kv(T('cGroup'), it.group || '–');
   kv(T('cRule'), T('rule'));
   cfgBox.append(dl);
-  bottom.append(evBox, cfgBox);
+  bottom.append(cfgBox);
   pop.append(topBox, hole, bottom);
   p.wrap.append(pop); p.pop = pop; p.wrap.classList.add('open');
   hole.style.height = p.fp.offsetHeight + 'px';
@@ -1635,21 +1736,95 @@ async function loadDetail(name, site, dk) {
 }
 
 // ---- anomalies ---------------------------------------------------------------------
+const ANOM_MAX_TARGETS = 80;
+let anomLoadingKey = '';
+async function ensureAnomSeries(targets, rng) {
+  const site = currentSite;
+  const key = `${site}|${rng}|${targets.length}`;
+  const missing = targets.filter(t => {
+    const c = series.get(`${site}|${t.name}|${rng}`);
+    return !c || Date.now() - c.at >= 55000;
+  });
+  if (!missing.length || anomLoadingKey === key) return;
+  anomLoadingKey = key;
+  const mins = RANGES[rng] || 240;
+  const nq = site > 0 ? `&node=${site}` : '';
+  let idx = 0;
+  const workers = Array.from({ length: Math.min(4, missing.length) }, async () => {
+    while (idx < missing.length) {
+      const t = missing[idx++];
+      if (currentSite !== site) return;
+      try {
+        const raw = await getJSON(`/api/series?target=${encodeURIComponent(t.name)}&minutes=${mins}${nq}`);
+        series.set(`${site}|${t.name}|${rng}`, { at: Date.now(), model: buildModel(raw, mins) });
+      } catch (e) {
+        series.set(`${site}|${t.name}|${rng}`, { at: Date.now(), error: e.message });
+      }
+    }
+  });
+  await Promise.all(workers);
+  if (anomLoadingKey === key) anomLoadingKey = '';
+  if (route === 'anom') renderAnom();
+}
 function renderAnom() {
   const all = summary.targets || [];
-  const rows = $('anomRows'); rows.replaceChildren();
-  const bad = all.filter(t => BAD.includes(t.status) && matches(t));
-  bad.forEach(t => {
-    const tr = el('tr', 'click'), sc = el('td');
-    sc.append(statusBadge(t.status, t));
-    tr.append(el('td', '', t.name), sc, el('td', 'mono', t.addr), el('td', 'mono', fmtMs(t.p50)), el('td', 'mono', fmtMs(t.p95)),
-              el('td', 'mono', fmtPct(t.loss_pct)), el('td', 'mono', String(t.bursts || 0)));
-    tr.addEventListener('click', () => { setQuery(t.name); location.hash = '#/'; });
-    rows.append(tr);
-  });
-  $('anomEmpty').hidden = bad.length > 0;
   const n = all.filter(t => BAD.includes(t.status)).length;
   $('anomCount').hidden = !n; $('anomCount').textContent = n;
+  const rSel = $('anomRange');
+  if (rSel && !rSel._bound) {
+    rSel._bound = true; rSel.value = range;
+    rSel.onchange = () => renderAnom();
+  }
+  const qIn = $('anomQuery');
+  if (qIn && !qIn._bound) {
+    qIn._bound = true;
+    qIn.oninput = () => renderAnom();
+  }
+  const rng = (rSel && rSel.value) || range;
+  const kw = ((qIn && qIn.value) || query || '').trim().toLowerCase();
+  const scoped = all.slice(0, ANOM_MAX_TARGETS);
+  const capWarn = $('anomCapWarn');
+  if (capWarn) {
+    capWarn.hidden = all.length <= ANOM_MAX_TARGETS;
+    if (!capWarn.hidden) capWarn.textContent = T('anomCapWarn', all.length, ANOM_MAX_TARGETS);
+  }
+  if (route === 'anom' && scoped.length) ensureAnomSeries(scoped, rng);
+
+  const rows = $('anomRows'); rows.replaceChildren();
+  const events = [];
+  let pending = 0;
+  for (const t of scoped) {
+    const c = series.get(`${currentSite}|${t.name}|${rng}`);
+    if (!c) { pending++; continue; }
+    if (c.error || !c.model) continue;
+    for (const e of detectEvents(c.model)) {
+      const what = eventText(e);
+      if (kw) {
+        const hay = [t.name, t.addr, t.group, t.type, T('st_' + e.kind), what].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(kw)) continue;
+      }
+      events.push({ t, e, what });
+    }
+  }
+  events.sort((a, b) => b.e.start - a.e.start);
+  const long = (RANGES[rng] || 240) > 1440;
+  for (const { t, e, what } of events) {
+    const tr = el('tr', 'click'), sc = el('td');
+    sc.append(statusBadge(e.kind));
+    tr.append(
+      el('td', 'mono', (long ? mmdd(e.start) + ' ' : '') + hhmm(e.start)),
+      el('td', '', t.name),
+      el('td', '', t.group || '–'),
+      sc,
+      el('td', '', what),
+      el('td', 'mono', e.ongoing ? T('ongoing') : fmtDur(e.end - e.start))
+    );
+    tr.addEventListener('click', () => { setQuery(t.name); location.hash = '#/'; });
+    rows.append(tr);
+  }
+  const sumEl = $('anomSumText');
+  if (sumEl) sumEl.textContent = pending ? T('anomLoading') : T('anomCountSum', rng, events.length);
+  $('anomEmpty').hidden = events.length > 0 || pending > 0;
 }
 
 // ---- targets -------------------------------------------------------------------------
@@ -1865,9 +2040,116 @@ function renderSettings() {
   if (info.retention_days) kv(T('sRetention'), T('days', info.retention_days));
   if (info.hot_days) kv(T('sRaw'), T('days', info.hot_days));
   if (info.editable !== undefined) kv(T('sEditable'), info.editable ? T('yes') : T('no'));
+  renderAccounts();
   renderRegistration();
   renderCluster();
 }
+
+let accList = [];
+let accLoaded = false;
+async function loadAccounts() {
+  if (info.role !== 'admin') { accList = []; accLoaded = true; return; }
+  try {
+    const d = await getJSON('/api/users');
+    accList = Array.isArray(d && d.users) ? d.users : [];
+  } catch (e) { accList = []; }
+  accLoaded = true;
+}
+function renderAccounts() {
+  const dl = $('accMeInfo'); if (!dl) return;
+  dl.replaceChildren();
+  const kv = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
+  if (info.auth_required) {
+    kv(T('accColUser'), info.user || '–');
+    kv(T('accColRole'), info.role === 'readonly' ? T('accRoleReadonly') : T('accRoleAdmin'));
+    kv(T('accColSource'), info.user_source === 'cli' ? T('accSrcCLI') : info.user_source === 'synced' ? T('accSrcSynced') : T('accSrcLocal'));
+    if (info.user_source === 'cli') kv('', T('accCliNote'));
+    if (info.managed_on_leader) kv('', T('accSyncedNote', info.leader || ''));
+  } else {
+    kv(T('accColUser'), T('accNone'));
+  }
+  $('myPassForm').hidden = !(info.auth_required && info.user_source === 'local' && !info.managed_on_leader);
+  const isAdmin = info.role === 'admin';
+  $('accAdminCard').hidden = !isAdmin;
+  if (!isAdmin) return;
+  $('accHint').textContent = info.managed_on_leader ? T('accSyncedNote', info.leader || '') : info.auth_required ? T('accLocalNote') : T('accBootNote');
+  // On a follower the account table is the leader's replica: show it, but
+  // every control that would change it is disabled, with the note above
+  // saying where accounts are managed instead.
+  $('accAddForm').querySelectorAll('input,select,button').forEach(e => { e.disabled = !!info.managed_on_leader; });
+  if (!info.auth_required) $('accRole').value = 'admin';
+  if (!accLoaded) { loadAccounts().then(renderAccounts); return; }
+  const tb = $('accBody'); tb.replaceChildren();
+  for (const u of accList) {
+    const tr = document.createElement('tr');
+    tr.append(el('td', 'mono', u.username));
+    const tdRole = document.createElement('td');
+    if (u.source === 'local') {
+      const sel = document.createElement('select');
+      sel.className = 'field'; sel.style.width = '120px';
+      const o1 = new Option(T('accRoleAdmin'), 'admin');
+      const o2 = new Option(T('accRoleReadonly'), 'readonly');
+      sel.append(o1, o2); sel.value = u.role;
+      sel.onchange = async () => {
+        $('accErr').textContent = '';
+        try {
+          await putJSON('/api/users/' + u.id, { role: sel.value });
+          await loadAccounts(); renderAccounts();
+        } catch (e) { $('accErr').textContent = e.message; sel.value = u.role; }
+      };
+      tdRole.append(sel);
+    } else {
+      tdRole.textContent = u.role === 'readonly' ? T('accRoleReadonly') : T('accRoleAdmin');
+    }
+    tr.append(tdRole);
+    tr.append(el('td', '', u.source === 'cli' ? T('accSrcCLI') : u.source === 'synced' ? T('accSrcSynced') : T('accSrcLocal')));
+    const tdAct = document.createElement('td');
+    if (u.source === 'local') {
+      const bReset = el('button', 'btn', T('accResetPass')); bReset.type = 'button';
+      bReset.onclick = async () => {
+        const pw = prompt(T('accResetPrompt', u.username));
+        if (!pw) return;
+        $('accErr').textContent = '';
+        try {
+          await putJSON('/api/users/' + u.id, { password: pw });
+          await loadAccounts(); renderAccounts();
+        } catch (e) { $('accErr').textContent = e.message; }
+      };
+      const bDel = el('button', 'btn danger', T('accDelBtn')); bDel.type = 'button'; bDel.style.marginLeft = '6px';
+      if (u.username === info.user) bDel.disabled = true;
+      bDel.onclick = async () => {
+        if (!confirm(T('accDelConfirm', u.username))) return;
+        $('accErr').textContent = '';
+        try {
+          await delJSON('/api/users/' + u.id);
+          await loadAccounts(); renderAccounts();
+        } catch (e) { $('accErr').textContent = e.message; }
+      };
+      tdAct.append(bReset, bDel);
+    }
+    tr.append(tdAct);
+    tb.append(tr);
+  }
+}
+$('myPassForm').onsubmit = async ev => {
+  ev.preventDefault();
+  $('myPassErr').textContent = ''; $('myPassOk').hidden = true;
+  try {
+    await postJSON('/api/me/password', { current_password: $('myCurPass').value, new_password: $('myNewPass').value });
+    $('myCurPass').value = ''; $('myNewPass').value = '';
+    $('myPassOk').textContent = T('accPassSaved'); $('myPassOk').hidden = false;
+  } catch (e) { $('myPassErr').textContent = e.message; }
+};
+$('accAddForm').onsubmit = async ev => {
+  ev.preventDefault();
+  $('accErr').textContent = '';
+  try {
+    await postJSON('/api/users', { username: $('accUser').value.trim(), password: $('accPass').value, role: $('accRole').value });
+    $('accUser').value = ''; $('accPass').value = '';
+    if (!info.auth_required) { location.href = '/login'; return; }
+    await loadAccounts(); renderAccounts();
+  } catch (e) { $('accErr').textContent = e.message; }
+};
 function renderRegistration() {
   const dl = $('regInfo'); dl.replaceChildren();
   const kv = (k, v, cls) => dl.append(el('dt', '', k), el('dd', cls || '', v));
@@ -2041,11 +2323,14 @@ $('clLeaderBtn').addEventListener('click', async () => {
 });
 $('clJoinForm').addEventListener('submit', async e => {
   e.preventDefault();
+  if (!confirm(T('clJoinWarn'))) return;
   $('clSetupErr').textContent = '';
   try {
     await sendJSON('POST', '/api/cluster/follow', { leader: $('jLeader').value.trim(), code: $('jCode').value.trim(), node_name: $('jName').value.trim() });
     $('jCode').value = '';
-    await loadCluster(); renderCluster();
+    try { info = await getJSON('/api/version'); } catch (err) {}
+    accLoaded = false;
+    await loadCluster(); renderCluster(); renderAccounts();
   } catch (err) { $('clSetupErr').textContent = err.message; }
 });
 $('clLeaveBtn').addEventListener('click', async () => {
@@ -2055,7 +2340,9 @@ $('clLeaveBtn').addEventListener('click', async () => {
     const r = await sendJSON('POST', '/api/cluster/leave', { synced: $('clSynced').value });
     $('clLeftNote').textContent = T('clLeftNote', r.node_name || '');
     $('clLeftNote').hidden = false;
-    await loadCluster(); renderCluster(); refresh(true);
+    try { info = await getJSON('/api/version'); } catch (err) {}
+    accLoaded = false;
+    await loadCluster(); renderCluster(); renderAccounts(); refresh(true);
   } catch (err) { $('clLeaveErr').textContent = err.message; }
 });
 $('clStopLeadBtn').addEventListener('click', async () => {
@@ -2082,7 +2369,7 @@ $('lang2').addEventListener('change', () => setLang($('lang2').value));
 
 // ---- routing, search, refresh -------------------------------------------------------
 const ROUTES = { '': 'dash', 'targets': 'targets', 'sites': 'sites', 'anomalies': 'anom', 'settings': 'settings' };
-const SET_TABS = ['general', 'cluster', 'registration', 'branding'];
+const SET_TABS = ['general', 'accounts', 'cluster', 'registration', 'branding'];
 let route = 'dash', setTab = 'general';
 function applyRoute() {
   const [page, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');

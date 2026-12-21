@@ -94,7 +94,7 @@ func newClusterHarness(t *testing.T) *clusterHarness {
 	t.Cleanup(func() { loginFailDelay = old })
 	h := &clusterHarness{leader: newTestStore(t), followerDir: t.TempDir(), reg: loadRegistration(t.TempDir(), testLicenseKeys)}
 	h.leaderRun = NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, h.leader, NewDetector(h.leader))
-	cfg := &Config{Editable: true, Cluster: newLeader(), Reg: h.reg}
+	cfg := &Config{LocalOnly: true, Cluster: newLeader(), Reg: h.reg}
 	h.srv = httptest.NewServer(newMux(cfg, h.leader, h.leaderRun, nil))
 	t.Cleanup(h.srv.Close)
 	return h
@@ -258,7 +258,7 @@ func TestJoinCodeLimits(t *testing.T) {
 func TestLeaderRoutesNeedALeader(t *testing.T) {
 	s := newTestStore(t)
 	run := NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
-	h := newMux(&Config{Editable: true}, s, run, nil)
+	h := newMux(&Config{LocalOnly: true}, s, run, nil)
 	for _, c := range [][2]string{{"POST", "/api/cluster/join-codes"}, {"POST", "/api/cluster/join"}, {"GET", "/api/cluster/config"}, {"DELETE", "/api/cluster/nodes/1"}} {
 		w := apiCall(h, c[0], c[1], `{}`, "", "")
 		if w.Code != 404 || !strings.Contains(w.Body.String(), "--leader") {
@@ -269,7 +269,7 @@ func TestLeaderRoutesNeedALeader(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"standalone"`) {
 		t.Errorf("GET /api/cluster: %d %s", w.Code, w.Body)
 	}
-	fol := newMux(&Config{Editable: true, Cluster: newFollower(clusterFile{Leader: "http://l.example:8518"})}, s, run, nil)
+	fol := newMux(&Config{LocalOnly: true, Cluster: newFollower(clusterFile{Leader: "http://l.example:8518"})}, s, run, nil)
 	if w := apiCall(fol, "POST", "/api/cluster/join-codes", `{}`, "", ""); w.Code != 404 {
 		t.Errorf("join code on a follower: %d", w.Code)
 	}
@@ -569,7 +569,7 @@ func TestFollowerWritesRespectOrigin(t *testing.T) {
 	run := NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
 	run.Reload()
 	fol := newFollower(clusterFile{Leader: "http://l.example:8518", Token: "t"})
-	h := newMux(&Config{Editable: true, Cluster: fol}, s, run, nil)
+	h := newMux(&Config{LocalOnly: true, Cluster: fol}, s, run, nil)
 	_, _, _, sid := originOf(t, s, "synced")
 	body := `{"name":"synced","type":"tcp","host":"127.0.0.9","port":1}`
 	if w := apiCall(h, "PUT", "/api/targets/"+itoa64(sid), body, "", ""); w.Code != 409 || !strings.Contains(w.Body.String(), "local target") {

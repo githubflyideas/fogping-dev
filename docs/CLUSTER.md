@@ -16,16 +16,21 @@ The coupling is loose on purpose:
   follower's own database stays the original.
 - Every follower probes every target of the leader. There is no assignment of
   targets to nodes; a follower that should not probe one stops it locally.
+- Web accounts are the leader's: they sync to the followers with the targets,
+  so the same people sign in everywhere, and accounts are managed in one
+  place — on the leader (see [Accounts](#accounts)).
 
 ## From the web UI
 
-With `--edit`, a standalone host's **Settings → Cluster** offers both steps:
+Signed in as an admin, a standalone host's **Settings → Cluster** offers both steps:
 
 - **Make this host the leader.** It leads at once and at every later start
   (fogping writes a `cluster-leader` file in the data directory; delete it to
   stop leading).
 - **Join an existing leader**: the leader's address, a join code made on the
   leader, and optionally a name. The host follows at once, as `--join` would.
+  The page warns first: joining replaces this host's whole account table with
+  the leader's (see [Accounts](#accounts)).
 
 - **Leave the cluster** (follower): keep the synced targets as local ones, or
   stop them. Ask the leader's admin to revoke the node afterwards.
@@ -38,11 +43,12 @@ The command-line way below does the same.
 ## Starting a leader
 
 ```sh
-./fogping --leader --edit user=admin passwd-file=/etc/fogping.pw
+./fogping --leader user=admin passwd-file=/etc/fogping.pw
 ```
 
-The leader is an ordinary fogping that also answers followers. `--edit` is
-needed to make join codes and to revoke nodes, as it is to change targets.
+The leader is an ordinary fogping that also answers followers. An admin
+account is what makes join codes, revokes nodes, changes targets and manages
+the cluster's accounts.
 
 ### Making a join code
 
@@ -86,9 +92,16 @@ FOGPING_JOIN_CODE='q7v3…' ./fogping --join=https://leader.example.com:8518 --n
 - A host follows one leader. Joining a second one is refused until the host
   leaves the first.
 
-Use `https://` for a leader across networks you do not control: the node token
-and the targets travel in each request. Followers never follow redirects, so a
-token is never sent to a host other than the one in `cluster.json`.
+Use `https://` for a leader across networks you do not control: the node token,
+the targets and the account password hashes travel in each request.
+Followers never follow redirects, so a token is never sent to a host other
+than the one in `cluster.json`.
+
+**Joining replaces this host's accounts.** At the first sync the leader's
+account table overwrites whatever web accounts this host had, whole — there
+is no merge. The web UI warns before joining; the command line logs it. If
+this host's accounts matter, note them down (or copy `data/users.json`)
+before joining, and make sure the leader has the accounts people need.
 
 ## Synchronisation
 
@@ -114,6 +127,57 @@ instead of starting their history again.
 
 The leader's own `synced` targets, if it ever had any, are not passed on: a
 leader serves only its local targets.
+
+## Accounts
+
+Web accounts (**Settings → Accounts**, stored in `data/users.json`) belong to
+the cluster, not to each host:
+
+- **The leader is the only authority.** Its `users.json` is the one table
+  that is written. Account changes — add, role, password reset, delete, and
+  changing your own password — are made on the leader, signed in as an
+  admin there.
+- **Followers hold a read-only replica.** The same configuration pull that
+  brings the targets brings the leader's whole account table, with a version
+  number that rises on every account change. The follower replaces its table
+  whole — never a merge — and stores it as its `users.json`, marked synced.
+  The same people then sign in on every node, admin or read-only as the
+  leader has them, including while the leader is unreachable.
+- **On a follower, account management is disabled.** The Accounts page shows
+  the synced accounts with the controls disabled and a note naming the
+  leader; the API refuses account changes with `403` and the same pointer.
+  There is no first-admin bootstrap on a follower either.
+- **Password hashes sync.** A follower must be able to sign people in while
+  the leader is away, so the hashes (PBKDF2-HMAC-SHA256, never the
+  passwords) travel in the pull and sit in every follower's `users.json`
+  (mode 0600). Anyone who can read a follower's data directory, or hold a
+  node token, has the hashes and can crack weak passwords offline at their
+  leisure. Use strong passwords for cluster accounts, `https://` for the
+  leader address, and treat every node's data directory as sensitive.
+- **Command-line accounts do not sync.** `user=`/`passwd=` on a follower is
+  that host's own admin login, untouched by sync — a good emergency login.
+  It also shadows a synced account of the same name on that host. The
+  leader's command-line accounts likewise stay on the leader: for people to
+  sign in on followers, make them web accounts on the leader.
+- **Sessions stay local.** Each host issues its own session cookies. When
+  the leader changes a password or deletes an account, that person's
+  sessions on a follower end at their next request *after the change has
+  synced down* — up to a minute later, or longer while the leader is
+  unreachable. Role changes likewise apply at the next sync. Plan for that
+  window when removing someone: change it on the leader, and revoke the
+  node or change its command-line login too if it cannot wait.
+- **Leaving keeps the accounts.** A follower that leaves (web UI or
+  `--leave=keep|stop`) keeps its replica as its own independent table:
+  people keep signing in, and accounts can be managed there again. The
+  leader's later changes no longer reach it.
+- **Promotion continues the version.** A former follower made leader (leave,
+  then **Make this host the leader**, or start it with `--leader`) leads with
+  the table it has; the version number carries on from the leader's, so its
+  followers can tell new from old. Nothing is reset.
+- **Rejoining overwrites.** A host that joins a leader again — the same one
+  or a different one — has its account table replaced whole by that
+  leader's at the first sync, whatever it had made on its own meanwhile.
+  The web UI warns before joining.
 
 ## Reporting results to the leader
 
@@ -153,7 +217,7 @@ shared axis. fogping still never alerts: site status is display only.
 
 ## Local targets on a follower
 
-A follower with `--edit` can add its own targets. They are marked `local`, and
+A follower's admin can add its own targets. They are marked `local`, and
 synchronisation never reads, changes or removes them. They are probed and
 charted like any other.
 
@@ -209,7 +273,9 @@ revoking a node makes room for another.
 ```
 
 Both remove `cluster.json` and exit. The leader is not told: ask its admin to
-revoke the node. Run them while the follower's service is stopped.
+revoke the node. Run them while the follower's service is stopped. Either
+way the synced accounts stay and become this host's own table (see
+[Accounts](#accounts)).
 
 ## Security summary
 
@@ -219,6 +285,7 @@ revoke the node. Run them while the follower's service is stopped.
 | Node token | Follower `cluster.json` | 256 random bits; file mode 0600 |
 | Node token | Leader database | SHA-256 only |
 | Wrong codes and tokens | Leader | Throttled per address; join, config and report throttles are separate |
+| Account password hashes | Every node's `users.json` (0600); in the config pull | PBKDF2-HMAC-SHA256 only, never passwords; weak passwords are crackable from any node — use strong ones |
 | Requests | Network | Use `https://` across untrusted networks; redirects are never followed |
 
 ## API
@@ -229,11 +296,11 @@ The routes are in [API.md](API.md#clusters) and
 | Method | Path | Who |
 |---|---|---|
 | GET | /api/cluster | Anyone signed in: this host's role and status |
-| POST | /api/cluster/join-codes | Leader, signed in, `--edit` |
-| DELETE | /api/cluster/nodes/{id} | Leader, signed in, `--edit` |
+| POST | /api/cluster/join-codes | Leader, signed in as admin |
+| DELETE | /api/cluster/nodes/{id} | Leader, signed in as admin |
 | POST | /api/cluster/join | Follower, with a join code |
 | GET | /api/cluster/config | Follower, with its node token |
 | POST | /api/cluster/report | Follower, with its node token |
 | GET | /api/sites | Anyone signed in: this host plus reporting followers |
-| POST | /api/targets/{id}/stop | Follower, signed in, `--edit` |
-| POST | /api/targets/{id}/resume | Follower, signed in, `--edit` |
+| POST | /api/targets/{id}/stop | Follower, signed in as admin |
+| POST | /api/targets/{id}/resume | Follower, signed in as admin |

@@ -25,7 +25,7 @@ unlock.
 
 A key is one line of text starting `FPK1.`. Either:
 
-- in the web interface (with `--edit`): **Settings → Registration** tab, paste the
+- in the web interface, signed in as an admin: **Settings → Registration** tab, paste the
   key, **Register**; or
 - put it in `fogping.license` in the data directory and restart.
 
@@ -54,12 +54,12 @@ is registered to.
 | Method | Path | |
 |---|---|---|
 | GET | /api/registration | State: `registered`, `licensee`, `nodes`, `expires`, `node_limit`, and `problem` when the key file cannot be used |
-| PUT | /api/registration | Install a key: `{"key": "FPK1.…"}` (`--edit`) |
-| DELETE | /api/registration | Remove it (`--edit`) |
+| PUT | /api/registration | Install a key: `{"key": "FPK1.…"}` (admin) |
+| DELETE | /api/registration | Remove it (admin) |
 | GET | /api/branding | The header and footer, and the logo's tag; empty while not registered |
-| PUT | /api/branding | Set the header and footer: `{"header": "…", "footer": "…"}` (`--edit`, registered) |
+| PUT | /api/branding | Set the header and footer: `{"header": "…", "footer": "…"}` (admin, registered) |
 | GET | /api/branding/logo | The custom logo image; 404 when none or not registered |
-| PUT | /api/branding/logo | Set it: the image as the body, PNG, JPEG or GIF, at most 256 KB (`--edit`, registered) |
-| DELETE | /api/branding/logo | Remove it (`--edit`) |
+| PUT | /api/branding/logo | Set it: the image as the body, PNG, JPEG or GIF, at most 256 KB (admin, registered) |
+| DELETE | /api/branding/logo | Remove it (admin) |
 
 Details: [API.md](API.md), [openapi.yaml](openapi.yaml).

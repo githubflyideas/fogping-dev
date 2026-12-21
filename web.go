@@ -31,49 +31,61 @@ var loginFailDelay = time.Second
 
 // sessions: in-memory, so a restart logs everyone out — acceptable and simple
 // for a single-binary tool. Auth exists only when users are passed on the CLI.
+type sessionEntry struct {
+	user   string
+	role   string
+	source string
+	// pwHash is the account's password hash when the session was issued
+	// (local and synced accounts). sessionOf compares it on every
+	// request, so a password change — here, or on the cluster leader
+	// and synced down — ends the session at its next request.
+	pwHash string
+	exp    time.Time
+}
+
 type sessions struct {
 	mu sync.Mutex
-	m  map[string]time.Time
+	m  map[string]sessionEntry
 }
 
 // maxSessions bounds the table: a script that signs in again and again without
 // signing out cannot grow it past this.
 const maxSessions = 1024
 
-func (s *sessions) issue() string {
+func (s *sessions) issue(user, role, source, pwHash string) string {
 	b := make([]byte, 16)
 	rand.Read(b)
 	tok := hex.EncodeToString(b)
 	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for k, exp := range s.m { // drop the dead ones while here
-		if now.After(exp) {
+	for k, ent := range s.m { // drop the dead ones while here
+		if now.After(ent.exp) {
 			delete(s.m, k)
 		}
 	}
 	for len(s.m) >= maxSessions { // still full: the one nearest its end goes
 		oldK, oldT := "", time.Time{}
-		for k, exp := range s.m {
-			if oldK == "" || exp.Before(oldT) {
-				oldK, oldT = k, exp
+		for k, ent := range s.m {
+			if oldK == "" || ent.exp.Before(oldT) {
+				oldK, oldT = k, ent.exp
 			}
 		}
 		delete(s.m, oldK)
 	}
-	s.m[tok] = now.Add(7 * 24 * time.Hour)
+	s.m[tok] = sessionEntry{user: user, role: role, source: source, pwHash: pwHash, exp: now.Add(7 * 24 * time.Hour)}
 	return tok
 }
 
-func (s *sessions) valid(tok string) bool {
+func (s *sessions) get(tok string) (sessionEntry, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	exp, ok := s.m[tok]
-	if !ok || time.Now().After(exp) {
+	ent, ok := s.m[tok]
+	if !ok || time.Now().After(ent.exp) {
 		delete(s.m, tok)
-		return false
+		return sessionEntry{}, false
 	}
-	return true
+	return ent, true
 }
 
 // revoke ends a session server-side, so a copied cookie stops working at logout
@@ -81,6 +93,31 @@ func (s *sessions) valid(tok string) bool {
 func (s *sessions) revoke(tok string) {
 	s.mu.Lock()
 	delete(s.m, tok)
+	s.mu.Unlock()
+}
+
+// updatePwHash rebinds one session to a new password hash: the session
+// that just changed its own password stays signed in, the others do not.
+func (s *sessions) updatePwHash(tok, pwHash string) {
+	s.mu.Lock()
+	if ent, ok := s.m[tok]; ok {
+		ent.pwHash = pwHash
+		s.m[tok] = ent
+	}
+	s.mu.Unlock()
+}
+
+func (s *sessions) revokeUser(user string) {
+	s.revokeUserExcept(user, "")
+}
+
+func (s *sessions) revokeUserExcept(user, keepTok string) {
+	s.mu.Lock()
+	for k, ent := range s.m {
+		if ent.user == user && k != keepTok {
+			delete(s.m, k)
+		}
+	}
 	s.mu.Unlock()
 }
 
@@ -103,12 +140,13 @@ func newWebServer(cfg *Config, store *Store, run *Runner, users map[string]strin
 // area of the API registers its own, so no single function grows past a
 // screenful.
 type webApp struct {
-	cfg      *Config
-	store    *Store
-	run      *Runner
-	users    map[string]string
-	sess     *sessions
-	throttle *loginThrottle
+	cfg       *Config
+	store     *Store
+	run       *Runner
+	users     map[string]string
+	userStore *UserStore
+	sess      *sessions
+	throttle  *loginThrottle
 	// join, config and report throttles are kept separate so unauthenticated
 	// join guesses cannot lock out legitimate followers polling for config,
 	// and a broken report sender cannot lock out either of the others.
@@ -125,12 +163,17 @@ func newMux(cfg *Config, store *Store, run *Runner, users map[string]string) htt
 // buildMux is newMux without the outer wrappers, so tests can ask the router
 // which pattern serves a request.
 func buildMux(cfg *Config, store *Store, run *Runner, users map[string]string) *http.ServeMux {
-	a := &webApp{cfg: cfg, store: store, run: run, users: users,
-		sess: &sessions{m: map[string]time.Time{}}, throttle: newLoginThrottle(),
+	us := cfg.Users
+	if us == nil {
+		us = newMemoryUserStore()
+	}
+	a := &webApp{cfg: cfg, store: store, run: run, users: users, userStore: us,
+		sess: &sessions{m: map[string]sessionEntry{}}, throttle: newLoginThrottle(),
 		joinThrottle: newLoginThrottle(), configThrottle: newLoginThrottle(), reportThrottle: newLoginThrottle(), reportRate: newNodeRate()}
 	mux := http.NewServeMux()
 	a.registerPages(mux)
 	a.registerAuth(mux)
+	a.registerUsers(mux)
 	a.registerInfo(mux)
 	a.registerTargets(mux)
 	mux.HandleFunc("GET /api/series", a.guard(a.handleSeries))
@@ -143,17 +186,52 @@ func buildMux(cfg *Config, store *Store, run *Runner, users map[string]string) *
 	return mux
 }
 
-func (a *webApp) authed(r *http.Request) bool {
-	if len(a.users) == 0 {
-		return true
+func (a *webApp) authRequired() bool {
+	return len(a.users) > 0 || a.userStore.HasUsers()
+}
+
+func (a *webApp) canEdit() bool {
+	return canEdit(a.authRequired(), a.cfg.LocalOnly)
+}
+
+func (a *webApp) sessionOf(r *http.Request) (sessionEntry, bool) {
+	if !a.authRequired() {
+		return sessionEntry{role: roleAdmin}, true
 	}
 	c, err := r.Cookie("fogping_session")
-	return err == nil && a.sess.valid(c.Value)
+	if err != nil {
+		return sessionEntry{}, false
+	}
+	ent, ok := a.sess.get(c.Value)
+	if !ok {
+		return sessionEntry{}, false
+	}
+	if ent.source == userSourceLocal || ent.source == userSourceSynced {
+		u, exists := a.userStore.Get(ent.user)
+		if !exists || (ent.pwHash != "" && ent.pwHash != u.PasswordHash) {
+			// Deleted, or the password changed (on the leader, for a
+			// synced account, once the change has synced down).
+			a.sess.revoke(c.Value)
+			return sessionEntry{}, false
+		}
+		ent.role = u.Role
+		if a.userStore.IsSynced() {
+			ent.source = userSourceSynced
+		} else if ent.source == userSourceSynced {
+			ent.source = userSourceLocal
+		}
+	}
+	return ent, true
+}
+
+func (a *webApp) authed(r *http.Request) bool {
+	_, ok := a.sessionOf(r)
+	return ok
 }
 
 func (a *webApp) guard(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if len(a.users) == 0 && !a.hostOK(r.Host) {
+		if !a.authRequired() && !a.hostOK(r.Host) {
 			// No login: a DNS-rebinding page must not read either.
 			jsonErr(w, http.StatusForbidden, hostRefusal(r.Host))
 			return
@@ -242,23 +320,56 @@ func (a *webApp) handleLogin(w http.ResponseWriter, r *http.Request) {
 			jsonErr(w, http.StatusRequestEntityTooLarge, "request body is too large")
 			return
 		}
-		// Anything else unreadable falls through as an empty login and fails
-		// like a wrong password, so the throttle counts it.
+		// Anything else unreadable fails like a wrong password, so the
+		// throttle counts it. It carries no usable credentials, so it does
+		// not pay the PBKDF2 cost a real guess pays: that cost exists to
+		// hide which accounts exist, and a malformed body learns nothing
+		// either way. Skipping it also keeps a trickling body cut off at
+		// the read deadline above.
+		a.loginFailed(w, r, key, body.User)
+		return
 	}
-	if !a.checkPassword(body.User, body.Pass) {
+	role, source, pwHash, ok := a.checkPassword(body.User, body.Pass)
+	if !ok {
 		a.loginFailed(w, r, key, body.User)
 		return
 	}
 	a.throttle.success(key)
-	http.SetCookie(w, &http.Cookie{Name: "fogping_session", Value: a.sess.issue(),
+	http.SetCookie(w, &http.Cookie{Name: "fogping_session", Value: a.sess.issue(body.User, role, source, pwHash),
 		Path: "/", HttpOnly: true, Secure: viaTLS(r), MaxAge: 7 * 24 * 3600, SameSite: http.SameSiteLaxMode})
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-func (a *webApp) checkPassword(user, pass string) bool {
-	want, ok := a.users[user]
-	return len(a.users) != 0 && ok &&
-		subtle.ConstantTimeCompare([]byte(pass), []byte(want)) == 1
+func (a *webApp) checkPassword(user, pass string) (role, source, pwHash string, ok bool) {
+	if !a.authRequired() {
+		return "", "", "", false
+	}
+	// Command-line accounts (user=/passwd=) are this host's own: they are
+	// never synced to or from a cluster, and one shadows a synced account
+	// of the same name here, as a local emergency login.
+	if want, exists := a.users[user]; exists {
+		if subtle.ConstantTimeCompare([]byte(pass), []byte(want)) == 1 {
+			return roleAdmin, userSourceCLI, "", true
+		}
+		// A wrong CLI password pays the same PBKDF2 cost as a wrong
+		// users.json password, so timing does not say which kind of
+		// account (or whether any account) the name belongs to.
+		verifyPassword(pass, dummyPBKDF2Hash)
+		return "", "", "", false
+	}
+	if u, exists := a.userStore.Get(user); exists {
+		if verifyPassword(pass, u.PasswordHash) {
+			source = userSourceLocal
+			if a.userStore.IsSynced() {
+				source = userSourceSynced
+			}
+			return u.Role, source, u.PasswordHash, true
+		}
+		return "", "", "", false
+	}
+	// Unknown user: run a dummy PBKDF2 verification to align response timing.
+	verifyPassword(pass, dummyPBKDF2Hash)
+	return "", "", "", false
 }
 
 func (a *webApp) loginFailed(w http.ResponseWriter, r *http.Request, key, user string) {
@@ -283,13 +394,32 @@ func (a *webApp) registerInfo(mux *http.ServeMux) {
 	// version is public (it is in every release download anyway); the instance's
 	// settings are not, once a login is configured.
 	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, r *http.Request) {
-		if !a.authed(r) {
+		sess, ok := a.sessionOf(r)
+		if !ok {
 			writeJSON(w, map[string]any{"version": version})
 			return
 		}
-		writeJSON(w, map[string]any{"version": version, "retention_days": a.cfg.RetentionDays,
-			"hot_days": a.cfg.HotDays, // raw-sample days: the compare overlay asks for hourly rows beyond this
-			"editable": a.cfg.Editable, "auth_required": len(a.users) > 0})
+		resp := map[string]any{
+			"version":         version,
+			"retention_days":  a.cfg.RetentionDays,
+			"hot_days":        a.cfg.HotDays, // raw-sample days: the compare overlay asks for hourly rows beyond this
+			"editable":        a.canEdit() && sess.role == roleAdmin,
+			"auth_required":   a.authRequired(),
+			"user":            sess.user,
+			"role":            sess.role,
+			"user_source":     sess.source,
+			"accounts_synced": a.userStore.IsSynced(),
+		}
+		if c := a.cfg.cluster(); c != nil {
+			resp["cluster_role"] = c.Role
+			if c.Role == roleFollower {
+				resp["managed_on_leader"] = true
+				resp["leader"] = c.file.Leader
+			}
+		} else {
+			resp["cluster_role"] = "standalone"
+		}
+		writeJSON(w, resp)
 	})
 	mux.HandleFunc("GET /api/probe-types", a.guard(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, probeTypes())
@@ -363,16 +493,25 @@ func latestState(rec []Round) (down bool, probeErr string) {
 // Runner.Reload.
 func (a *webApp) write(h func(w http.ResponseWriter, r *http.Request, id int64)) http.HandlerFunc {
 	return a.guard(func(w http.ResponseWriter, r *http.Request) {
-		if !a.cfg.Editable {
-			jsonErr(w, http.StatusForbidden, "read-only: restart fogping with --edit to change targets")
+		if !a.canEdit() {
+			jsonErr(w, http.StatusForbidden, "read-only: configure a login account or restart with --localhost to make changes")
 			return
 		}
 		if !sameOrigin(r) {
 			jsonErr(w, http.StatusForbidden, "cross-origin request refused")
 			return
 		}
-		if len(a.users) == 0 && !a.hostOK(r.Host) {
+		if !a.authRequired() && !a.hostOK(r.Host) {
 			jsonErr(w, http.StatusForbidden, hostRefusal(r.Host))
+			return
+		}
+		sess, ok := a.sessionOf(r)
+		if !ok {
+			jsonErr(w, http.StatusUnauthorized, "sign in first")
+			return
+		}
+		if sess.role != roleAdmin {
+			jsonErr(w, http.StatusForbidden, "admin account required")
 			return
 		}
 		id, ok := pathID(w, r)
@@ -459,7 +598,7 @@ func (a *webApp) registerTargets(mux *http.ServeMux) {
 	// targetsio.go). Export is gated like GET /api/targets — the file says nothing
 	// that list does not — so it works on a read-only instance too. Import changes
 	// what this host probes, so it takes the same gate as every other write:
-	// --edit, a session when users are configured, and a same-origin request.
+	// an admin session (or localhost with no login) and a same-origin request.
 	mux.HandleFunc("GET /api/targets/export", a.guard(func(w http.ResponseWriter, r *http.Request) {
 		serveTargetsExport(w, a.store, "fogping")
 	}))

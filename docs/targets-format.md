@@ -126,7 +126,7 @@ before confirming, and only import lists from sources you trust.
 | | pingping | fogping |
 |---|---|---|
 | Export | any signed-in account (admin or viewer) — the same accounts that can already read the target list | whoever can read the target list: everyone when no `user=` is configured, otherwise a signed-in user; also on a read-only instance |
-| Import | admin accounts only | only when started with `--edit` (and signed in, when users are configured) |
+| Import | admin accounts only | admin accounts only (or `--localhost` with no login configured) |
 
 Import also takes the same cross-site protection as the other write endpoints: a
 request whose `Origin` is a different site is refused, and the JSON content type

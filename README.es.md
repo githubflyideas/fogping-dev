@@ -23,7 +23,7 @@
 **Paso 1 — descárgala y arráncala** (Linux x86-64, un solo comando):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.8.17/fogping-v1.8.17-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.0/fogping-v1.9.0-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Paso 2 — ábrela.** Ve a <http://localhost:8518>. Ya hay un objetivo de
@@ -41,24 +41,25 @@ contraseña: `change-me` es solo un ejemplo:
 ./fogping user=admin passwd=change-me
 ```
 
-**Paso 4 — añade tus propios objetivos.** Detenla de nuevo y añade
-`--edit`: esa única palabra es la que permite añadir, cambiar y eliminar
-objetivos en la interfaz web:
-
-```bash
-./fogping --edit user=admin passwd=change-me
-```
-
-Abre la interfaz, haz clic en **✎ targets** y añade los tuyos. Cuando
-termines, detenla y arráncala de nuevo **sin** `--edit` (la línea del
-paso 3): la interfaz se vuelve de solo lectura y segura para compartir.
-¿Olvidaste la contraseña? No se guarda en ningún sitio: solo arráncala
-de nuevo con un nuevo `passwd=`.
+**Paso 4 — añade tus propios objetivos.** Inicia sesión como
+administrador, haz clic en **✎ targets** y añade los tuyos. Un
+administrador con sesión iniciada siempre puede cambiar objetivos: no hay
+un interruptor de edición aparte ni hay que reiniciar para volver la
+página de solo lectura. En su lugar, en **Ajustes → Cuentas**, crea
+**cuentas de solo lectura** para quienes solo miran y cuentas de
+administrador para quienes cambian cosas. Esas cuentas se guardan en
+`data/users.json` (solo hashes de contraseña). Si aún no hay ningún
+inicio de sesión, la primera cuenta de administrador se puede crear desde
+la propia máquina donde corre fogping (`http://localhost:8518`,
+**Ajustes → Cuentas**), nunca desde la red. ¿Olvidaste una contraseña de
+`passwd=`? No se guarda: arráncala de nuevo con una nueva. La contraseña
+de una cuenta web la restablece otro administrador en **Ajustes →
+Cuentas**. (La antigua opción `--edit` se acepta y se ignora, así que las
+líneas de comando viejas siguen funcionando.)
 
 O con Docker (amd64 / arm64 / armv7): se aplican los mismos pasos; las
 palabras después del nombre de la imagen son de la propia fogping, así
-que añade un inicio de sesión, o `--edit` y un inicio de sesión, al final
-cuando llegues a esos pasos:
+que añade un inicio de sesión al final cuando llegues a ese paso:
 
 ```bash
 docker build -t fogping https://github.com/githubflyideas/fogping.git#main
@@ -75,6 +76,10 @@ Una fogping mide desde un solo lugar. Para vigilar los mismos servicios
 Zabbix consulta el endpoint de estadísticas de solo lectura de cada
 fogping una vez por minuto y se encarga de la agregación, los paneles y
 las alertas. **[Un ejemplo completo y práctico: tres sitios, paso a paso](docs/ZABBIX.md)**.
+fogping también tiene su propio clúster líder/seguidores
+([cómo montarlo](docs/CLUSTER.md)): los seguidores copian los objetivos
+del líder y le reportan resultados, y las cuentas se gestionan en el
+líder y se sincronizan a los seguidores, donde son de solo lectura.
 
 ## Puesta en producción
 
@@ -86,7 +91,7 @@ impresa (con tu propia contraseña en lugar de `change-me`):
 | Probarla, sin inicio de sesión | `./fogping` |
 | Exigir un inicio de sesión | `./fogping user=admin passwd=change-me` |
 | Varios usuarios | `./fogping user=alice,bob passwd=alice-pw,bob-pw` |
-| Editar objetivos | `./fogping --edit user=admin passwd=change-me` |
+| Editar objetivos y cuentas | inicia sesión como administrador en la interfaz web |
 | Conservar 30 días de historial (por defecto y máximo 93) | `./fogping --days=30 user=admin passwd=change-me` |
 | Escuchar solo en 127.0.0.1 (tras un proxy) | `./fogping --localhost` |
 | Ejecutarla en segundo plano | `nohup ./fogping user=admin passwd=change-me >> fogping.log 2>&1 &` |

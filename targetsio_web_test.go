@@ -48,7 +48,7 @@ func TestWebTargetsExportImport(t *testing.T) {
 		t.Fatalf("read-only import must be 403, got %d", w.Code)
 	}
 
-	rw := newMux(&Config{Editable: true}, s, run, nil)
+	rw := newMux(&Config{LocalOnly: true}, s, run, nil)
 	if w := do(rw, "POST", "/api/targets/import", "text/plain", "", file, ""); w.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("non-JSON import must be 415, got %d", w.Code)
 	}
@@ -93,7 +93,7 @@ func TestWebTargetsExportImport(t *testing.T) {
 	}
 
 	// With accounts configured, both need a session.
-	authed := newMux(&Config{Editable: true}, s, run, map[string]string{"u": "p"})
+	authed := newMux(&Config{LocalOnly: true}, s, run, map[string]string{"u": "p"})
 	if w := do(authed, "GET", "/api/targets/export", "", "", "", ""); w.Code != http.StatusUnauthorized {
 		t.Fatalf("export without a session must be 401, got %d", w.Code)
 	}

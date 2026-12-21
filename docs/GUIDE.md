@@ -10,6 +10,7 @@
 - [Allow ICMP (ping) without root](#allow-icmp-ping-without-root)
 - [First start](#first-start)
 - [Common commands](#common-commands)
+- [Accounts](#accounts)
 - [Managing targets](#managing-targets)
 - [Run as a systemd service](#run-as-a-systemd-service)
 - [Behind a reverse proxy](#behind-a-reverse-proxy)
@@ -34,28 +35,27 @@ docker build -t fogping https://github.com/githubflyideas/fogping.git#main
 # graph appears within a minute (no login yet)
 docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_data:/data fogping
 
-# to add your own targets, recreate it with --edit and a login
+# give it a login and add your own targets in the web UI
 # (pick your own password — change-me is only an example):
-docker rm -f fogping
-docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_data:/data fogping --edit user=admin passwd=change-me
-
-# done editing: recreate without --edit (the data volume is kept)
 docker rm -f fogping
 docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_data:/data fogping user=admin passwd=change-me
 ```
-Everything after the image name is passed to fogping as-is (`--edit`, `--days=30`,
+Everything after the image name is passed to fogping as-is (`--days=30`,
 `user=` / `passwd=`). Where you can set environment variables but not a command
 (Docker Desktop, NAS container managers, RouterOS), use these instead:
 
 | Variable | Same as |
 |---|---|
-| `FOGPING_EDIT=1` | `--edit` |
 | `FOGPING_USER=admin` / `FOGPING_PASSWD=change-me` | `user=admin passwd=change-me` (comma-separated for several) |
 | `FOGPING_PASSWD_FILE=/run/secrets/fogping` | `passwd-file=...` — one password per line; works with Docker secrets |
 | `FOGPING_DAYS=30` | `--days=30` (default and maximum 93) |
 | `FOGPING_ZABBIX=1` + `FOGPING_ZABBIX_TOKEN=...` | `--zabbix` (optional Zabbix stats, see below) |
 
-`--edit` without a login is refused, as on bare metal. PING targets work without
+A signed-in admin can always change targets; there is no separate editing
+switch to restart with. For people who only look, make them a read-only
+account under **Settings → Accounts** (see [Accounts](#accounts)). The old
+`--edit` flag (and `FOGPING_EDIT=1`) is accepted and ignored, with a note in
+the log, so old command lines and container setups keep starting. PING targets work without
 extra capabilities on Docker 20.10+; `--user` keeps the mounted directory writable by you.
 
 
@@ -73,10 +73,10 @@ extra capabilities on Docker 20.10+; `--user` keeps the mounted directory writab
 
 ```bash
 sudo mkdir -p /opt/fogping && sudo chown "$USER": /opt/fogping && cd /opt/fogping
-wget https://github.com/githubflyideas/fogping/releases/download/v1.8.17/fogping-v1.8.17-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/fogping/releases/download/v1.8.17/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.8.17-linux-amd64.tar.gz: OK
-tar --no-same-owner -xzf fogping-v1.8.17-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.0/fogping-v1.9.0-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.0/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.0-linux-amd64.tar.gz: OK
+tar --no-same-owner -xzf fogping-v1.9.0-linux-amd64.tar.gz
 ./fogping --version
 ```
 
@@ -119,7 +119,7 @@ current working directory.
 
 ```bash
 cd /opt/fogping
-./fogping --edit user=admin passwd=change-me
+./fogping user=admin passwd=change-me
 ```
 
 On a brand-new install it creates `data/fogping.db`, adds the demo target and
@@ -174,15 +174,22 @@ Several users — names and passwords are comma-separated and paired by position
 ./fogping user=alice,bob passwd=alice-pw,bob-pw
 ```
 
-Add, edit or delete targets — start with `--edit`, change them in the web UI,
-then press Ctrl-C and start again without `--edit` so the UI is read-only:
+Add, edit or delete targets: sign in as an admin and change them in the web
+UI. No restart, and no separate editing switch — the account's role decides:
 
-```bash
-./fogping --edit user=admin passwd=change-me
-```
+- **admin** accounts can change targets, accounts, cluster and registration;
+- **read-only** accounts can look at everything and change nothing. Give
+  those to everyone who only watches, instead of sharing the admin login;
+- with **no login at all** and no `--localhost`, the UI is read-only for
+  everyone who can reach the port — and they can all see the charts, so set
+  a login before sharing the address;
+- with `--localhost` and no login, whoever can reach fogping through the
+  proxy in front of it can change targets, so the proxy must handle access.
 
-`--edit` refuses to start without a login (or `--localhost`): an open, writable UI
-would let anyone make this host ping or connect to arbitrary addresses.
+The old `--edit` flag is deprecated: it is accepted, ignored, and noted in
+the log, so an old command line keeps working — but it no longer makes a
+deployment read-only. Read-only now comes from the account, not the start
+line.
 
 History is kept for 93 days by default, which is also the maximum. Keep less with
 `--days` (raw samples are always kept for 2 days; the UI hides range buttons longer
@@ -205,7 +212,6 @@ Listen on `127.0.0.1:8518` only, when a reverse proxy in front handles access
 
 ```bash
 ./fogping --localhost --allow-host=fogping.example.com
-./fogping --localhost --allow-host=fogping.example.com --edit
 ```
 
 `--allow-host` names the address the proxy serves; it is needed only without a
@@ -224,15 +230,47 @@ Anything on the command line — including the password — is visible to other
 local users (`ps`, `systemctl show`). If that matters on your host, use
 `--localhost` and `--allow-host` behind a proxy that handles authentication.
 
+## Accounts
+
+There are two kinds of login, and they can be used together:
+
+- **Command-line accounts** — `user=admin passwd=...` (or the environment /
+  `passwd-file=` forms). They exist only in the start line, are always
+  admins, and are never stored. To change one, restart with a new password.
+- **Web accounts** — made under **Settings → Accounts** and stored in
+  `data/users.json` (mode 0600, password hashes only — PBKDF2-HMAC-SHA256,
+  never the passwords). Each is an **admin** or **read-only**. An admin can
+  add accounts, change roles, reset passwords and delete accounts; the last
+  admin cannot be deleted or demoted, and nobody can delete their own
+  account. Everyone can change their own password there, which signs their
+  other sessions out.
+
+The first web account: with no login configured yet, open fogping **from the
+machine it runs on** (`http://localhost:8518`) and create the first admin
+under **Settings → Accounts**. That bootstrap is accepted only from this
+machine itself — a loopback connection and a local address — never from the
+network, so a fresh install cannot be claimed by whoever finds the port
+first. From then on a login is required. (Behind a reverse proxy, create the
+first admin before putting the proxy in front, or sign in once with a
+`user=`/`passwd=` start line and make the web accounts from there.)
+
+In a [cluster](CLUSTER.md), web accounts are managed on the **leader** and
+sync to the followers, where the same people sign in and account changes are
+refused with a pointer to the leader. Command-line accounts are not synced:
+each host keeps its own, which makes one a good emergency login on a
+follower. Back up `data/users.json` with the rest of `data/`.
+
 ## Managing targets
 
-Targets are stored in the SQLite database and changed in one place only: the web
-UI, when fogping runs with `--edit`. There is no config file and no list file.
-Without `--edit` nothing — not the UI, not the API — can change a target.
+Targets are stored in the SQLite database and changed in one place only: the
+web UI, by a signed-in admin (or from `--localhost` with no login). There is
+no config file and no list file. A read-only account, and a no-login
+deployment that is not bound to localhost, cannot change a target — not in
+the UI, not through the API.
 
-### In the web UI (`--edit`)
+### In the web UI
 
-1. Start with `--edit` (and a login): `./fogping --edit user=admin passwd=change-me`
+1. Start with a login and sign in as an admin: `./fogping user=admin passwd=change-me`
 2. Click **✎ targets** in the top right.
 3. Fill in the form and press **+ add**. For example:
 
@@ -248,8 +286,8 @@ Without `--edit` nothing — not the UI, not the API — can change a target.
 
 4. **edit** changes a target in place; **delete** stops probing it.
 
-Changes take effect immediately, without a restart. When you are done, restart
-without `--edit` to make the UI read-only again.
+Changes take effect immediately, without a restart. To share the page
+read-only, give viewers a read-only account — do not share the admin login.
 
 - **Deleting keeps history.** The data stays until retention ages it out. Adding a
   target with the same name again brings its history back.
@@ -269,8 +307,8 @@ A custom interval changes how often a round runs, not how many packets it sends.
 
 ### Export and import
 
-The target editor (`--edit`) has **⇩ export** and **⇧ import…** buttons. On a
-read-only instance an **⇩ targets** button in the header still exports.
+The target editor (admins) has **⇩ export** and **⇧ import…** buttons. On a
+read-only view an **⇩ targets** button in the header still exports.
 
 - **Export** downloads the active targets as `fogping-targets-YYYYMMDD.json`
   (`GET /api/targets/export`): name, type, host, port, pace and interval only — no
@@ -282,8 +320,8 @@ read-only instance an **⇩ targets** button in the header still exports.
   valid rows in one transaction — all of them or none. It only ever adds: existing
   targets are not changed or removed. A row named like a *deleted* target brings
   that target back with its history, exactly as re-adding it by hand does, and the
-  preview says so. Import needs `--edit` (and a login when users are configured)
-  and is refused from another site.
+  preview says so. Import needs an admin account (or `--localhost` with no
+  login) and is refused from another site.
 - The file format is shared with [pingping](https://github.com/githubflyideas/pingping),
   so lists move between the two in both directions.
 
@@ -345,15 +383,8 @@ sudo systemctl enable --now fogping
 journalctl -u fogping -f                             # watch the log
 ```
 
-To edit targets on a running service, stop it, run once in the foreground with
-`--edit` as the same user, then start it again:
-
-```bash
-sudo systemctl stop fogping
-cd /opt/fogping && sudo -u fogping ./fogping --edit user=admin passwd=change-me
-# ... edit in the browser, then Ctrl-C
-sudo systemctl start fogping
-```
+Targets are edited in the web UI of the running service, signed in as an
+admin — no stop, no special start line.
 
 If you are not using a reverse proxy, open the port:
 `sudo ufw allow 8518/tcp` or `sudo firewall-cmd --add-port=8518/tcp --permanent && sudo firewall-cmd --reload`.
@@ -387,7 +418,7 @@ nginx:
 ```nginx
 location / {
     proxy_pass http://127.0.0.1:8518;
-    proxy_set_header Host $host;   # required for --edit, see below
+    proxy_set_header Host $host;   # required for saving targets, see below
 }
 ```
 
@@ -415,7 +446,9 @@ proxy also sends `X-Forwarded-Proto: https`, the session cookie is marked `Secur
 ## Data, retention and backup
 
 Everything lives in `data/fogping.db` (plus `-wal` and `-shm` files while it runs):
-targets, raw rounds and hourly buckets.
+targets, raw rounds and hourly buckets. Web accounts live beside it in
+`data/users.json`; a cluster follower also has `data/cluster.json`. Back up
+the whole `data/` directory and all of it comes along.
 
 | Tier | What | Kept | Used for views |
 |---|---|---|---|
@@ -486,7 +519,7 @@ used; delete them.
 
 **From 1.0.x:** `ping.list` and `tcp.list` are no longer read. Either upgrade to
 v1.1.0 first and start it once (it imports the lists into the database), then
-upgrade to the latest release; or start the new version with `--edit` and add the
+upgrade to the latest release; or start the new version with a login and add the
 targets again in the web UI using **the same names** — history is keyed by name,
 so it comes back. The old daily table is dropped (hourly data covers the same span).
 
@@ -495,11 +528,13 @@ so it comes back. The old daily table is dropped (hourly data covers the same sp
 | Symptom | Cause / fix |
 |---|---|
 | PING targets at 100% loss, log shows `cannot open an ICMP socket` | ICMP permission missing — see [Allow ICMP](#allow-icmp-ping-without-root). |
-| `--edit needs a login or --localhost` | By design: add a login, or bind to localhost behind a proxy. |
-| Saving a target says `read-only: restart fogping with --edit` | fogping was started without `--edit`. |
+| Saving a target says `read-only: configure a login account or restart with --localhost` | No login is configured and fogping is not bound to localhost. Set a login, create the first admin from the machine itself, or use `--localhost` behind a proxy. |
+| Saving a target says `admin account required` | You are signed in with a read-only account. Sign in as an admin to change targets. |
+| The log says `--edit is deprecated and ignored` | An old start line still carries `--edit`. It is harmless; remove it when convenient. Read-only now comes from the account's role. |
+| Account changes say `accounts are managed on the cluster leader` | This host is a cluster follower. Make the change on the leader; it syncs down. |
 | A red bar says `without a login, fogping answers only at localhost, an IP address or a name given with --allow-host` | You opened fogping by a host name and it has no login. Start it with the `--allow-host=` line the bar shows, or set a login. See [reverse proxy](#behind-a-reverse-proxy). |
 | Saving a target says `cross-origin request refused` | Your proxy does not forward `Host` — see [reverse proxy](#behind-a-reverse-proxy). |
-| `bind: address already in use` | Another fogping is already running (e.g. the service, while you start `--edit` by hand). |
+| `bind: address already in use` | Another fogping is already running (e.g. the service, while you start a second copy by hand). |
 | Everyone was logged out | fogping restarted; sessions are kept in memory. |
 | `data/` appeared in an unexpected place | fogping was started from another directory; `cd` into the install directory or set `WorkingDirectory=`. |
 | After upgrading from 1.0.x there are no targets | List files are no longer read — see [Upgrading](#upgrading). |
@@ -526,7 +561,7 @@ fogping is a minimalist smokeping-like network oscilloscope with SQLite storage:
 raw rounds are held hot for 2 days, then rolled up hourly and kept for 93 days
 (`--days` to shorten; 93 is the maximum). Burst detection (z-score) writes its verdict alongside each
 round, so the ◆ marks on the chart come straight from the store. Built-in Web UI
-with native auth — read-only unless started with `--edit` — no Nginx, no Caddy, no
+with native auth — admin and read-only accounts — no Nginx, no Caddy, no
 external database. Targets are rows in the same SQLite file; there is no config file.
 
 Sibling project: [pingping](https://github.com/githubflyideas/pingping) — the same

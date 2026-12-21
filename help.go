@@ -29,15 +29,15 @@ EXAMPLES
      and a password — pick your own; "change-me" is only an example:
        ./fogping user=admin passwd=change-me
 
-  3. Add your own targets. Start with --edit, open the web UI and click
-     "✎ targets". Changes apply at once:
-       ./fogping --edit user=admin passwd=change-me
+  3. Sign in as an admin and add your own targets on the Targets page.
+     Create read-only accounts under Settings → Accounts for everyday viewing.
+     Those accounts are stored in ./data/users.json (password hashes only).
+     With no login configured yet, the first admin account can be created
+     from this machine itself (open http://localhost:8518 there).
 
-  4. When you are done, stop it and start again WITHOUT --edit (the
-     step 2 line). The UI is then read-only and safe to share.
-
-  Forgot the password? Nothing is stored anywhere: the login exists only
-  in the line you start with. Just start again with a new passwd=.
+  Forgot the password? For a user=/passwd= login, nothing is stored:
+  just start again with a new passwd=. Accounts made in the web UI are
+  reset by another admin under Settings → Accounts.
 
   More ready-made lines:
 
@@ -53,7 +53,6 @@ EXAMPLES
 
   Listen on 127.0.0.1 only, when Nginx/Caddy in front of it handles access:
     ./fogping --localhost
-    ./fogping --localhost --edit
 
   Upgrade: stop it, replace the fogping file, start it again. ./data is kept.
 
@@ -75,8 +74,9 @@ PING TARGETS SHOW 100% LOSS?
 
 FLAGS
 
-  --edit          allow changing targets in the web UI
-                  (refuses to start without user=/passwd= or --localhost)
+  --edit          deprecated, ignored (accepted so old command lines keep
+                  working): signed-in admins can always change targets;
+                  give everyday viewers a read-only account instead
   --localhost     listen on 127.0.0.1:8518 instead of all interfaces (0.0.0.0:8518)
   --days=N        days of history to keep (default 93, max 93)
   --version       print the version and exit

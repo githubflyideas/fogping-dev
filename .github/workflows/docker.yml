@@ -63,7 +63,7 @@ jobs:
           cleanup() { docker rm -f fp >/dev/null 2>&1 || true; }
           trap cleanup EXIT
           docker run -d --name fp -p 8518:8518 \
-            -e FOGPING_EDIT=1 -e FOGPING_USER=admin -e FOGPING_PASSWD=pw \
+            -e FOGPING_USER=admin -e FOGPING_PASSWD=pw \
             fogping:smoke
           ok=0
           for i in $(seq 1 20); do

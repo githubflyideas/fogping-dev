@@ -63,7 +63,7 @@ func TestAccountsSyncReplaceAndPromote(t *testing.T) {
 	if _, err := follower.Delete(viewer.ID, "boss", 0); !errors.Is(err, errAccountsSynced) {
 		t.Fatalf("delete on replica: %v", err)
 	}
-	if err := follower.UpdatePasswordByName("viewer", "ViewerPass123", "NewPass12345"); !errors.Is(err, errAccountsSynced) {
+	if _, err := follower.UpdatePasswordByName("viewer", "ViewerPass123", "NewPass12345"); !errors.Is(err, errAccountsSynced) {
 		t.Fatalf("password change on replica: %v", err)
 	}
 	// A damaged table from a leader is refused whole.

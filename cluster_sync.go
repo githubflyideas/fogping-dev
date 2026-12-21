@@ -95,8 +95,11 @@ func (a *syncApplier) saveHeld() error {
 		_, err := a.tx.Exec(`DELETE FROM settings WHERE k = ?`, syncHeldKey)
 		return err
 	}
-	b, _ := json.Marshal(held)
-	_, err := a.tx.Exec(`INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, syncHeldKey, string(b))
+	b, err := json.Marshal(held)
+	if err != nil {
+		return err
+	}
+	_, err = a.tx.Exec(`INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, syncHeldKey, string(b))
 	return err
 }
 

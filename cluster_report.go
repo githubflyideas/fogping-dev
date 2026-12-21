@@ -107,8 +107,11 @@ type reportPayload struct {
 }
 
 type reportKey struct {
-	targetID int64
-	t        int64
+	targetID, t       int64
+	sent, recv, burst int
+	samples           []byte
+	z                 float64
+	errText           string
 }
 
 type siteInfo struct {
@@ -262,11 +265,10 @@ const reportDroppedKey = "cluster_report_dropped"
 // reported to the leader in the payload instead of dropped silently.
 func (s *Store) collectReportBatch(floor int64, limit int) (reportPayload, []reportKey, error) {
 	out := reportPayload{Protocol: clusterProtocol, Targets: []reportTarget{}, TargetsComplete: true, Rounds: []reportRound{}}
-	// Rounds of stopped/deleted targets are not reported. Stopped targets
-	// stay in the snapshot (active=false) so the leader keeps their history;
-	// only deleted targets vanish, and only those lose history there.
+	// A paused target still sends rounds collected before the pause.
+	// Its snapshot entry remains inactive so the history stays hidden.
 	if _, err := s.db.Exec(`UPDATE rounds SET reported = 1 WHERE reported = 0
-		AND target_id IN (SELECT id FROM targets WHERE active = 0 OR uid = '')`); err != nil {
+		AND target_id IN (SELECT id FROM targets WHERE (active = 0 AND stopped = 0) OR uid = '')`); err != nil {
 		return out, nil, err
 	}
 	res, err := s.db.Exec(`UPDATE rounds SET reported = 1 WHERE reported = 0 AND t < ?`, floor)
@@ -324,7 +326,7 @@ func (s *Store) collectReportBatch(floor int64, limit int) (reportPayload, []rep
 		SELECT r.target_id, t.uid, r.t, r.sent, r.recv, r.samples, r.burst, r.z, r.err
 		  FROM rounds r
 		  JOIN targets t ON t.id = r.target_id
-		 WHERE r.reported = 0 AND r.t >= ? AND t.active = 1 AND t.uid != ''
+		 WHERE r.reported = 0 AND r.t >= ? AND (t.active = 1 OR t.stopped = 1) AND t.uid != ''
 		 ORDER BY r.t ASC, r.target_id ASC
 		 LIMIT ?`, floor, limit)
 	if err != nil {
@@ -341,6 +343,8 @@ func (s *Store) collectReportBatch(floor int64, limit int) (reportPayload, []rep
 			return out, nil, err
 		}
 		key.t = rr.T
+		key.sent, key.recv, key.burst = rr.S, rr.R, b
+		key.samples, key.z, key.errText = blob, rr.Z, rr.E
 		rr.MS = unpackSamples(blob)
 		rr.B = b != 0
 		out.Rounds = append(out.Rounds, rr)
@@ -358,13 +362,17 @@ func (s *Store) markReported(keys []reportKey) error {
 		return err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.Prepare(`UPDATE rounds SET reported = 1 WHERE target_id = ? AND t = ?`)
+	// A same-second replacement can commit while the request is in flight.
+	// Match the exact stored measurement, including nullable sample bytes.
+	stmt, err := tx.Prepare(`UPDATE rounds SET reported = 1
+		WHERE target_id = ? AND t = ? AND sent = ? AND recv = ?
+		  AND samples IS ? AND burst = ? AND z = ? AND err = ?`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 	for _, k := range keys {
-		if _, err := stmt.Exec(k.targetID, k.t); err != nil {
+		if _, err := stmt.Exec(k.targetID, k.t, k.sent, k.recv, k.samples, k.burst, k.z, k.errText); err != nil {
 			return err
 		}
 	}

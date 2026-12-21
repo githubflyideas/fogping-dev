@@ -616,34 +616,37 @@ func (u *UserStore) Update(id int64, role, newPassword string, cliAdminCount int
 	return next, nil
 }
 
-func (u *UserStore) UpdatePasswordByName(username, currentPassword, newPassword string) error {
+func (u *UserStore) UpdatePasswordByName(username, currentPassword, newPassword string) (string, error) {
 	if u.IsSynced() {
-		return errAccountsSynced
+		return "", errAccountsSynced
 	}
 	if err := validPassword(newPassword); err != nil {
-		return err
+		return "", err
 	}
 	usr, ok := u.Get(username)
 	if !ok {
 		verifyPassword(currentPassword, dummyPBKDF2Hash)
-		return errUserNotFound
+		return "", errUserNotFound
 	}
 	if !verifyPassword(currentPassword, usr.PasswordHash) {
-		return errWrongCurrentPassword
+		return "", errWrongCurrentPassword
 	}
 	newHash, err := hashPassword(newPassword)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.synced {
-		return errAccountsSynced
+		return "", errAccountsSynced
 	}
 	idx := u.indexOfNameLocked(username)
 	if idx < 0 {
-		return errUserNotFound
+		return "", errUserNotFound
+	}
+	if u.users[idx].PasswordHash != usr.PasswordHash {
+		return "", errWrongCurrentPassword
 	}
 	prev := u.users[idx]
 	prevVer := u.accountsVersion
@@ -653,9 +656,9 @@ func (u *UserStore) UpdatePasswordByName(username, currentPassword, newPassword 
 	if err := u.saveLocked(); err != nil {
 		u.users[idx] = prev
 		u.accountsVersion = prevVer
-		return err
+		return "", err
 	}
-	return nil
+	return newHash, nil
 }
 
 func (u *UserStore) Delete(id int64, actingUser string, cliAdminCount int) (LocalUser, error) {
@@ -996,7 +999,8 @@ func (a *webApp) handleChangeMyPassword(w http.ResponseWriter, r *http.Request) 
 	if !decodeStrictJSON(w, r, &body) {
 		return
 	}
-	if err := a.userStore.UpdatePasswordByName(sess.user, body.CurrentPassword, body.NewPassword); err != nil {
+	newHash, err := a.userStore.UpdatePasswordByName(sess.user, body.CurrentPassword, body.NewPassword)
+	if err != nil {
 		switch {
 		case errors.Is(err, errAccountsSynced):
 			jsonErr(w, http.StatusForbidden, err.Error())
@@ -1018,8 +1022,6 @@ func (a *webApp) handleChangeMyPassword(w http.ResponseWriter, r *http.Request) 
 		keepTok = c.Value
 	}
 	a.sess.revokeUserExcept(sess.user, keepTok)
-	if u, ok := a.userStore.Get(sess.user); ok {
-		a.sess.updatePwHash(keepTok, u.PasswordHash)
-	}
+	a.sess.updatePwHash(keepTok, newHash)
 	writeJSON(w, map[string]bool{"ok": true})
 }

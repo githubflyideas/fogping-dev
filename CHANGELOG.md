@@ -3,6 +3,19 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.4 - 2026-12-22
+
+- **Cluster reporting keeps paused history.** Rounds collected before a
+  target is paused are still reported to the leader instead of being
+  discarded, and a round replaced in the same second while a report is
+  in flight is no longer marked as reported before it was sent.
+- **Anomalies page tells the truth about failures.** Series that fail
+  to load are counted and shown instead of silently reading as zero
+  anomalies, and the chart cache key includes the target identity so a
+  deleted and recreated target never shows the old target's data.
+- **Password change race fixed.** Two concurrent changes with the same
+  current password no longer both succeed; exactly one wins.
+
 ## 1.9.3 - 2026-12-22
 
 - **Chart colour schemes and an Aqua theme.** Settings gains a chart

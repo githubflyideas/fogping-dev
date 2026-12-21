@@ -1273,7 +1273,8 @@ let cluster = { role: 'standalone' }; // GET /api/cluster
 let reg = {};             // GET /api/registration
 let branding = {};        // GET /api/branding
 let probeTypes = [];
-const series = new Map(); // `${name}|${range}` -> { at, model } or { at, error }
+const series = new Map();
+const seriesKey = (site, it, r) => JSON.stringify([site, it.uid || it.id, it.name, r]);
 const detail = new Map(); // name -> { at, p50recent, base95, avail }
 let query = '';
 
@@ -1656,7 +1657,7 @@ function fillHead(p) {
 }
 function showNote(p, text) { p.svg.style.display = 'none'; p.note.hidden = false; p.note.textContent = text; }
 function drawPanel(p) {
-  const c = series.get(`${currentSite}|${p.item.name}|${range}`);
+  const c = series.get(seriesKey(currentSite, p.item, range));
   if (!c) { p.model = null; fillHead(p); return showNote(p, T('loading')); }
   if (c.error) return showNote(p, T('fetchFail', c.error));
   p.model = c.model;
@@ -1667,7 +1668,7 @@ function drawPanel(p) {
 }
 
 function enqueue(p) {
-  const c = series.get(`${currentSite}|${p.item.name}|${range}`);
+  const c = series.get(seriesKey(currentSite, p.item, range));
   if (p.queuedRange === range || (c && Date.now() - c.at < 55000)) return;
   if (p.queuedRange) { p.wantRange = range; return; }
   p.queuedRange = range; queue.push(p); pump();
@@ -1690,9 +1691,9 @@ async function loadSeries(p) {
   try {
     const nq = site > 0 ? `&node=${site}` : '';
     const d = await getJSON(`/api/series?target=${encodeURIComponent(name)}&minutes=${span / 60}${nq}`);
-    series.set(`${site}|${name}|${r}`, { at: Date.now(), model: buildModel(d, from, to, pc ? pc.interval_sec : 60) });
+    series.set(seriesKey(site, it, r), { at: Date.now(), model: buildModel(d, from, to, pc ? pc.interval_sec : 60) });
   } catch (e) {
-    series.set(`${site}|${name}|${r}`, { at: Date.now(), error: e.message });
+    series.set(seriesKey(site, it, r), { at: Date.now(), error: e.message });
   }
   if (site === currentSite && r === range && panels.get(pk) === p) drawPanel(p);
 }
@@ -1870,9 +1871,9 @@ const ANOM_MAX_TARGETS = 80;
 let anomLoadingKey = '';
 async function ensureAnomSeries(targets, rng) {
   const site = currentSite;
-  const key = `${site}|${rng}|${targets.length}`;
+  const key = JSON.stringify(targets.map(t => seriesKey(site, t, rng)));
   const missing = targets.filter(t => {
-    const c = series.get(`${site}|${t.name}|${rng}`);
+    const c = series.get(seriesKey(site, t, rng));
     return !c || Date.now() - c.at >= 55000;
   });
   if (!missing.length || anomLoadingKey === key) return;
@@ -1887,9 +1888,9 @@ async function ensureAnomSeries(targets, rng) {
       try {
         const to = Math.floor(Date.now() / 1000), from = to - span;
         const raw = await getJSON(`/api/series?target=${encodeURIComponent(t.name)}&minutes=${span / 60}${nq}`);
-        series.set(`${site}|${t.name}|${rng}`, { at: Date.now(), model: buildModel(raw, from, to, probeCfgOf(t) ? probeCfgOf(t).interval_sec : 60) });
+        series.set(seriesKey(site, t, rng), { at: Date.now(), model: buildModel(raw, from, to, probeCfgOf(t) ? probeCfgOf(t).interval_sec : 60) });
       } catch (e) {
-        series.set(`${site}|${t.name}|${rng}`, { at: Date.now(), error: e.message });
+        series.set(seriesKey(site, t, rng), { at: Date.now(), error: e.message });
       }
     }
   });
@@ -1925,11 +1926,11 @@ function renderAnom() {
 
   const rows = $('anomRows'); rows.replaceChildren();
   const events = [];
-  let pending = 0;
+  let pending = 0, failed = 0;
   for (const t of scoped) {
-    const c = series.get(`${currentSite}|${t.name}|${rng}`);
+    const c = series.get(seriesKey(currentSite, t, rng));
     if (!c) { pending++; continue; }
-    if (c.error || !c.model) continue;
+    if (c.error || !c.model) { failed++; continue; }
     const winFrom = Math.floor(Date.now() / 1000) - (RANGES[rng] || 21600);
     for (const e of findEvents(c.model)) {
       if (e.end < winFrom) continue; // outside the selected window
@@ -1958,8 +1959,14 @@ function renderAnom() {
     rows.append(tr);
   }
   const sumEl = $('anomSumText');
-  if (sumEl) sumEl.textContent = pending ? T('anomLoading') : T('anomCountSum', rng, events.length);
-  $('anomEmpty').hidden = events.length > 0 || pending > 0;
+  if (sumEl) {
+    const parts = [];
+    if (pending || !summaryAt) parts.push(T('anomLoading'));
+    else if (!failed || events.length) parts.push(T('anomCountSum', rng, events.length));
+    if (failed) parts.push(T('fetchFail', failed + '/' + scoped.length));
+    sumEl.textContent = summaryOK ? parts.join(' · ') : T('runBad');
+  }
+  $('anomEmpty').hidden = !summaryOK || !summaryAt || failed > 0 || pending > 0 || events.length > 0;
 }
 
 // ---- targets -------------------------------------------------------------------------

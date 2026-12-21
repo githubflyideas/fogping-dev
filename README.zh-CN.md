@@ -35,7 +35,7 @@ fogping 回答的是"这条链路质量怎么样、从什么时候开始变差"�
 **第 1 步 — 下载并启动**（Linux x86-64，一条命令）：
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.2/fogping-v1.9.2-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.3/fogping-v1.9.3-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **第 2 步 — 打开它。** 访问 <http://localhost:8518>。里面已经有一个演示目标
@@ -77,7 +77,7 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 所在的位置探测，再把结果报回 leader，于是一页就能对比各个地点。账号在
 leader 上管理并同步到 follower，同一批人在每个节点都能登录；follower
 上账号只读。3 个节点以内的
-集群不需要任何额外东西；更大的集群需要[注册密钥](docs/REGISTRATION.md)。
+集群不需要任何额外东西；更大的集群需要[注册密钥](docs/REGISTRATION.md)，注册还解锁暮色主题、更多图表配色、只读账号和自定义品牌。管理员账号、浅色/水兰/深色主题、蓝琥珀与青色图表配色免费。
 **[怎样搭建](docs/CLUSTER.md)**。
 
 已经在用 Zabbix？每个 fogping 也提供只读的统计接口，可以让 Zabbix 来轮询：

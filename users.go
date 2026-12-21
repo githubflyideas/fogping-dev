@@ -849,6 +849,13 @@ func decodeStrictJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
+// readonlyAllowed: admin accounts are free and unlimited; the read-only
+// role comes with registration. Existing read-only accounts keep their
+// data while unregistered, but cannot sign in until registration returns.
+func (a *webApp) readonlyAllowed() bool { return a.cfg.Reg.active(time.Now()) }
+
+const readonlyLockedMsg = "the read-only role comes with registration; to request a key, email route66traffic66@gmail.com"
+
 func (a *webApp) handleCreateUser(w http.ResponseWriter, r *http.Request, _ int64) {
 	var body struct {
 		Username string `json:"username"`
@@ -859,7 +866,11 @@ func (a *webApp) handleCreateUser(w http.ResponseWriter, r *http.Request, _ int6
 		return
 	}
 	if body.Role == "" {
-		body.Role = roleReadonly
+		body.Role = roleAdmin
+	}
+	if body.Role == roleReadonly && !a.readonlyAllowed() {
+		jsonErr(w, http.StatusForbidden, readonlyLockedMsg)
+		return
 	}
 	u, err := a.userStore.Create(body.Username, body.Password, body.Role, a.users)
 	if err != nil {
@@ -901,6 +912,12 @@ func (a *webApp) handleUpdateUser(w http.ResponseWriter, r *http.Request, id int
 	if body.Role == "" && body.Password == "" {
 		jsonErr(w, http.StatusBadRequest, "provide role and/or password")
 		return
+	}
+	if body.Role == roleReadonly && !a.readonlyAllowed() {
+		if cur, ok := a.userStore.GetByID(id); !ok || cur.Role != roleReadonly {
+			jsonErr(w, http.StatusForbidden, readonlyLockedMsg)
+			return
+		}
 	}
 	u, err := a.userStore.Update(id, body.Role, body.Password, len(a.users))
 	if err != nil {

@@ -73,10 +73,10 @@ extra capabilities on Docker 20.10+; `--user` keeps the mounted directory writab
 
 ```bash
 sudo mkdir -p /opt/fogping && sudo chown "$USER": /opt/fogping && cd /opt/fogping
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.2/fogping-v1.9.2-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.2/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.2-linux-amd64.tar.gz: OK
-tar --no-same-owner -xzf fogping-v1.9.2-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.3/fogping-v1.9.3-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.3/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.3-linux-amd64.tar.gz: OK
+tar --no-same-owner -xzf fogping-v1.9.3-linux-amd64.tar.gz
 ./fogping --version
 ```
 
@@ -179,7 +179,9 @@ UI. No restart, and no separate editing switch — the account's role decides:
 
 - **admin** accounts can change targets, accounts, cluster and registration;
 - **read-only** accounts can look at everything and change nothing. Give
-  those to everyone who only watches, instead of sharing the admin login;
+  those to everyone who only watches, instead of sharing the admin login.
+  The read-only role comes with a [registration key](REGISTRATION.md);
+  admin accounts are free and unlimited;
 - with **no login at all** and no `--localhost`, the UI is read-only for
   everyone who can reach the port — and they can all see the charts, so set
   a login before sharing the address;

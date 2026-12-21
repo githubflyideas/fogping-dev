@@ -81,6 +81,7 @@ func TestUsersRBACAndSelfPasswordChange(t *testing.T) {
 	cfg := defaultConfig()
 	cfg.DataDir = dir
 	cfg.Users = us
+	cfg.Reg = &Registration{lic: &License{Licensee: "test", Nodes: 10}} // read-only role needs registration
 	run := NewRunner(cfg.Probe, store, NewDetector(store))
 	cliUsers := map[string]string{"rootadmin": "RootPass123"}
 	h := newMux(cfg, store, run, cliUsers)
@@ -275,12 +276,12 @@ func TestUsersLocalhostBootstrapAndStartupCheck(t *testing.T) {
 		t.Fatalf("non-localhost bootstrap: got %d, want 403", rr.Code)
 	}
 
-	// First user cannot be readonly.
+	// First user cannot be readonly (unregistered, the role itself is locked).
 	rr = apiReq(h, "POST", "/api/users", nil, map[string]string{
 		"username": "firstviewer", "password": "FirstAdmin123", "role": "readonly",
 	}, "127.0.0.1:8518")
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("first user readonly: got %d, want 400", rr.Code)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("first user readonly: got %d, want 403", rr.Code)
 	}
 
 	// Localhost bootstrap succeeds (loopback RemoteAddr and Host).
@@ -327,5 +328,81 @@ func TestUsersFailClosedOnCorruptFile(t *testing.T) {
 	}
 	if _, err := openUserStore(bad); err == nil {
 		t.Fatal("expected error for corrupt users.json, got nil (fail-open!)")
+	}
+}
+
+// The read-only role comes with registration: unregistered, creating or
+// demoting to read-only is refused by the API, an existing read-only
+// account cannot sign in (its data stays), and registering restores it.
+func TestReadonlyRoleNeedsRegistration(t *testing.T) {
+	oldDelay := loginFailDelay
+	loginFailDelay = 0
+	t.Cleanup(func() { loginFailDelay = oldDelay })
+	dir := t.TempDir()
+	store, err := NewStore(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	us, err := openUserStore(filepath.Join(dir, "users.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := us.Create("boss", "BossPass123", roleAdmin, nil); err != nil {
+		t.Fatal(err)
+	}
+	viewer, err := us.Create("viewer", "ViewerPass123", roleReadonly, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := defaultConfig()
+	cfg.DataDir = dir
+	cfg.Users = us
+	run := NewRunner(cfg.Probe, store, NewDetector(store))
+	h := newMux(cfg, store, run, nil)
+	admin := loginCookie(t, h, "boss", "BossPass123")
+
+	rr := apiReq(h, "POST", "/api/users", admin, map[string]string{
+		"username": "v2", "password": "ViewerPass123", "role": "readonly",
+	}, "")
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("create readonly unregistered: got %d body=%s, want 403", rr.Code, rr.Body.String())
+	}
+	rr = apiReq(h, "POST", "/api/users", admin, map[string]string{
+		"username": "admin2", "password": "AdminPass123",
+	}, "")
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("create admin (default role) unregistered: got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var admin2 apiUserItem
+	if err := json.Unmarshal(rr.Body.Bytes(), &admin2); err != nil || admin2.Role != roleAdmin {
+		t.Fatalf("default role = %+v err=%v, want admin", admin2, err)
+	}
+	rr = apiReq(h, "PUT", "/api/users/"+itoa64(admin2.ID), admin, map[string]string{"role": "readonly"}, "")
+	_ = viewer
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("demote to readonly unregistered: got %d, want 403", rr.Code)
+	}
+	// Existing read-only account: data kept, sign-in refused.
+	b, _ := json.Marshal(map[string]string{"user": "viewer", "pass": "ViewerPass123"})
+	req := httptest.NewRequest("POST", "/api/login", bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "127.0.0.1:12345"
+	lrr := httptest.NewRecorder()
+	h.ServeHTTP(lrr, req)
+	if lrr.Code != http.StatusUnauthorized {
+		t.Fatalf("readonly login unregistered: got %d, want 401", lrr.Code)
+	}
+	if _, ok := us.Get("viewer"); !ok {
+		t.Fatal("readonly account data must be kept while unregistered")
+	}
+	// Registering restores sign-in and creation.
+	cfg.Reg = &Registration{lic: &License{Licensee: "test", Nodes: 10}}
+	_ = loginCookie(t, h, "viewer", "ViewerPass123")
+	rr = apiReq(h, "POST", "/api/users", admin, map[string]string{
+		"username": "v2", "password": "ViewerPass123", "role": "readonly",
+	}, "")
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("create readonly registered: got %d body=%s", rr.Code, rr.Body.String())
 	}
 }

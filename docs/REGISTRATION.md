@@ -6,7 +6,11 @@ fogping is free. A single host never needs registering, and a cluster of up to
 A registration key gives:
 
 - **more cluster nodes**: as many as the key states, the leader included;
-- **the Dusk theme**, next to Light and Dark;
+- **the Dusk theme**, next to the free Light, Aqua and Dark;
+- **three more chart colour schemes** (cold white, phosphor and
+  cyan/magenta; blue/amber and cyan are free, and locked schemes can be
+  previewed in Settings);
+- **read-only accounts** (admin accounts are free and unlimited);
 - **a custom logo** in place of the FOGPING wordmark in the top bar: PNG, JPEG
   or GIF, at most 256 KB and 2048 pixels a side (SVG is refused, as it can
   carry script);
@@ -15,10 +19,12 @@ A registration key gives:
 
 Without registration the FOGPING wordmark is fixed.
 
+To request a key, email route66traffic66@gmail.com.
+
 Settings has four tabs: General, Cluster, Registration and **Buy me a
 coffee**. The last one holds the theme, the logo and the header and footer;
-before registering, Dusk, the logo and the header and footer are shown there
-locked. Once registered, the tab is named **Style and branding** and they
+before registering, Dusk, the extra chart colours, the logo and the header
+and footer are shown there locked. Once registered, the tab is named **Style and branding** and they
 unlock.
 
 ## Installing a key
@@ -34,8 +40,8 @@ never contacts a server, so registration works on isolated networks. The key
 file is written owner-only (0600).
 
 Install the key on the leader: the node limit is checked there, when a node
-joins. To have the theme and the header and footer on a follower too, install
-the same key there.
+joins. To have the theme, the header and footer, and read-only sign-ins on a
+follower too, install the same key there.
 
 `fogping --check` reports the installed key, and the start-up log says whom it
 is registered to.
@@ -44,9 +50,13 @@ is registered to.
 
 - Nodes already in a cluster **never stop** probing. Only new joins are
   counted against the free limit of 3 again.
-- The Dusk theme, the logo and the header and footer lock again; the
-  wordmark returns and the header and footer leave the pages. The logo and
-  the text are kept, and show again with a new key. The Style and branding tab is named Buy me a coffee again.
+- The Dusk theme, the extra chart colours, the logo and the header and
+  footer lock again; the wordmark returns and the header and footer leave
+  the pages. The logo and the text are kept, and show again with a new key.
+  The Style and branding tab is named Buy me a coffee again.
+- Read-only accounts keep their data but cannot sign in until a key is
+  installed again. Admin accounts are unaffected.
+- The Registration tab warns 30 days before a key expires.
 - A key that has expired is refused when installed.
 
 ## API

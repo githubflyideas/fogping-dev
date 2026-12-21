@@ -3,6 +3,25 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.3 - 2026-12-22
+
+- **Chart colour schemes and an Aqua theme.** Settings gains a chart
+  colour picker with five schemes: blue/amber (the default) and cyan
+  are free; cold white, phosphor and cyan/magenta come with
+  registration and can be previewed while unregistered (a preview is
+  never stored and reverts on leaving Settings or reloading). The
+  legend follows the scheme. A free Aqua page theme joins Light and
+  Dark; Dusk stays registered.
+- **Read-only accounts come with registration.** Admin accounts stay
+  free and unlimited. Unregistered, creating a read-only account or
+  demoting one to read-only is refused by the API, and existing
+  read-only accounts keep their data but cannot sign in until a key is
+  installed again. The account form shows the lock.
+- **Registration contact and expiry warning.** The locked hints and
+  docs/REGISTRATION.md say where to request a key
+  (route66traffic66@gmail.com), and the Registration tab warns 30 days
+  before a key expires.
+
 ## 1.9.2 - 2026-12-22
 
 - **Oscilloscope charts.** The dashboard chart is redrawn in the

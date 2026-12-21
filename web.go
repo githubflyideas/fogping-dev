@@ -214,6 +214,12 @@ func (a *webApp) sessionOf(r *http.Request) (sessionEntry, bool) {
 			a.sess.revoke(c.Value)
 			return sessionEntry{}, false
 		}
+		if u.Role == roleReadonly && !a.readonlyAllowed() {
+			// Registration lapsed: read-only accounts keep their data
+			// but cannot stay signed in.
+			a.sess.revoke(c.Value)
+			return sessionEntry{}, false
+		}
 		ent.role = u.Role
 		if a.userStore.IsSynced() {
 			ent.source = userSourceSynced
@@ -358,7 +364,7 @@ func (a *webApp) checkPassword(user, pass string) (role, source, pwHash string, 
 		return "", "", "", false
 	}
 	if u, exists := a.userStore.Get(user); exists {
-		if verifyPassword(pass, u.PasswordHash) {
+		if verifyPassword(pass, u.PasswordHash) && (u.Role != roleReadonly || a.readonlyAllowed()) {
 			source = userSourceLocal
 			if a.userStore.IsSynced() {
 				source = userSourceSynced

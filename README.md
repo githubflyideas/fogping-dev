@@ -35,7 +35,7 @@ fogping answers "how good is this link, and since when", not "is it up". If you 
 **Step 1 — download and start it** (Linux x86-64, one command):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.2/fogping-v1.9.2-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.3/fogping-v1.9.3-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Step 2 — open it.** Go to <http://localhost:8518>. A demo target
@@ -85,7 +85,10 @@ as **followers**: they pull its target list, probe from where they are, and
 report back, so one page compares the sites. Accounts are managed on the
 leader and sync to the followers, so the same people sign in everywhere;
 on a follower they are read-only. A cluster of up to 3 nodes needs
-nothing more; larger ones take a [registration key](docs/REGISTRATION.md).
+nothing more; larger ones take a [registration key](docs/REGISTRATION.md),
+which also unlocks the Dusk theme, extra chart colours, read-only accounts
+and custom branding. Admin accounts, the Light/Aqua/Dark themes and the
+blue/amber and cyan chart colours are free.
 **[How to set one up](docs/CLUSTER.md)**.
 
 Already running Zabbix? Each fogping also has a read-only stats endpoint that

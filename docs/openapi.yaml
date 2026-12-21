@@ -150,7 +150,7 @@ paths:
               properties:
                 username: { type: string, minLength: 2, maxLength: 64 }
                 password: { type: string, minLength: 8, maxLength: 128 }
-                role: { type: string, enum: [admin, readonly], default: readonly }
+                role: { type: string, enum: [admin, readonly], default: admin, description: 'The readonly role needs registration.' }
       responses:
         "201":
           description: Created account.

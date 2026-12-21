@@ -145,6 +145,7 @@ func TestFollowerAccountsGateAndSessionInvalidation(t *testing.T) {
 	cfg.DataDir = dir
 	cfg.Users = followerUsers
 	cfg.Cluster = newFollower(clusterFile{Leader: "http://leader.example.com:8518", NodeName: "edge-1"})
+	cfg.Reg = &Registration{lic: &License{Licensee: "test", Nodes: 10}} // read-only sign-in needs the key here too
 	run := NewRunner(cfg.Probe, store, NewDetector(store))
 	h := newMux(cfg, store, run, nil)
 

@@ -12,7 +12,12 @@
     try { t = localStorage.getItem('fp_theme'); } catch (e) {}
     // dusk is the registered theme; the page drops it once it learns this
     // instance is not registered.
-    document.documentElement.dataset.theme = t === 'dark' || t === 'dusk' ? t : 'light';
+    document.documentElement.dataset.theme = t === 'dark' || t === 'dusk' || t === 'aqua' ? t : 'light';
+    var sc = null;
+    try { sc = localStorage.getItem('fp_scope'); } catch (e) {}
+    // Locked schemes apply at first paint too; the page drops them once it
+    // learns this instance is not registered.
+    document.documentElement.dataset.scope = ['cyan','cold','phosphor','cyanmagenta'].includes(sc) ? sc : 'blue';
   })();
 </script>
 <style>
@@ -50,6 +55,17 @@
     --ok:#7cc79a; --warn-text:#e6d36a; --warn-bg:#38341a; --crit-text:#ff8f86; --crit-bg:#3f1d22;
     --loss-1:#5a5428; --loss-2:#a07b2a; --loss-3:#ec7357; --loss-4:#ffa094;
     --down:#ece8df; --shadow-popover:0 4px 16px rgba(0,0,0,0.5);
+  }
+  /* Aqua: a free extra theme. Pale water-blue surfaces, deep teal ink. */
+  [data-theme="aqua"] {
+    --surface-0:#e3f0f2; --surface-1:#f4fafb; --surface-2:#d3e6ea;
+    --line:#bcd6dc; --grid:#cfe2e7; --control-border:#6f97a1;
+    --ink:#0d333d; --ink-muted:#476b74;
+    --signal:#0e7c8c; --signal-text:#0a6675; --on-signal:#ffffff; --signal-soft:#c8e6ea;
+    --fog-outer:#0e7c8c24; --fog-inner:#0e7c8c52; --focus:#0a6675;
+    --ok:#2e7a4e; --warn-text:#8a5300; --warn-bg:#fdf0d3; --crit-text:#b3261e; --crit-bg:#fce4e1;
+    --loss-1:#f6d98a; --loss-2:#c47414; --loss-3:#b8391f; --loss-4:#7d1616;
+    --down:#0d333d; --shadow-popover:0 4px 12px rgba(13,51,61,0.16);
   }
   :root {
     --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-6:24px; --space-8:32px;
@@ -147,9 +163,9 @@
   .legend { display:flex; gap:var(--space-3); font-size:12px; color:var(--ink-muted); align-items:center; flex-wrap:wrap; }
   .legend span { display:inline-flex; align-items:center; gap:6px; }
   .legend i { display:inline-block; width:14px; height:10px; }
-  .legend .lo { background:radial-gradient(circle,#7aa2ff 1.5px,transparent 1.6px) 0 0/5px 5px; }
-  .legend .lm { height:2px; background:#ffb02e; box-shadow:0 0 6px #ffb02e88; }
-  .legend .ll { height:8px; background:#ff4d5e; }
+  .legend .lo { background:radial-gradient(circle,var(--smoke) 1.5px,transparent 1.6px) 0 0/5px 5px; }
+  .legend .lm { height:2px; background:var(--median); box-shadow:0 0 6px var(--median); }
+  .legend .ll { height:8px; background:var(--lossbar); }
 
   /* FogPanel */
   .panels { display:flex; flex-direction:column; gap:var(--space-3); }
@@ -166,8 +182,21 @@
      axes must not flip when the page is right-to-left. */
   svg { direction:ltr; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
-  :root { --scope-bg:#070b12; --scope-grid:#1b2635; --scope-ink:#8fa3b8;
+  /* Chart colour schemes. Blue/amber (default) and cyan are free; cold
+     white, phosphor and cyan/magenta come with registration. */
+  :root, [data-scope="blue"] { --scope-bg:#070b12; --scope-grid:#1b2635; --scope-ink:#8fa3b8;
           --smoke:#7aa2ff; --median:#ffb02e; --lossbar:#ff4d5e; }
+  [data-scope="cyan"] { --scope-bg:#04141a; --scope-grid:#12303a; --scope-ink:#8fb8c4;
+          --smoke:#22d3ee; --median:#f4f7fb; --lossbar:#ff4d5e; }
+  [data-scope="cold"] { --scope-bg:#0b0e13; --scope-grid:#1e242c; --scope-ink:#93a1b0;
+          --smoke:#8fa8c8; --median:#f4f7fb; --lossbar:#ff4d5e; }
+  [data-scope="phosphor"] { --scope-bg:#041007; --scope-grid:#12301a; --scope-ink:#7fae8a;
+          --smoke:#2fd35f; --median:#a6ff4d; --lossbar:#ff4d5e; }
+  [data-scope="cyanmagenta"] { --scope-bg:#0a0714; --scope-grid:#241a3a; --scope-ink:#a79fc4;
+          --smoke:#22d3ee; --median:#e879f9; --lossbar:#fb923c; }
+  #scopeSeg button.locked::after { content:" \1F512"; font-size:10px; }
+  .scope-prev { margin-top:12px; background:var(--scope-bg); border-radius:var(--radius-sm); padding:8px 4px 2px; }
+  .scope-prev svg { display:block; width:100%; height:84px; }
   .fp svg { display:block; width:100%; height:264px; cursor:crosshair;
             background:var(--scope-bg); border-radius:var(--radius-sm); }
   .fp-tip { position:absolute; pointer-events:none; z-index:20; background:#0d1420; border:1px solid #2a3a4f; border-radius:6px; padding:6px 8px; font-size:11px; line-height:1.45; box-shadow:0 4px 12px rgba(0,0,0,.12); white-space:nowrap; color:#e8eef4; font-family:var(--font-mono); }
@@ -505,18 +534,20 @@
             <input class="field" id="accUser" type="text" data-i18n-ph="accUserPh" placeholder="Username" required style="max-width:160px">
             <input class="field" id="accPass" type="password" minlength="8" data-i18n-ph="accPassPh" placeholder="Password (8+ chars)" required style="max-width:180px">
             <select class="field" id="accRole" style="width:130px">
-              <option value="readonly" data-i18n="accRoleReadonly">Read-only</option>
               <option value="admin" data-i18n="accRoleAdmin">Admin</option>
+              <option value="readonly" data-i18n="accRoleReadonly">Read-only</option>
             </select>
             <button class="btn primary" type="submit" data-i18n="accAddBtn">Add account</button>
           </div>
           <span class="err" id="accErr" role="alert"></span>
+          <p class="locked" id="accRoleLocked" data-i18n="accReadonlyLocked" hidden></p>
         </form>
       </div>
       <div class="card" id="regCard" data-tab="registration">
         <h2 data-i18n="regTitle">Registration</h2>
         <dl class="kv" id="regInfo"></dl>
         <p class="hint" id="regHint" style="margin-top:12px"></p>
+        <p class="locked" id="regExpiry" role="alert" hidden></p>
         <form id="regForm" autocomplete="off" hidden style="margin-top:12px">
           <label class="sr-only" for="regKey" data-i18n="regKeyLabel">Registration key</label>
           <textarea class="field mono" id="regKey" rows="3" spellcheck="false" data-i18n-ph="regKeyPh" placeholder="FPK1.…"></textarea>
@@ -534,9 +565,23 @@
         <div class="set">
           <span data-i18n="setTheme">Theme</span>
           <div class="seg" id="themeSeg" role="group" data-i18n-label="setTheme" aria-label="Theme">
-            <button type="button" data-theme-v="light" data-i18n="themeLight">Light</button><button type="button" data-theme-v="dark" data-i18n="themeDark">Dark</button><button type="button" data-theme-v="dusk" data-i18n="themeDusk">Dusk</button>
+            <button type="button" data-theme-v="light" data-i18n="themeLight">Light</button><button type="button" data-theme-v="aqua" data-i18n="themeAqua">Aqua</button><button type="button" data-theme-v="dark" data-i18n="themeDark">Dark</button><button type="button" data-theme-v="dusk" data-i18n="themeDusk">Dusk</button>
           </div>
         </div>
+        <div class="set" style="margin-top:12px">
+          <span data-i18n="scopeTitle">Chart colours</span>
+          <div class="seg" id="scopeSeg" role="group" data-i18n-label="scopeTitle" aria-label="Chart colours">
+            <button type="button" data-scope-v="blue" data-i18n="scopeBlue">Blue/amber</button><button type="button" data-scope-v="cyan" data-i18n="scopeCyan">Cyan</button><button type="button" data-scope-v="cold" data-i18n="scopeCold">Cold white</button><button type="button" data-scope-v="phosphor" data-i18n="scopePhosphor">Phosphor</button><button type="button" data-scope-v="cyanmagenta" data-i18n="scopeCyanMagenta">Cyan/magenta</button>
+          </div>
+        </div>
+        <div class="scope-prev" aria-hidden="true"><svg viewBox="0 0 640 84" preserveAspectRatio="none">
+          <g style="stroke:var(--scope-grid)"><line x1="0" x2="640" y1="21" y2="21"/><line x1="0" x2="640" y1="42" y2="42"/><line x1="0" x2="640" y1="63" y2="63"/></g>
+          <path d="M10,58 L60,50 L110,62 L160,44 L210,56 L260,38 L310,52 L360,30 L410,48 L460,54 L510,42 L560,50 L630,46" fill="none" style="stroke:var(--smoke);stroke-width:7;stroke-linecap:round;stroke-dasharray:0.1 9;opacity:.75"/>
+          <path d="M10,56 L110,54 L210,50 L310,46 L360,34 L460,50 L630,48" fill="none" style="stroke:var(--median);stroke-width:6;opacity:.18"/>
+          <path d="M10,56 L110,54 L210,50 L310,46 L360,34 L460,50 L630,48" fill="none" style="stroke:var(--median);stroke-width:1.8"/>
+          <rect x="338" y="52" width="10" height="28" style="fill:var(--lossbar);opacity:.85"/><rect x="352" y="20" width="10" height="60" style="fill:var(--lossbar);opacity:.55"/>
+        </svg></div>
+        <p class="locked" id="scopeNote" hidden></p>
         <p class="hint" style="margin-top:12px" data-i18n="styleHint"></p>
       </div>
       <div class="card" id="logoCard" data-tab="branding">
@@ -681,7 +726,7 @@ const DICT = {
     waiting: '等待首次同步', justNow: '刚刚',
     codeTTL: '有效期', codeUses: '可加入次数', codeMake: '生成加入码',
     codeOnce: '加入码仅显示一次，有效期至 {0}，可用 {1} 次。请在待加入的主机上执行：',
-    themeDusk: '暮色', tabGeneral: '常规', tabCoffee: 'Buy me a coffee', tabStyle: '样式与品牌',
+    themeDusk: '暮色', themeAqua: '水兰', scopeTitle: '图表配色', scopeBlue: '蓝琥珀', scopeCyan: '青色', scopeCold: '冷白', scopePhosphor: '绿磷光', scopeCyanMagenta: '青紫', scopePreview: '预览中：此配色为注册版功能，离开本页或刷新后恢复。申请注册码：route66traffic66@gmail.com', accReadonlyLocked: '只读角色为注册版功能。申请注册码：route66traffic66@gmail.com', regExpiring: '注册码将在 {0} 天后到期，续期请邮件 route66traffic66@gmail.com。', tabGeneral: '常规', tabCoffee: 'Buy me a coffee', tabStyle: '样式与品牌',
     styleTitle: '界面样式', styleHint: '主题仅保存在当前浏览器。', styleLocked: '「暮色」主题为注册版功能。',
     brandLocked: '自定义页眉与页脚为注册版功能。',
     logoTitle: 'Logo', logoHint: '替换顶栏的 FOGPING 字标。支持 PNG、JPEG、GIF，不超过 256 KB；建议高度 48 像素。',
@@ -689,7 +734,7 @@ const DICT = {
     logoUpload: '上传', logoRemove: '删除', logoBig: '文件超过 256 KB。',
     regTitle: '注册', regStatus: '状态', regNone: '未注册', regActive: '已注册', regExpiredS: '已过期', regTo: '授权给',
     regNodes: '集群节点上限', regId: '注册号', regExpires: '有效期至', regNever: '长期有效', regProblem: '问题',
-    regHint: '注册版提供：超过 3 个节点的集群、「暮色」主题、自定义 Logo 与页眉页脚；「Buy me a coffee」标签页随之更名为「样式与品牌」。单机使用无需注册。',
+    regHint: '注册版提供：超过 3 个节点的集群、「暮色」主题、冷白/绿磷光/青紫图表配色、只读账号角色、自定义 Logo 与页眉页脚；「Buy me a coffee」标签页随之更名为「样式与品牌」。申请注册码请邮件 route66traffic66@gmail.com。单机使用无需注册。',
     regUnavailable: '此版本未内置注册公钥，无法注册。',
     regKeyLabel: '注册号', regKeyPh: '粘贴注册号（以 FPK1. 开头的单行文本）', regInstall: '注册', regRemove: '移除注册号',
     regConfirmRemove: '移除注册号？\n已加入的节点照常运行；新节点按未注册上限（3 个）计算；「暮色」主题、自定义 Logo 与页眉页脚将停用。',
@@ -752,7 +797,7 @@ const DICT = {
     waiting: '初回の同期待ち', justNow: 'たった今',
     codeTTL: '有効期間', codeUses: '参加回数', codeMake: '参加コードを作る',
     codeOnce: '参加コードは今回だけ表示されます。{0} まで有効、{1} 回参加できます。参加するマシンで実行してください：',
-    themeDusk: '夕暮れ', tabGeneral: '一般', tabCoffee: 'Buy me a coffee', tabStyle: 'スタイルとブランド',
+    themeDusk: '夕暮れ', themeAqua: '水藍', scopeTitle: 'グラフ配色', scopeBlue: '青/琥珀', scopeCyan: 'シアン', scopeCold: '冷白', scopePhosphor: '蛍光緑', scopeCyanMagenta: 'シアン/マゼンタ', scopePreview: 'プレビュー中：この配色は登録版機能です。ページを離れるか再読み込みすると戻ります。登録キー申請：route66traffic66@gmail.com', accReadonlyLocked: '閲覧専用権限は登録版機能です。登録キー申請：route66traffic66@gmail.com', regExpiring: '登録キーは {0} 日後に期限切れです。更新は route66traffic66@gmail.com へ。', tabGeneral: '一般', tabCoffee: 'Buy me a coffee', tabStyle: 'スタイルとブランド',
     styleTitle: '画面スタイル', styleHint: 'テーマはこのブラウザにのみ保存されます。', styleLocked: '「夕暮れ」テーマは登録版の機能です。',
     brandLocked: 'ヘッダーとフッターのカスタマイズは登録版の機能です。',
     logoTitle: 'ロゴ', logoHint: '上部バーの FOGPING ロゴを置き換えます。PNG・JPEG・GIF、256 KB まで。推奨の高さは 48 ピクセルです。',
@@ -760,7 +805,7 @@ const DICT = {
     logoUpload: 'アップロード', logoRemove: '削除', logoBig: '256 KB を超えています。',
     regTitle: '登録', regStatus: '状態', regNone: '未登録', regActive: '登録済み', regExpiredS: '期限切れ', regTo: '登録先',
     regNodes: 'クラスターのノード上限', regId: '登録番号', regExpires: '有効期限', regNever: '無期限', regProblem: '問題',
-    regHint: '登録版では、4 ノード以上のクラスター、「夕暮れ」テーマ、独自ロゴとヘッダー・フッターが使え、「Buy me a coffee」タブは「スタイルとブランド」になります。単独での利用に登録は不要です。',
+    regHint: '登録版では、4 ノード以上のクラスター、「夕暮れ」テーマ、冷白/蛍光緑/シアン・マゼンタのグラフ配色、閲覧専用アカウント、独自ロゴとヘッダー・フッターが使えます。登録キーは route66traffic66@gmail.com へ申請してください。単独での利用に登録は不要です。',
     regUnavailable: 'このビルドには登録用の公開鍵が含まれていないため、登録できません。',
     regKeyLabel: '登録キー', regKeyPh: '登録キーを貼り付けてください（FPK1. で始まる 1 行）', regInstall: '登録', regRemove: '登録キーを削除',
     regConfirmRemove: '登録キーを削除しますか？\n参加済みのノードは動作を続けます。新規参加は未登録の上限（3 ノード）で数えられ、「夕暮れ」テーマと独自ロゴ、ヘッダー・フッターは無効になります。',
@@ -823,7 +868,7 @@ const DICT = {
     waiting: 'waiting for its first sync', justNow: 'just now',
     codeTTL: 'Valid for', codeUses: 'Joins', codeMake: 'Make a join code',
     codeOnce: 'The join code is shown this once. Valid until {0}, for {1} join(s). On the host that joins, run:',
-    themeDusk: 'Dusk', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Style and branding',
+    themeDusk: 'Dusk', themeAqua: 'Aqua', scopeTitle: 'Chart colours', scopeBlue: 'Blue/amber', scopeCyan: 'Cyan', scopeCold: 'Cold white', scopePhosphor: 'Phosphor', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Previewing: this scheme comes with registration; it reverts when you leave this page or reload. To request a key: route66traffic66@gmail.com', accReadonlyLocked: 'The read-only role comes with registration. To request a key: route66traffic66@gmail.com', regExpiring: 'Your registration key expires in {0} days. To renew, email route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Style and branding',
     styleTitle: 'Page style', styleHint: 'The theme is stored in this browser only.', styleLocked: 'The Dusk theme is a registered feature.',
     brandLocked: 'A custom header and footer are registered features.',
     logoTitle: 'Logo', logoHint: 'Replaces the FOGPING wordmark in the top bar. PNG, JPEG or GIF, up to 256 KB; 48 pixels high is recommended.',
@@ -831,7 +876,7 @@ const DICT = {
     logoUpload: 'Upload', logoRemove: 'Remove', logoBig: 'The file is larger than 256 KB.',
     regTitle: 'Registration', regStatus: 'Status', regNone: 'not registered', regActive: 'registered', regExpiredS: 'expired', regTo: 'Registered to',
     regNodes: 'Cluster node limit', regId: 'Key id', regExpires: 'Valid until', regNever: 'no expiry', regProblem: 'Problem',
-    regHint: 'Registration enables clusters beyond 3 nodes, the Dusk theme, and a custom logo, header and footer; the Buy me a coffee tab becomes Style and branding. A single host needs no registration.',
+    regHint: 'Registration enables clusters beyond 3 nodes, the Dusk theme, the cold white, phosphor and cyan/magenta chart colours, read-only accounts, and a custom logo, header and footer; the Buy me a coffee tab becomes Style and branding. To request a key, email route66traffic66@gmail.com. A single host needs no registration.',
     regUnavailable: 'This build carries no registration public key and cannot be registered.',
     regKeyLabel: 'Registration key', regKeyPh: 'Paste the registration key (a single line starting with FPK1.)', regInstall: 'Register', regRemove: 'Remove the key',
     regConfirmRemove: 'Remove the registration key?\nJoined nodes keep running; new joins count against the unregistered limit (3 nodes). The Dusk theme and the custom logo, header and footer are turned off.',
@@ -894,7 +939,7 @@ const DICT = {
     waiting: 'esperando su primera sincronización', justNow: 'ahora mismo',
     codeTTL: 'Válido durante', codeUses: 'Uniones', codeMake: 'Crear un código de unión',
     codeOnce: 'El código de unión se muestra solo esta vez. Válido hasta {0}, para {1} unión(es). En el equipo que se une, ejecuta:',
-    themeDusk: 'Atardecer', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Estilo y marca',
+    themeDusk: 'Atardecer', themeAqua: 'Aguamarina', scopeTitle: 'Colores del gráfico', scopeBlue: 'Azul/ámbar', scopeCyan: 'Cian', scopeCold: 'Blanco frío', scopePhosphor: 'Fósforo', scopeCyanMagenta: 'Cian/magenta', scopePreview: 'Vista previa: este esquema es de la versión registrada; se revierte al salir o recargar. Solicita una clave: route66traffic66@gmail.com', accReadonlyLocked: 'El rol de solo lectura es de la versión registrada. Solicita una clave: route66traffic66@gmail.com', regExpiring: 'Tu clave caduca en {0} días. Para renovarla, escribe a route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Estilo y marca',
     styleTitle: 'Estilo de página', styleHint: 'El tema se guarda solo en este navegador.', styleLocked: 'El tema Atardecer es una función registrada.',
     brandLocked: 'Un encabezado y un pie personalizados son funciones registradas.',
     logoTitle: 'Logotipo', logoHint: 'Sustituye el logotipo FOGPING de la barra superior. PNG, JPEG o GIF, hasta 256 KB; se recomiendan 48 píxeles de alto.',
@@ -902,7 +947,7 @@ const DICT = {
     logoUpload: 'Subir', logoRemove: 'Quitar', logoBig: 'El archivo supera 256 KB.',
     regTitle: 'Registro', regStatus: 'Estado', regNone: 'sin registrar', regActive: 'registrado', regExpiredS: 'caducado', regTo: 'Registrado a',
     regNodes: 'Límite de nodos del clúster', regId: 'Id. de clave', regExpires: 'Válido hasta', regNever: 'sin caducidad', regProblem: 'Problema',
-    regHint: 'El registro habilita clústeres de más de 3 nodos, el tema Atardecer y un logotipo, encabezado y pie personalizados; la pestaña Buy me a coffee pasa a ser Estilo y marca. Un solo equipo no necesita registro.',
+    regHint: 'El registro habilita clústeres de más de 3 nodos, el tema Atardecer, los colores blanco frío, fósforo y cian/magenta, cuentas de solo lectura y un logotipo, encabezado y pie personalizados. Solicita una clave en route66traffic66@gmail.com. Un solo equipo no necesita registro.',
     regUnavailable: 'Esta compilación no lleva clave pública de registro y no puede registrarse.',
     regKeyLabel: 'Clave de registro', regKeyPh: 'Pega la clave de registro (una sola línea que empieza por FPK1.)', regInstall: 'Registrar', regRemove: 'Quitar la clave',
     regConfirmRemove: '¿Quitar la clave de registro?\nLos nodos unidos seguirán funcionando; las nuevas uniones cuentan contra el límite sin registrar (3 nodos). El tema Atardecer y el logotipo, encabezado y pie personalizados se desactivan.',
@@ -965,7 +1010,7 @@ const DICT = {
     waiting: 'بانتظار أول مزامنة', justNow: 'الآن',
     codeTTL: 'صالح لمدة', codeUses: 'الانضمامات', codeMake: 'إنشاء رمز انضمام',
     codeOnce: 'يُعرض رمز الانضمام هذه المرة فقط. صالح حتى {0}، لعدد {1} انضمام. على المضيف المنضمّ شغّل:',
-    themeDusk: 'الغسق', tabGeneral: 'عام', tabCoffee: 'Buy me a coffee', tabStyle: 'الأسلوب والهوية',
+    themeDusk: 'الغسق', themeAqua: 'مائي', scopeTitle: 'ألوان الرسم', scopeBlue: 'أزرق/كهرماني', scopeCyan: 'سماوي', scopeCold: 'أبيض بارد', scopePhosphor: 'فوسفوري', scopeCyanMagenta: 'سماوي/أرجواني', scopePreview: 'معاينة: هذا المخطط للمسجّلين؛ يعود عند مغادرة الصفحة أو التحديث. لطلب مفتاح: route66traffic66@gmail.com', accReadonlyLocked: 'دور القراءة فقط للمسجّلين. لطلب مفتاح: route66traffic66@gmail.com', regExpiring: 'ينتهي مفتاح التسجيل خلال {0} يومًا. للتجديد راسل route66traffic66@gmail.com.', tabGeneral: 'عام', tabCoffee: 'Buy me a coffee', tabStyle: 'الأسلوب والهوية',
     styleTitle: 'أسلوب الصفحة', styleHint: 'يُحفظ المظهر في هذا المتصفح فقط.', styleLocked: 'مظهر الغسق ميزة للمسجّلين.',
     brandLocked: 'الترويسة والتذييل المخصصان من مزايا التسجيل.',
     logoTitle: 'الشعار', logoHint: 'يستبدل شعار FOGPING في الشريط العلوي. PNG أو JPEG أو GIF، حتى 256 KB؛ ويُنصح بارتفاع 48 بكسل.',
@@ -973,7 +1018,7 @@ const DICT = {
     logoUpload: 'رفع', logoRemove: 'إزالة', logoBig: 'الملف أكبر من 256 KB.',
     regTitle: 'التسجيل', regStatus: 'الحالة', regNone: 'غير مسجّل', regActive: 'مسجّل', regExpiredS: 'منتهٍ', regTo: 'مسجّل باسم',
     regNodes: 'حدّ عقد المجموعة', regId: 'معرّف المفتاح', regExpires: 'صالح حتى', regNever: 'بلا انتهاء', regProblem: 'مشكلة',
-    regHint: 'التسجيل يتيح مجموعات بأكثر من 3 عقد، ومظهر الغسق، وشعارًا وترويسة وتذييلًا مخصصًا؛ ويصبح تبويب Buy me a coffee هو الأسلوب والهوية. المضيف الواحد لا يحتاج تسجيلًا.',
+    regHint: 'التسجيل يتيح مجموعات بأكثر من 3 عقد، ومظهر الغسق، وألوان الأبيض البارد والفوسفوري والسماوي/الأرجواني، وحسابات القراءة فقط، وشعارًا وترويسة وتذييلًا مخصصًا. لطلب مفتاح راسل route66traffic66@gmail.com. المضيف الواحد لا يحتاج تسجيلًا.',
     regUnavailable: 'هذه النسخة لا تحمل مفتاح تسجيل عامًا ولا يمكن تسجيلها.',
     regKeyLabel: 'مفتاح التسجيل', regKeyPh: 'الصق مفتاح التسجيل (سطر واحد يبدأ بـ FPK1.)', regInstall: 'تسجيل', regRemove: 'إزالة المفتاح',
     regConfirmRemove: 'إزالة مفتاح التسجيل؟\nالعقد المنضمّة تواصل العمل؛ والانضمامات الجديدة تُحسب ضمن حدّ غير المسجّلين (3 عقد). ويُعطَّل مظهر الغسق والشعار والترويسة والتذييل المخصص.',
@@ -1036,7 +1081,7 @@ const DICT = {
     waiting: 'en attente de sa première synchro', justNow: 'à l’instant',
     codeTTL: 'Valable', codeUses: 'Arrivées', codeMake: 'Créer un code d’accès',
     codeOnce: 'Le code d’accès n’est montré que cette fois. Valable jusqu’à {0}, pour {1} arrivée(s). Sur l’hôte qui rejoint, lancez :',
-    themeDusk: 'Crépuscule', tabGeneral: 'Général', tabCoffee: 'Buy me a coffee', tabStyle: 'Style et identité',
+    themeDusk: 'Crépuscule', themeAqua: 'Aqua', scopeTitle: 'Couleurs du graphique', scopeBlue: 'Bleu/ambre', scopeCyan: 'Cyan', scopeCold: 'Blanc froid', scopePhosphor: 'Phosphore', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Aperçu : ce schéma est réservé aux enregistrés ; il se réinitialise en quittant la page ou en rechargeant. Demander une clé : route66traffic66@gmail.com', accReadonlyLocked: 'Le rôle lecture seule est réservé aux enregistrés. Demander une clé : route66traffic66@gmail.com', regExpiring: 'Votre clé expire dans {0} jours. Pour renouveler : route66traffic66@gmail.com.', tabGeneral: 'Général', tabCoffee: 'Buy me a coffee', tabStyle: 'Style et identité',
     styleTitle: 'Style de page', styleHint: 'Le thème est stocké dans ce navigateur seulement.', styleLocked: 'Le thème Crépuscule est réservé aux enregistrés.',
     brandLocked: 'Un en-tête et un pied de page personnalisés sont réservés aux enregistrés.',
     logoTitle: 'Logo', logoHint: 'Remplace le logo FOGPING dans la barre du haut. PNG, JPEG ou GIF, 256 Ko max ; 48 pixels de haut recommandés.',
@@ -1044,7 +1089,7 @@ const DICT = {
     logoUpload: 'Téléverser', logoRemove: 'Retirer', logoBig: 'Le fichier dépasse 256 Ko.',
     regTitle: 'Enregistrement', regStatus: 'État', regNone: 'non enregistré', regActive: 'enregistré', regExpiredS: 'expiré', regTo: 'Enregistré au nom de',
     regNodes: 'Limite de nœuds de la grappe', regId: 'Id de clé', regExpires: 'Valable jusqu’à', regNever: 'sans expiration', regProblem: 'Problème',
-    regHint: 'L’enregistrement permet les grappes de plus de 3 nœuds, le thème Crépuscule et un logo, un en-tête et un pied de page personnalisés ; l’onglet Buy me a coffee devient Style et identité. Un hôte seul n’a pas besoin d’enregistrement.',
+    regHint: 'L’enregistrement permet les grappes de plus de 3 nœuds, le thème Crépuscule, les couleurs blanc froid, phosphore et cyan/magenta, les comptes en lecture seule et un logo, un en-tête et un pied de page personnalisés. Demander une clé : route66traffic66@gmail.com. Un hôte seul n’a pas besoin d’enregistrement.',
     regUnavailable: 'Cette version ne contient pas de clé publique d’enregistrement et ne peut pas être enregistrée.',
     regKeyLabel: 'Clé d’enregistrement', regKeyPh: 'Collez la clé d’enregistrement (une ligne commençant par FPK1.)', regInstall: 'Enregistrer', regRemove: 'Retirer la clé',
     regConfirmRemove: 'Retirer la clé d’enregistrement ?\nLes nœuds présents continuent ; les nouvelles arrivées comptent dans la limite non enregistrée (3 nœuds). Le thème Crépuscule et le logo, l’en-tête et le pied de page personnalisés sont désactivés.',
@@ -1107,7 +1152,7 @@ const DICT = {
     waiting: 'ждёт первой синхронизации', justNow: 'только что',
     codeTTL: 'Действует', codeUses: 'Присоединений', codeMake: 'Создать код присоединения',
     codeOnce: 'Код присоединения показан только сейчас. Действует до {0}, на присоединений: {1}. На присоединяющемся хосте выполните:',
-    themeDusk: 'Сумерки', tabGeneral: 'Общее', tabCoffee: 'Угостить кофе', tabStyle: 'Стиль и брендинг',
+    themeDusk: 'Сумерки', themeAqua: 'Аква', scopeTitle: 'Цвета графика', scopeBlue: 'Синий/янтарь', scopeCyan: 'Циан', scopeCold: 'Холодный белый', scopePhosphor: 'Фосфор', scopeCyanMagenta: 'Циан/пурпур', scopePreview: 'Предпросмотр: эта схема — функция регистрации; сбросится при уходе со страницы или перезагрузке. Запросить ключ: route66traffic66@gmail.com', accReadonlyLocked: 'Роль только для чтения — функция регистрации. Запросить ключ: route66traffic66@gmail.com', regExpiring: 'Ключ регистрации истекает через {0} дн. Продление: route66traffic66@gmail.com.', tabGeneral: 'Общее', tabCoffee: 'Угостить кофе', tabStyle: 'Стиль и брендинг',
     styleTitle: 'Стиль страницы', styleHint: 'Тема хранится только в этом браузере.', styleLocked: 'Тема «Сумерки» — функция регистрации.',
     brandLocked: 'Свои шапка и подвал — функции регистрации.',
     logoTitle: 'Логотип', logoHint: 'Заменяет надпись FOGPING в верхней панели. PNG, JPEG или GIF, до 256 КБ; рекомендуется высота 48 пикселей.',
@@ -1115,7 +1160,7 @@ const DICT = {
     logoUpload: 'Загрузить', logoRemove: 'Убрать', logoBig: 'Файл больше 256 КБ.',
     regTitle: 'Регистрация', regStatus: 'Статус', regNone: 'не зарегистрирован', regActive: 'зарегистрирован', regExpiredS: 'истёк', regTo: 'Зарегистрирован на',
     regNodes: 'Лимит узлов кластера', regId: 'Id ключа', regExpires: 'Действует до', regNever: 'без срока', regProblem: 'Проблема',
-    regHint: 'Регистрация включает кластеры больше 3 узлов, тему «Сумерки», свой логотип, шапку и подвал; вкладка «Угостить кофе» станет «Стиль и брендинг». Одному хосту регистрация не нужна.',
+    regHint: 'Регистрация включает кластеры больше 3 узлов, тему «Сумерки», цвета холодный белый, фосфор и циан/пурпур, аккаунты только для чтения, свой логотип, шапку и подвал. Запросить ключ: route66traffic66@gmail.com. Одному хосту регистрация не нужна.',
     regUnavailable: 'В этой сборке нет открытого ключа регистрации, зарегистрировать её нельзя.',
     regKeyLabel: 'Ключ регистрации', regKeyPh: 'Вставьте ключ регистрации (одна строка, начинается с FPK1.)', regInstall: 'Зарегистрировать', regRemove: 'Убрать ключ',
     regConfirmRemove: 'Убрать ключ регистрации?\nПрисоединившиеся узлы продолжат работу; новые присоединения будут считаться по лимиту без регистрации (3 узла). Тема «Сумерки» и свои логотип, шапка и подвал отключатся.',
@@ -2121,9 +2166,36 @@ async function deleteTarget(t) {
 })();
 
 // ---- settings ----------------------------------------------------------------------
+// Chart colour schemes: blue/amber and cyan are free; the rest come with
+// registration and can be previewed while unregistered. A preview is never
+// stored: leaving Settings or reloading restores the stored scheme.
+const FREE_SCOPES = ['blue', 'cyan'];
+let scopePreview = '';
+function storedScope() {
+  let v = null; try { v = localStorage.getItem('fp_scope'); } catch (e) {}
+  return ['blue','cyan','cold','phosphor','cyanmagenta'].includes(v) ? v : 'blue';
+}
+function applyScope(v) { document.documentElement.dataset.scope = v; }
+function clearScopePreview() {
+  if (!scopePreview) return;
+  scopePreview = '';
+  applyScope(reg.registered ? storedScope() : (FREE_SCOPES.includes(storedScope()) ? storedScope() : 'blue'));
+  const n = $('scopeNote'); if (n) n.hidden = true;
+}
+function renderScopeSeg() {
+  const cur = document.documentElement.dataset.scope || 'blue';
+  document.querySelectorAll('#scopeSeg button').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.scopeV === cur));
+    b.classList.toggle('locked', !reg.registered && !FREE_SCOPES.includes(b.dataset.scopeV));
+  });
+  const n = $('scopeNote');
+  n.hidden = !scopePreview;
+  if (scopePreview) n.textContent = T('scopePreview');
+}
 function renderSettings() {
   const theme = document.documentElement.dataset.theme;
   document.querySelectorAll('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === theme)));
+  renderScopeSeg();
   const dl = $('srvInfo'); dl.replaceChildren();
   const kv = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
   kv(T('sVersion'), info.version ? String(info.version) : '–');
@@ -2160,13 +2232,17 @@ function renderAccounts() {
   }
   $('myPassForm').hidden = !(info.auth_required && info.user_source === 'local' && !info.managed_on_leader);
   const isAdmin = info.role === 'admin';
-  $('accAdminCard').hidden = !isAdmin;
+  $('accAdminCard').hidden = !isAdmin || setTab !== 'accounts';
   if (!isAdmin) return;
   $('accHint').textContent = info.managed_on_leader ? T('accSyncedNote', info.leader || '') : info.auth_required ? T('accLocalNote') : T('accBootNote');
   // On a follower the account table is the leader's replica: show it, but
   // every control that would change it is disabled, with the note above
   // saying where accounts are managed instead.
   $('accAddForm').querySelectorAll('input,select,button').forEach(e => { e.disabled = !!info.managed_on_leader; });
+  const roOpt = $('accRole').querySelector('option[value="readonly"]');
+  roOpt.disabled = !reg.registered;
+  if (!reg.registered && $('accRole').value === 'readonly') $('accRole').value = 'admin';
+  $('accRoleLocked').hidden = !!reg.registered;
   if (!info.auth_required) $('accRole').value = 'admin';
   if (!accLoaded) { loadAccounts().then(renderAccounts); return; }
   const tb = $('accBody'); tb.replaceChildren();
@@ -2179,6 +2255,7 @@ function renderAccounts() {
       sel.className = 'field'; sel.style.width = '120px';
       const o1 = new Option(T('accRoleAdmin'), 'admin');
       const o2 = new Option(T('accRoleReadonly'), 'readonly');
+      o2.disabled = !reg.registered && u.role !== 'readonly';
       sel.append(o1, o2); sel.value = u.role;
       sel.onchange = async () => {
         $('accErr').textContent = '';
@@ -2253,6 +2330,9 @@ function renderRegistration() {
   if (reg.problem) kv(T('regProblem'), reg.problem, 'err');
   $('regHint').textContent = reg.available === false ? T('regUnavailable') : reg.registered ? '' : T('regHint');
   $('regHint').hidden = !$('regHint').textContent;
+  const expDays = reg.registered && reg.expires ? Math.ceil((reg.expires * 1000 - Date.now()) / 86400000) : Infinity;
+  $('regExpiry').hidden = !(expDays <= 30);
+  if (expDays <= 30) $('regExpiry').textContent = T('regExpiring', Math.max(expDays, 0));
   $('regForm').hidden = !info.editable || reg.available === false;
   // With a key installed the box stays closed until asked for, to replace it.
   const closed = !!reg.licensee && !regReplacing;
@@ -2280,6 +2360,10 @@ function applyRegistration() {
   const on = !!reg.registered;
   document.querySelector('#themeSeg [data-theme-v="dusk"]').disabled = !on;
   const tab = $('tabBranding'); tab.dataset.i18n = on ? 'tabStyle' : 'tabCoffee'; tab.textContent = T(tab.dataset.i18n);
+  if (!on && !scopePreview && !FREE_SCOPES.includes(document.documentElement.dataset.scope)) {
+    applyScope('blue');
+    try { localStorage.setItem('fp_scope', 'blue'); } catch (e) {}
+  }
   if (!on && document.documentElement.dataset.theme === 'dusk') {
     document.documentElement.dataset.theme = 'light';
     try { localStorage.setItem('fp_theme', 'light'); } catch (e) {}
@@ -2449,6 +2533,13 @@ document.querySelectorAll('#themeSeg button').forEach(b => b.addEventListener('c
   lsSet('fp_theme', b.dataset.themeV);
   renderSettings();
 }));
+document.querySelectorAll('#scopeSeg button').forEach(b => b.addEventListener('click', () => {
+  const v = b.dataset.scopeV;
+  if (!reg.registered && !FREE_SCOPES.includes(v)) {
+    scopePreview = v; applyScope(v); renderScopeSeg(); return;
+  }
+  scopePreview = ''; applyScope(v); lsSet('fp_scope', v); renderScopeSeg();
+}));
 function setLang(v) {
   if (!LANGS.includes(v)) return;
   lang = v; lsSet('fp_lang', v);
@@ -2465,6 +2556,7 @@ function applyRoute() {
   const [page, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
   if (page === 'main') return;
   route = Object.hasOwn(ROUTES, page) ? ROUTES[page] : 'dash';
+  if (route !== 'settings') clearScopePreview();
   setTab = SET_TABS.includes(sub) ? sub : 'general';
   document.querySelectorAll('[data-page]').forEach(s => { s.hidden = s.dataset.page !== route; });
   document.querySelectorAll('[data-page="settings"] [data-tab]').forEach(e => {

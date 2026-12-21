@@ -88,6 +88,30 @@ test('chart tooltip follows the crosshair and anomalies stay in window', {timeou
       `tooltip at ${geom.tipLeft}, crosshair at ${geom.crossX}`);
     assert.ok(geom.dotR >= 4, 'crosshair dot is visible');
 
+    // Oscilloscope chart (1.9.2): true-sample smoke scatter paths exist
+    // (no fog polygons), the legend says samples on the raw tier, the
+    // tooltip carries min/avg/max, mdev and the lost/sent count, and the
+    // hover detail card grows the chart to 420px.
+    const scope = await page.evaluate(() => {
+      const s = document.querySelector('.fp svg');
+      const paths = [...s.querySelectorAll('path')].filter(p => (p.getAttribute('style') || '').includes('--smoke'));
+      return {
+        scatter: paths.length,
+        dots: paths.reduce((n, p) => n + (p.getAttribute('d').match(/M/g) || []).length, 0),
+        polygons: s.querySelectorAll('polygon').length,
+        legend: document.querySelector('#lgSmoke').textContent,
+        bg: getComputedStyle(s).backgroundColor,
+      };
+    });
+    assert.ok(scope.scatter >= 1 && scope.dots > 100, `smoke scatter: ${JSON.stringify(scope)}`);
+    assert.equal(scope.polygons, 0, 'fog polygons are gone');
+    assert.match(scope.legend, /samples/);
+    const tipText = await tip.textContent();
+    assert.match(tipText, /min .*avg .*max/);
+    assert.match(tipText, /mdev/);
+    assert.match(tipText, /loss: .*%/);
+    await page.waitForFunction(() => document.querySelector('.fp svg').getBoundingClientRect().height >= 419);
+
     // Anomalies: the recent loss stretch is listed, the 3-day-old one is
     // not, the range select shows the dashboard range, and the series
     // request asks for 360 minutes (6h), not 21600.

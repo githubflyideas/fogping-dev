@@ -3,6 +3,22 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.2 - 2026-12-22
+
+- **Oscilloscope charts.** The dashboard chart is redrawn in the
+  vrf-ping style: a dark scope screen, true per-packet samples as a
+  blue smoke scatter (the raw tier already returned them; the page
+  used to aggregate them away), an amber glowing per-round median
+  line, loss bars growing inside the plot with burst diamonds and a
+  red wall for down stretches, horizontal and vertical grid, and
+  dual RTT/loss axes. Panels are 264px tall; the hover detail card
+  grows its chart to 420px. The tooltip now shows min/avg/max, mdev,
+  p50, the p10-p90 range, and loss with the lost/sent count. On
+  hourly ranges (7d/30d) no samples survive rollup, so the scatter
+  draws the stored quantile spread instead, and the legend says
+  which one is on screen. UI only: no API, collection, or data
+  changes.
+
 ## 1.9.1 - 2026-12-22
 
 - **Chart tooltip and anomalies page fixed.** 1.9.0 shipped two undefined

@@ -147,10 +147,9 @@
   .legend { display:flex; gap:var(--space-3); font-size:12px; color:var(--ink-muted); align-items:center; flex-wrap:wrap; }
   .legend span { display:inline-flex; align-items:center; gap:6px; }
   .legend i { display:inline-block; width:14px; height:10px; }
-  .legend .lo { background:var(--fog-outer); }
-  .legend .li { background:var(--fog-inner); }
-  .legend .lm { height:2px; background:var(--signal); }
-  .legend .ll { height:8px; background:linear-gradient(90deg, var(--loss-1) 0 25%, var(--loss-2) 25% 50%, var(--loss-3) 50% 75%, var(--loss-4) 75%); }
+  .legend .lo { background:radial-gradient(circle,#7aa2ff 1.5px,transparent 1.6px) 0 0/5px 5px; }
+  .legend .lm { height:2px; background:#ffb02e; box-shadow:0 0 6px #ffb02e88; }
+  .legend .ll { height:8px; background:#ff4d5e; }
 
   /* FogPanel */
   .panels { display:flex; flex-direction:column; gap:var(--space-3); }
@@ -167,9 +166,12 @@
      axes must not flip when the page is right-to-left. */
   svg { direction:ltr; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
-  .fp svg { display:block; width:100%; height:212px; cursor:crosshair; }
-  .fp-tip { position:absolute; pointer-events:none; z-index:20; background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:11px; line-height:1.45; box-shadow:0 4px 12px rgba(0,0,0,.12); white-space:nowrap; color:var(--ink); }
-  .fp .note { height:212px; display:flex; align-items:center; justify-content:center; color:var(--ink-muted); font-size:12px; }
+  :root { --scope-bg:#070b12; --scope-grid:#1b2635; --scope-ink:#8fa3b8;
+          --smoke:#7aa2ff; --median:#ffb02e; --lossbar:#ff4d5e; }
+  .fp svg { display:block; width:100%; height:264px; cursor:crosshair;
+            background:var(--scope-bg); border-radius:var(--radius-sm); }
+  .fp-tip { position:absolute; pointer-events:none; z-index:20; background:#0d1420; border:1px solid #2a3a4f; border-radius:6px; padding:6px 8px; font-size:11px; line-height:1.45; box-shadow:0 4px 12px rgba(0,0,0,.12); white-space:nowrap; color:#e8eef4; font-family:var(--font-mono); }
+  .fp .note { height:264px; display:flex; align-items:center; justify-content:center; color:var(--ink-muted); font-size:12px; }
   /* Hover card: sits behind the chart (z-index 0 under the panel's 1) and
      reaches above and below it, over the neighbours, never into the flow. */
   .fp-pop { position:absolute; z-index:0; left:-12px; right:-12px; background:var(--surface-1);
@@ -344,8 +346,7 @@
         </div>
         <div class="right">
           <div class="legend" aria-hidden="true">
-            <span><i class="lo"></i>p10–p90</span>
-            <span><i class="li"></i>p25–p75</span>
+            <span><i class="lo"></i><span id="lgSmoke">smoke = samples</span></span>
             <span><i class="lm"></i><span data-i18n="lgMedian">median</span></span>
             <span><i class="ll"></i><span data-i18n="lgLoss">loss</span></span>
           </div>
@@ -634,7 +635,7 @@ const DICT = {
     siteSelf: '本机', site_online: '在线', site_delayed: '延迟', site_offline: '离线',
     otherNodes: '其他节点的该项数据', peersLoading: '正在加载其他站点数据…', peersNone: '当前没有其他站点',
     peersNoTarget: '该站点未配置或未上报此目标', peersOffline: '无数据 · 探测点离线',
-    footTargets: '目标', footRetention: '保留', days: '{0} 天', range: '时间范围', lgMedian: '中位数', lgLoss: '丢包',
+    footTargets: '目标', footRetention: '保留', days: '{0} 天', range: '时间范围', lgMedian: '中位数', lgLoss: '丢包', lgSmoke: 'smoke = 每包样本', lgSmokeHourly: 'smoke = 分位分布（小时聚合）',
     dashSum: '{0} 个目标 · 过去 {1} · 更新于 {2}', dashSumAnom: '{0} 个目标，{3} 个异常 · 过去 {1} · 更新于 {2}',
     noTargets: '暂无目标。', noTargetsEdit: '暂无目标。请在「目标」页添加。', noMatch: '无匹配「{0}」的目标。',
     st_ok: '正常', st_jitter: '抖动', st_loss: '丢包', st_down: '不可达', st_nodata: '无数据', probeErr: '无法探测',
@@ -705,7 +706,7 @@ const DICT = {
     siteSelf: 'このホスト', site_online: 'オンライン', site_delayed: '遅延', site_offline: 'オフライン',
     otherNodes: '他ノードのデータ', peersLoading: '他サイトのデータを読み込み中…', peersNone: '他のサイトはありません',
     peersNoTarget: 'このサイトに該当ターゲットはありません', peersOffline: 'データなし · オフライン',
-    footTargets: 'ターゲット', footRetention: '保存', days: '{0} 日', range: '期間', lgMedian: '中央値', lgLoss: 'ロス',
+    footTargets: 'ターゲット', footRetention: '保存', days: '{0} 日', range: '期間', lgMedian: '中央値', lgLoss: 'ロス', lgSmoke: 'smoke = パケット毎のサンプル', lgSmokeHourly: 'smoke = 分位分布（時間集計）',
     dashSum: '{0} ターゲット · 直近 {1} · {2} 更新', dashSumAnom: '{0} ターゲット、異常 {3} · 直近 {1} · {2} 更新',
     noTargets: 'ターゲットはまだありません。', noTargetsEdit: 'ターゲットがありません。「ターゲット」ページで追加してください。', noMatch: '「{0}」に一致するターゲットはありません。',
     st_ok: '正常', st_jitter: '揺らぎ', st_loss: 'ロス', st_down: '到達不能', st_nodata: 'データなし', probeErr: '計測できません',
@@ -776,7 +777,7 @@ const DICT = {
     siteSelf: 'This host', site_online: 'Online', site_delayed: 'Delayed', site_offline: 'Offline',
     otherNodes: 'Other nodes', peersLoading: 'Loading other sites…', peersNone: 'No other sites available',
     peersNoTarget: 'This site does not have or report this target', peersOffline: 'No data · offline',
-    footTargets: 'Targets', footRetention: 'Kept', days: '{0} days', range: 'Time range', lgMedian: 'median', lgLoss: 'loss',
+    footTargets: 'Targets', footRetention: 'Kept', days: '{0} days', range: 'Time range', lgMedian: 'median', lgLoss: 'loss', lgSmoke: 'smoke = samples', lgSmokeHourly: 'smoke = quantile spread (hourly)',
     dashSum: '{0} targets · last {1} · updated {2}', dashSumAnom: '{0} targets, {3} anomalous · last {1} · updated {2}',
     noTargets: 'No targets yet.', noTargetsEdit: 'No targets yet. Add one on the Targets page.', noMatch: 'No target matches "{0}".',
     st_ok: 'OK', st_jitter: 'Jitter', st_loss: 'Loss', st_down: 'Down', st_nodata: 'No data', probeErr: 'Cannot probe',
@@ -847,7 +848,7 @@ const DICT = {
     siteSelf: 'Este equipo', site_online: 'En línea', site_delayed: 'Retrasado', site_offline: 'Sin conexión',
     otherNodes: 'Otros nodos', peersLoading: 'Cargando otros sitios…', peersNone: 'No hay otros sitios disponibles',
     peersNoTarget: 'Este sitio no tiene ni informa de este objetivo', peersOffline: 'Sin datos · sin conexión',
-    footTargets: 'Objetivos', footRetention: 'Conservado', days: '{0} días', range: 'Intervalo de tiempo', lgMedian: 'mediana', lgLoss: 'pérdida',
+    footTargets: 'Objetivos', footRetention: 'Conservado', days: '{0} días', range: 'Intervalo de tiempo', lgMedian: 'mediana', lgLoss: 'pérdida', lgSmoke: 'smoke = muestras', lgSmokeHourly: 'smoke = distribución por cuantiles (por hora)',
     dashSum: '{0} objetivos · últimos {1} · actualizado {2}', dashSumAnom: '{0} objetivos, {3} con anomalías · últimos {1} · actualizado {2}',
     noTargets: 'Aún no hay objetivos.', noTargetsEdit: 'Aún no hay objetivos. Añade uno en la página de Objetivos.', noMatch: 'Ningún objetivo coincide con "{0}".',
     st_ok: 'OK', st_jitter: 'Jitter', st_loss: 'Pérdida', st_down: 'Caído', st_nodata: 'Sin datos', probeErr: 'No se puede sondear',
@@ -918,7 +919,7 @@ const DICT = {
     siteSelf: 'هذا المضيف', site_online: 'متصل', site_delayed: 'متأخر', site_offline: 'غير متصل',
     otherNodes: 'عقد أخرى', peersLoading: 'جارٍ تحميل المواقع الأخرى…', peersNone: 'لا توجد مواقع أخرى',
     peersNoTarget: 'هذا الموقع لا يملك هذا الهدف ولا يُبلغ عنه', peersOffline: 'لا بيانات · غير متصل',
-    footTargets: 'الأهداف', footRetention: 'المحفوظ', days: '{0} يوم', range: 'النطاق الزمني', lgMedian: 'الوسيط', lgLoss: 'الفقد',
+    footTargets: 'الأهداف', footRetention: 'المحفوظ', days: '{0} يوم', range: 'النطاق الزمني', lgMedian: 'الوسيط', lgLoss: 'الفقد', lgSmoke: 'smoke = عينات', lgSmokeHourly: 'smoke = توزيع الكميات (بالساعة)',
     dashSum: '{0} هدف · آخر {1} · حُدِّث {2}', dashSumAnom: '{0} هدف، {3} شاذ · آخر {1} · حُدِّث {2}',
     noTargets: 'لا أهداف بعد.', noTargetsEdit: 'لا أهداف بعد. أضف واحدًا من صفحة الأهداف.', noMatch: 'لا هدف يطابق "{0}".',
     st_ok: 'سليم', st_jitter: 'اهتزاز', st_loss: 'فقد', st_down: 'متوقف', st_nodata: 'لا بيانات', probeErr: 'تعذّر القياس',
@@ -989,7 +990,7 @@ const DICT = {
     siteSelf: 'Cet hôte', site_online: 'En ligne', site_delayed: 'En retard', site_offline: 'Hors ligne',
     otherNodes: 'Autres nœuds', peersLoading: 'Chargement des autres sites…', peersNone: 'Aucun autre site',
     peersNoTarget: 'Ce site n’a pas cette cible et ne la rapporte pas', peersOffline: 'Aucune donnée · hors ligne',
-    footTargets: 'Cibles', footRetention: 'Conservé', days: '{0} jours', range: 'Période', lgMedian: 'médiane', lgLoss: 'perte',
+    footTargets: 'Cibles', footRetention: 'Conservé', days: '{0} jours', range: 'Période', lgMedian: 'médiane', lgLoss: 'perte', lgSmoke: 'smoke = échantillons', lgSmokeHourly: 'smoke = répartition par quantiles (horaire)',
     dashSum: '{0} cibles · dernier {1} · maj {2}', dashSumAnom: '{0} cibles, {3} en anomalie · dernier {1} · maj {2}',
     noTargets: 'Aucune cible.', noTargetsEdit: 'Aucune cible. Ajoutez-en une sur la page Cibles.', noMatch: 'Aucune cible ne correspond à « {0} ».',
     st_ok: 'OK', st_jitter: 'Gigue', st_loss: 'Perte', st_down: 'Hors service', st_nodata: 'Sans données', probeErr: 'Mesure impossible',
@@ -1060,7 +1061,7 @@ const DICT = {
     siteSelf: 'Этот хост', site_online: 'В сети', site_delayed: 'Задержка', site_offline: 'Не в сети',
     otherNodes: 'Другие узлы', peersLoading: 'Загрузка других площадок…', peersNone: 'Других площадок нет',
     peersNoTarget: 'На этой площадке нет этой цели или отчёта по ней', peersOffline: 'Нет данных · не в сети',
-    footTargets: 'Цели', footRetention: 'Хранится', days: '{0} дн.', range: 'Период', lgMedian: 'медиана', lgLoss: 'потери',
+    footTargets: 'Цели', footRetention: 'Хранится', days: '{0} дн.', range: 'Период', lgMedian: 'медиана', lgLoss: 'потери', lgSmoke: 'smoke = образцы', lgSmokeHourly: 'smoke = распределение по квантилям (почасовое)',
     dashSum: 'Целей: {0} · за {1} · обновлено {2}', dashSumAnom: 'Целей: {0}, аномальных: {3} · за {1} · обновлено {2}',
     noTargets: 'Целей пока нет.', noTargetsEdit: 'Целей пока нет. Добавьте на странице «Цели».', noMatch: 'Нет цели, подходящей под «{0}».',
     st_ok: 'Норма', st_jitter: 'Джиттер', st_loss: 'Потери', st_down: 'Недоступна', st_nodata: 'Нет данных', probeErr: 'Нельзя проверить',
@@ -1259,7 +1260,9 @@ function buildModel(d, from, to, intervalSec) {
       else if (b.q) q = [b.q[0], b.q[1], b.q[1], b.q[1], b.q[2]];
       const n = b.n || 1, p95 = isNum(b.p95) ? b.p95 : (b.q ? b.q[2] : undefined);
       out.buckets.push({ t0: b.t, t1: b.t + 3600, q, loss: isNum(b.loss) ? b.loss : null,
-        down: !q && n > 0, burst: (b.bursts || 0) > 0, legacy: !b.fog });
+        down: !q && n > 0, burst: (b.bursts || 0) > 0, legacy: !b.fog,
+        mn: b.q ? b.q[0] : null, mx: b.q ? b.q[4] : null, sent: b.sent || 0,
+        bursts: b.bursts || 0 });
       if (q) { p50s.push([q[2], n]); p95s.push([p95, n]); }
       bursts += b.bursts || 0;
     }
@@ -1271,7 +1274,7 @@ function buildModel(d, from, to, intervalSec) {
   const step = Math.max(intervalSec || 60, Math.ceil(span / 180));
   const nb = Math.ceil(span / step);
   const acc = Array.from({ length: nb }, () => ({ ms: [], s: 0, r: 0, b: false }));
-  const pool = [];
+  const pool = [], samples = [], med = [];
   let sent = 0, recv = 0, bursts = 0, jit = 0, jn = 0;
   for (const r of d.rounds || []) {
     if (!r.s) continue; // could not be measured: not loss, left out of everything
@@ -1279,7 +1282,8 @@ function buildModel(d, from, to, intervalSec) {
     if (i < 0) continue;
     const a = acc[i], ms = r.ms || [];
     a.s += r.s; a.r += r.r; if (r.b) { a.b = true; bursts++; }
-    for (const v of ms) { a.ms.push(v); pool.push(v); }
+    for (const v of ms) { a.ms.push(v); pool.push(v); samples.push(r.t, v); }
+    if (ms.length) med.push(r.t, quant(ms.slice().sort((x, y) => x - y), .5));
     if (ms.length > 1) {
       let sum = 0;
       for (let k = 1; k < ms.length; k++) sum += Math.abs(ms[k] - ms[k - 1]);
@@ -1291,10 +1295,20 @@ function buildModel(d, from, to, intervalSec) {
   acc.forEach((a, i) => {
     if (!a.s) return;
     a.ms.sort((x, y) => x - y);
+    const avg = a.ms.length ? a.ms.reduce((x, v) => x + v, 0) / a.ms.length : null;
     out.buckets.push({ t0: from + i * step, t1: from + (i + 1) * step,
       q: a.ms.length ? [.1, .25, .5, .75, .9].map(p => quant(a.ms, p)) : null,
-      loss: (a.s - a.r) / a.s * 100, down: a.r === 0, burst: a.b });
+      loss: (a.s - a.r) / a.s * 100, down: a.r === 0, burst: a.b,
+      mn: a.ms.length ? a.ms[0] : null, mx: a.ms.length ? a.ms[a.ms.length - 1] : null,
+      avg, mdev: avg == null ? null : a.ms.reduce((x, v) => x + Math.abs(v - avg), 0) / a.ms.length,
+      sent: a.s, recv: a.r });
   });
+  // True per-packet samples for the smoke scatter, stride-capped so a panel
+  // never draws more than ~10000 dots; striding keeps the distribution honest.
+  const stride = Math.max(1, Math.ceil(samples.length / 2 / 10000));
+  out.samples = stride === 1 ? samples : samples.filter((_, i) => (i >> 1) % stride === 0);
+  const mStride = Math.max(1, Math.ceil(med.length / 2 / 1500));
+  out.med = mStride === 1 ? med : med.filter((_, i) => (i >> 1) % mStride === 0);
   pool.sort((x, y) => x - y);
   out.stats = { p50: quant(pool, .5), p95: quant(pool, .95), loss: sent ? (sent - recv) / sent * 100 : undefined,
                 jitter: jn ? jit / jn : undefined, bursts };
@@ -1341,38 +1355,102 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // Top of the Y axis: max(10 ms, p90 max x 1.15), on a 1/2/5 step. The 10 ms floor
 // keeps a healthy low-latency link a quiet flat line instead of magnified noise.
 function yScale(vmax) {
-  const top = Math.max(10, vmax * 1.15);
-  const raw = top / 5, p = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 5, 10].map(k => k * p).find(s => s >= raw);
+  const top = Math.max(10, vmax * 1.01);
+  const raw = top / 7, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw);
   return { step, max: step * Math.ceil(top / step - 1e-9) };
 }
 const TICKS = [300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800];
 // Loss strip steps (by lightness): up to 1%, 5%, 20%, above.
 const lossVar = l => l <= 1 ? '--loss-1' : l <= 5 ? '--loss-2' : l <= 20 ? '--loss-3' : '--loss-4';
 
-function drawChart(svg, m, uid, forceMax) {
-  const W = Math.max(320, Math.round(svg.clientWidth || svg.parentNode.clientWidth || 900)), H = 212;
-  const L = 52, R = W - 12, top = 16, bot = 168;
+function drawChart(svg, m, uid, forceMax, height) {
+  const W = Math.max(320, Math.round(svg.clientWidth || svg.parentNode.clientWidth || 900)), H = height || 264;
+  const L = 52, R = W - 46, top = 18, bot = H - 38;
   const x = t => Math.max(L, Math.min(R, L + (t - m.from) / (m.to - m.from) * (R - L)));
   const vmax = forceMax != null ? forceMax : Math.max(0, ...m.buckets.filter(b => b.q).map(b => b.q[4]));
   const ys = yScale(vmax), y = v => bot - Math.min(v, ys.max) / ys.max * (bot - top);
   const f = v => v.toFixed(1);
   const mono = 'font-family:var(--font-mono);font-size:11px';
-  let s = `<defs><pattern id="dz-${uid}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
-          `<line x1="0" y1="0" x2="0" y2="8" style="stroke:var(--crit-text);stroke-width:1;opacity:.28"></line></pattern></defs>`;
+  let s = `<rect x="0" y="0" width="${W}" height="${H}" style="fill:var(--scope-bg)"></rect>`;
+  // horizontal grid + left RTT axis; right loss axis shares the plot height
   for (let v = 0; v <= ys.max + 1e-9; v += ys.step) {
     const yy = f(y(v)), last = v + ys.step > ys.max + 1e-9;
-    s += `<line x1="${L}" x2="${R}" y1="${yy}" y2="${yy}" style="stroke:var(--grid);stroke-width:1"></line>` +
-         `<text x="${L - 8}" y="${f(y(v) + 4)}" text-anchor="end" style="fill:var(--ink-muted);${mono}">${+v.toFixed(3)}${last ? 'ms' : ''}</text>`;
+    s += `<line x1="${L}" x2="${R}" y1="${yy}" y2="${yy}" style="stroke:var(--scope-grid);stroke-width:1"></line>` +
+         `<text x="${L - 8}" y="${f(y(v) + 4)}" text-anchor="end" style="fill:var(--scope-ink);${mono}">${+v.toFixed(3)}${last ? 'ms' : ''}</text>`;
   }
-  // no-reply stretches: thin hatching, not a pink block
+  for (const lp of [0, 25, 50, 75, 100]) {
+    const yy = bot - lp / 100 * (bot - top);
+    s += `<text x="${R + 8}" y="${f(yy + 4)}" style="fill:#ff8a94;${mono}">${lp}${lp === 100 ? '%' : ''}</text>`;
+  }
+  s += `<text x="${L}" y="12" style="fill:var(--scope-ink);${mono}">RTT ms</text>` +
+       `<text x="${R + 8}" y="12" style="fill:#ff8a94;${mono}">loss</text>`;
+  // vertical grid at the time ticks
+  const span = m.to - m.from;
+  const tstep = TICKS.find(t => span / t <= 7) || 604800;
+  const tz = -new Date().getTimezoneOffset() * 60;
+  const ticks = [];
+  for (let t = Math.ceil((m.from + tz) / tstep) * tstep - tz; t < m.to; t += tstep) {
+    const xx = x(t);
+    if (xx < L + 20 || xx > R - 70) continue;
+    ticks.push([t, xx]);
+    s += `<line x1="${f(xx)}" x2="${f(xx)}" y1="${top}" y2="${bot}" style="stroke:var(--scope-grid);stroke-width:1;opacity:.55"></line>`;
+  }
+  // loss bars inside the plot, growing from the floor by loss%; a fully-down
+  // bucket is a full-height red wall; bursts get a diamond on the bar top
   const evs = findEvents(m);
+  for (const b of m.buckets) {
+    if (!(b.loss > 0)) continue;
+    const x0 = x(b.t0), x1 = x(b.t1), bw = Math.max(1.5, x1 - x0);
+    const bh = Math.max(2, Math.min(100, b.loss) / 100 * (bot - top));
+    s += `<rect x="${f(x0)}" y="${f(bot - bh)}" width="${f(bw)}" height="${f(bh)}" style="fill:var(--lossbar);opacity:${b.down ? .55 : .8}"><title>${esc(fmtPct(b.loss))}</title></rect>`;
+    if (b.burst && !b.down) {
+      const cx = x0 + bw / 2, cy = bot - bh - 5;
+      s += `<path d="M${f(cx)},${f(cy - 4)} L${f(cx + 4)},${f(cy)} L${f(cx)},${f(cy + 4)} L${f(cx - 4)},${f(cy)} Z" style="fill:var(--lossbar)"></path>`;
+    }
+  }
   for (const e of evs.filter(e => e.kind === 'down')) {
     const x0 = x(e.start), x1 = x(e.end);
-    s += `<rect x="${f(x0)}" y="${top}" width="${f(Math.max(1, x1 - x0))}" height="${bot - top}" style="fill:url(#dz-${uid})"></rect>`;
-    if (x1 - x0 > 140) s += `<text x="${f((x0 + x1) / 2)}" y="${f((top + bot) / 2 + 4)}" text-anchor="middle" style="fill:var(--crit-text);font-size:12px">${esc(T('unreachable'))}</text>`;
+    if (x1 - x0 > 140) s += `<text x="${f((x0 + x1) / 2)}" y="${f((top + bot) / 2 + 4)}" text-anchor="middle" style="fill:#ffb3ba;font-size:12px">${esc(T('unreachable'))}</text>`;
   }
-  // fog bands and the median, one shape per stretch of buckets with replies
+  // smoke scatter: true per-packet samples on the raw tier. On the hourly
+  // tier no samples survive rollup, so each bucket draws deterministic
+  // quantile dots inside its p10-p90 fog: density follows the quantiles,
+  // nothing is invented beyond the stored distribution. Dots are grouped
+  // into three opacity paths (far from the median = fainter), so the whole
+  // cloud is three DOM nodes however many samples it holds.
+  const dots = [[], [], []];
+  const push = (t, v, d) => dots[d < .18 ? 2 : d < .45 ? 1 : 0].push(`M${f(x(t))},${f(y(v))}h.01`);
+  if (m.samples && m.samples.length) {
+    const med = new Map(m.buckets.map(b => [Math.floor((b.t0 - m.from) / Math.max(1, b.t1 - b.t0)), b]));
+    for (let i = 0; i < m.samples.length; i += 2) {
+      const t = m.samples[i], v = m.samples[i + 1];
+      const b = med.get(Math.floor((t - m.from) / Math.max(1, (m.buckets[0] || {}).t1 - (m.buckets[0] || {}).t0 || 60)));
+      const spread = b && b.q ? Math.max(1, b.q[4] - b.q[0]) : 10;
+      push(t, v, b && b.q ? Math.abs(v - b.q[2]) / spread : .3);
+    }
+  } else {
+    const K = Math.max(8, Math.min(90, Math.floor(10000 / Math.max(1, m.buckets.length))));
+    const qAt = (q, u) => { // u in .1-.9 through p10,p25,p50,p75,p90
+      const pts = [[.1, q[0]], [.25, q[1]], [.5, q[2]], [.75, q[3]], [.9, q[4]]];
+      for (let i = 1; i < pts.length; i++) if (u <= pts[i][0])
+        return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * (u - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]);
+      return q[4];
+    };
+    m.buckets.forEach((b, bi) => {
+      if (!b.q) return;
+      for (let i = 0; i < K; i++) {
+        const u = .1 + .8 * (i + .5) / K;
+        const h = Math.sin((bi + 1) * 127.1 + i * 311.7) * 43758.5453;
+        const fx = h - Math.floor(h); // deterministic spread inside the bucket
+        push(b.t0 + fx * (b.t1 - b.t0), qAt(b.q, u), Math.abs(u - .5) * 1.6);
+      }
+    });
+  }
+  [.32, .55, .85].forEach((op, i) => {
+    if (dots[i].length) s += `<path d="${dots[i].join('')}" style="stroke:var(--smoke);stroke-width:2.2;stroke-linecap:round;opacity:${op}" fill="none"></path>`;
+  });
+  // median: amber with a glow underlay, one shape per stretch with replies
   const segs = []; let seg = [];
   m.buckets.forEach((b, i) => {
     const prev = m.buckets[i - 1];
@@ -1380,33 +1458,28 @@ function drawChart(svg, m, uid, forceMax) {
     if (b.q) seg.push(b);
   });
   if (seg.length) segs.push(seg);
-  for (const sg of segs) {
-    const pts = sg.length === 1 ? [[sg[0].t0, sg[0]], [sg[0].t1, sg[0]]] : sg.map(b => [(b.t0 + b.t1) / 2, b]);
-    const band = (lo, hi) => pts.map(([t, b]) => `${f(x(t))},${f(y(b.q[hi]))}`)
-      .concat(pts.slice().reverse().map(([t, b]) => `${f(x(t))},${f(y(b.q[lo]))}`)).join(' ');
-    s += `<polygon points="${band(0, 4)}" style="fill:var(--fog-outer)"></polygon>`;
-    if (!sg.every(b => b.legacy)) s += `<polygon points="${band(1, 3)}" style="fill:var(--fog-inner)"></polygon>`;
-    s += `<polyline points="${pts.map(([t, b]) => `${f(x(t))},${f(y(b.q[2]))}`).join(' ')}" style="fill:none;stroke:var(--signal);stroke-width:1.5;stroke-linejoin:round"></polyline>`;
+  const medSegs = [];
+  if (m.med && m.med.length > 1) {
+    let cur = [], prevT = null;
+    const gap = Math.max(180, span / 60);
+    for (let i = 0; i < m.med.length; i += 2) {
+      if (prevT != null && m.med[i] - prevT > gap) { if (cur.length) medSegs.push(cur); cur = []; }
+      cur.push(`${f(x(m.med[i]))},${f(y(m.med[i + 1]))}`); prevT = m.med[i];
+    }
+    if (cur.length) medSegs.push(cur);
   }
-  // Anomaly events are shown on the dedicated Anomalies page instead of cluttering the chart.
-  // loss strip: 8 px under the chart; loss never recolours the median
-  s += `<rect x="${L}" y="177" width="${R - L}" height="8" style="fill:var(--surface-2)"></rect>`;
-  for (const b of m.buckets) {
-    if (!(b.loss > 0)) continue;
-    const x0 = x(b.t0), x1 = x(b.t1);
-    s += `<rect x="${f(x0)}" y="177" width="${f(Math.max(1.5, x1 - x0))}" height="8" style="fill:var(${lossVar(b.loss)})"><title>${esc(fmtPct(b.loss))}</title></rect>`;
+  for (const linePts of medSegs.length ? medSegs : segs.map(sg =>
+      (sg.length === 1 ? [[sg[0].t0, sg[0]], [sg[0].t1, sg[0]]] : sg.map(b => [(b.t0 + b.t1) / 2, b]))
+        .map(([t, b]) => `${f(x(t))},${f(y(b.q[2]))}`))) {
+    const line = linePts.join(' ');
+    s += `<polyline points="${line}" style="fill:none;stroke:var(--median);stroke-width:7;stroke-linejoin:round;opacity:.16"></polyline>`;
+    s += `<polyline points="${line}" style="fill:none;stroke:var(--median);stroke-width:1.6;stroke-linejoin:round"></polyline>`;
   }
   // time axis; the right end is "now", in ink
-  const span = m.to - m.from;
-  const step = TICKS.find(t => span / t <= 7) || 604800;
-  const tz = -new Date().getTimezoneOffset() * 60;
-  for (let t = Math.ceil((m.from + tz) / step) * step - tz; t < m.to; t += step) {
-    const xx = x(t);
-    if (xx < L + 20 || xx > R - 70) continue;
-    s += `<text x="${f(xx)}" y="205" text-anchor="middle" style="fill:var(--ink-muted);${mono}">${step >= 86400 ? mmdd(t) : hhmm(t)}</text>`;
-  }
-  s += `<text x="${R}" y="205" text-anchor="end" style="fill:var(--ink);${mono};font-weight:600">${span > 86400 ? mmdd(m.to) + ' ' : ''}${hhmm(m.to)}</text>`;
-  s += `<g class="xhair" style="display:none"><line class="xl" x1="0" x2="0" y1="${top}" y2="${bot}" style="stroke:var(--ink-muted);stroke-width:1;stroke-dasharray:2 2"></line><circle class="xd" cx="0" cy="0" r="4.5" style="fill:var(--signal);stroke:var(--surface);stroke-width:1.5"></circle></g>`;
+  for (const [t, xx] of ticks)
+    s += `<text x="${f(xx)}" y="${H - 16}" text-anchor="middle" style="fill:var(--scope-ink);${mono}">${tstep >= 86400 ? mmdd(t) : hhmm(t)}</text>`;
+  s += `<text x="${R}" y="${H - 16}" text-anchor="end" style="fill:#e8eef4;${mono};font-weight:600">${span > 86400 ? mmdd(m.to) + ' ' : ''}${hhmm(m.to)}</text>`;
+  s += `<g class="xhair" style="display:none"><line class="xl" x1="0" x2="0" y1="${top}" y2="${bot}" style="stroke:#e8eef4;stroke-width:1;stroke-dasharray:2 2;opacity:.7"></line><circle class="xd" cx="0" cy="0" r="4.5" style="fill:var(--median);stroke:var(--scope-bg);stroke-width:1.5"></circle></g>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = s;
   svg._scrub = { m, L, R, top, bot, yMax: ys.max, W, H };
@@ -1461,9 +1534,11 @@ function bindChartScrub(svg) {
     const ts = (span > 86400 ? mmdd(mid) + ' ' : '') + hhmm(mid);
     const lines = [`<b>${esc(ts)}</b>`];
     if (best.q) {
-      lines.push(`p50: ${esc(fmtMs(best.q[2]))}`);
-      lines.push(`${esc(T('tipRange'))}: ${esc(fmtMs(best.q[0]))} – ${esc(fmtMs(best.q[4]))}`);
-      lines.push(`${esc(T('lgLoss'))}: ${esc(fmtPct(best.loss || 0))}`);
+      if (best.mn != null) lines.push(`min ${esc(fmtMs(best.mn))} · avg ${best.avg != null ? esc(fmtMs(best.avg)) : '—'} · max ${esc(fmtMs(best.mx))}`);
+      if (best.mdev != null) lines.push(`mdev: ${esc(fmtMs(best.mdev))}`);
+      lines.push(`p50: ${esc(fmtMs(best.q[2]))} · ${esc(T('tipRange'))}: ${esc(fmtMs(best.q[0]))} – ${esc(fmtMs(best.q[4]))}`);
+      const lost = best.sent && best.recv != null ? ` (${best.sent - best.recv}/${best.sent})` : '';
+      lines.push(`${esc(T('lgLoss'))}: ${esc(fmtPct(best.loss || 0))}${lost}${best.burst ? ' ◆' : ''}`);
     } else {
       lines.push(esc(T('tipUnreach')));
     }
@@ -1599,6 +1674,9 @@ function renderDash() {
   const siteName = cur ? (cur.self ? `${cur.name} (${T('siteSelf')})` : cur.name) : T('siteSelf');
   $('dashSum').textContent = summaryAt ? `${siteName} · ` + T(bad ? 'dashSumAnom' : 'dashSum', list.length, range, hhmm(summaryAt / 1000), bad) : siteName;
   document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === range)));
+  // Honest legend: raw ranges plot true per-packet samples; hourly ranges
+  // plot the stored quantile spread, and the legend says so.
+  const lg = $('lgSmoke'); if (lg) lg.textContent = T(RANGES[range] > 86400 ? 'lgSmokeHourly' : 'lgSmoke');
 }
 
 // ---- hover card --------------------------------------------------------------------
@@ -1606,6 +1684,7 @@ let openP = null;
 function closePop(p) {
   if (!p.pop) return;
   p.pinned = false;
+  if (p.model && p.model.buckets.length) { p.svg.style.height = ''; drawChart(p.svg, p.model, p.item.id); }
   p.pop.remove(); p.pop = null; p.wrap.classList.remove('open');
   if (openP === p) openP = null;
 }
@@ -1676,7 +1755,7 @@ function openPop(p) {
             card.append(el('div', 'peer-empty', pr.status === 'offline' ? T('peersOffline') : T('noData')));
           } else {
             const svg = document.createElementNS(SVGNS, 'svg');
-            svg.style.width = '100%'; svg.style.height = '212px'; svg.style.display = 'block';
+            svg.style.width = '100%'; svg.style.height = '264px'; svg.style.display = 'block'; svg.style.background = 'var(--scope-bg)'; svg.style.borderRadius = 'var(--radius-sm)'; svg.style.cursor = 'crosshair';
             card.append(svg);
             peersBox.append(card);
             drawChart(svg, m, `peer-${it.id}-${idx}`, sharedMax);
@@ -1710,6 +1789,9 @@ function openPop(p) {
   bottom.append(cfgBox);
   pop.append(topBox, hole, bottom);
   p.wrap.append(pop); p.pop = pop; p.wrap.classList.add('open');
+  // Detail view gets the tall oscilloscope (420px, vrf-ping parity); the
+  // dashboard list stays 264px so several panels share a screen.
+  if (p.model && p.model.buckets.length) { p.svg.style.height = '420px'; drawChart(p.svg, p.model, p.item.id, null, 420); }
   hole.style.height = p.fp.offsetHeight + 'px';
   pop.style.top = -topBox.offsetHeight + 'px';
   if (!d || Date.now() - d.at > 60000) loadDetail(it.name, site, dk).then(() => {

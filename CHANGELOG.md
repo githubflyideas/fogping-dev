@@ -3,6 +3,18 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.1 - 2026-12-22
+
+- **Chart tooltip and anomalies page fixed.** 1.9.0 shipped two undefined
+  names in the page script: hovering a chart showed no tooltip, and the
+  anomalies page never finished loading. The tooltip now anchors to the
+  crosshair bucket (SVG elements have no `offsetLeft`, which made its
+  position NaN), the anomalies page asks the series API for the selected
+  window in minutes (it sent seconds, fetching 60x too much), lists only
+  events inside the selected window, and its range select starts from the
+  dashboard range with matching options. Browser tests now cover hover
+  tooltip placement and the anomalies list.
+
 ## 1.9.0 - 2026-12-21
 
 - **Accounts in the web UI.** Settings → Accounts manages admin and

@@ -376,7 +376,7 @@
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <input class="field" id="anomQuery" type="search" data-i18n-ph="anomSearchPh" placeholder="Search target, address, group, status…" style="min-width:220px">
           <select class="field" id="anomRange" style="width:100px" aria-label="Range">
-            <option value="1h">1h</option><option value="4h">4h</option><option value="12h">12h</option><option value="1d">1d</option><option value="7d">7d</option><option value="30d">30d</option>
+            <option value="1h">1h</option><option value="6h">6h</option><option value="24h">24h</option><option value="7d">7d</option><option value="30d">30d</option>
           </select>
         </div>
       </div>
@@ -1406,10 +1406,10 @@ function drawChart(svg, m, uid, forceMax) {
     s += `<text x="${f(xx)}" y="205" text-anchor="middle" style="fill:var(--ink-muted);${mono}">${step >= 86400 ? mmdd(t) : hhmm(t)}</text>`;
   }
   s += `<text x="${R}" y="205" text-anchor="end" style="fill:var(--ink);${mono};font-weight:600">${span > 86400 ? mmdd(m.to) + ' ' : ''}${hhmm(m.to)}</text>`;
-  s += `<g class="xhair" style="display:none"><line class="xl" x1="0" x2="0" y1="${top}" y2="${bot}" style="stroke:var(--ink-muted);stroke-width:1;stroke-dasharray:2 2"></line><circle class="xd" cx="0" cy="0" r="3" style="fill:var(--signal);stroke:var(--surface);stroke-width:1.5"></circle></g>`;
+  s += `<g class="xhair" style="display:none"><line class="xl" x1="0" x2="0" y1="${top}" y2="${bot}" style="stroke:var(--ink-muted);stroke-width:1;stroke-dasharray:2 2"></line><circle class="xd" cx="0" cy="0" r="4.5" style="fill:var(--signal);stroke:var(--surface);stroke-width:1.5"></circle></g>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = s;
-  svg._scrub = { m, L, R, top, bot, yMax, W, H };
+  svg._scrub = { m, L, R, top, bot, yMax: ys.max, W, H };
   bindChartScrub(svg);
   return evs;
 }
@@ -1468,8 +1468,11 @@ function bindChartScrub(svg) {
       lines.push(esc(T('tipUnreach')));
     }
     tip.innerHTML = lines.join('<br>');
-    const px = ev.clientX - rect.left + svg.offsetLeft;
-    const py = Math.max(8, ev.clientY - rect.top + svg.offsetTop - tip.offsetHeight - 10);
+    // SVG elements have no offsetLeft/offsetTop; anchor to the crosshair
+    // bucket in host coordinates via the two bounding rects.
+    const hostRect = host.getBoundingClientRect();
+    const px = (rect.left - hostRect.left) + xx * (rect.width / sc.W);
+    const py = Math.max(8, (rect.top - hostRect.top) + (best.q ? (sc.bot - (Math.min(best.q[2], sc.yMax) / sc.yMax) * (sc.bot - sc.top)) * (rect.height / sc.H) : sc.top) - tip.offsetHeight - 10);
     tip.style.top = py + 'px';
     if (px + tip.offsetWidth + 16 > host.clientWidth) {
       tip.style.left = Math.max(4, px - tip.offsetWidth - 12) + 'px';
@@ -1747,7 +1750,7 @@ async function ensureAnomSeries(targets, rng) {
   });
   if (!missing.length || anomLoadingKey === key) return;
   anomLoadingKey = key;
-  const mins = RANGES[rng] || 240;
+  const span = RANGES[rng] || 21600;
   const nq = site > 0 ? `&node=${site}` : '';
   let idx = 0;
   const workers = Array.from({ length: Math.min(4, missing.length) }, async () => {
@@ -1755,8 +1758,9 @@ async function ensureAnomSeries(targets, rng) {
       const t = missing[idx++];
       if (currentSite !== site) return;
       try {
-        const raw = await getJSON(`/api/series?target=${encodeURIComponent(t.name)}&minutes=${mins}${nq}`);
-        series.set(`${site}|${t.name}|${rng}`, { at: Date.now(), model: buildModel(raw, mins) });
+        const to = Math.floor(Date.now() / 1000), from = to - span;
+        const raw = await getJSON(`/api/series?target=${encodeURIComponent(t.name)}&minutes=${span / 60}${nq}`);
+        series.set(`${site}|${t.name}|${rng}`, { at: Date.now(), model: buildModel(raw, from, to, probeCfgOf(t) ? probeCfgOf(t).interval_sec : 60) });
       } catch (e) {
         series.set(`${site}|${t.name}|${rng}`, { at: Date.now(), error: e.message });
       }
@@ -1772,9 +1776,11 @@ function renderAnom() {
   $('anomCount').hidden = !n; $('anomCount').textContent = n;
   const rSel = $('anomRange');
   if (rSel && !rSel._bound) {
-    rSel._bound = true; rSel.value = range;
+    rSel._bound = true;
+    rSel.value = RANGES[range] ? range : '6h'; // start from the dashboard range
     rSel.onchange = () => renderAnom();
   }
+  if (rSel && !RANGES[rSel.value]) rSel.value = RANGES[range] ? range : '6h';
   const qIn = $('anomQuery');
   if (qIn && !qIn._bound) {
     qIn._bound = true;
@@ -1797,7 +1803,9 @@ function renderAnom() {
     const c = series.get(`${currentSite}|${t.name}|${rng}`);
     if (!c) { pending++; continue; }
     if (c.error || !c.model) continue;
-    for (const e of detectEvents(c.model)) {
+    const winFrom = Math.floor(Date.now() / 1000) - (RANGES[rng] || 21600);
+    for (const e of findEvents(c.model)) {
+      if (e.end < winFrom) continue; // outside the selected window
       const what = eventText(e);
       if (kw) {
         const hay = [t.name, t.addr, t.group, t.type, T('st_' + e.kind), what].filter(Boolean).join(' ').toLowerCase();
@@ -1807,7 +1815,7 @@ function renderAnom() {
     }
   }
   events.sort((a, b) => b.e.start - a.e.start);
-  const long = (RANGES[rng] || 240) > 1440;
+  const long = (RANGES[rng] || 21600) > 86400;
   for (const { t, e, what } of events) {
     const tr = el('tr', 'click'), sc = el('td');
     sc.append(statusBadge(e.kind));

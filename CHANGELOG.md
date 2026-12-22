@@ -3,6 +3,23 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.6 - 2026-12-22
+
+- **HTTP targets get the right port by default.** The add-target form
+  now prefills 443 for https and 80 for http and follows scheme
+  changes until you type your own port (before, the port box started
+  empty and its spinner started at 1). The server does the same: an
+  HTTP target saved without a port takes the scheme's own. Pasting a
+  whole URL into the host field splits it into scheme, host, port and
+  path, with the URL's port winning. The expected-status field shows
+  its label instead of a bare 0.
+- **HTTP monitoring grows up.** New options: a keyword the reply body
+  must contain, a per-target timeout for slow sites, and POST. Option
+  labels are visible and translated in all seven languages. The
+  target list shows the full URL. HTTPS rounds record the certificate
+  expiry; the dashboard warns when under 30 days remain, and the API
+  summary carries `cert_expires`.
+
 ## 1.9.5 - 2026-12-22
 
 - **Bigger header, real logo, clearer locks.** The top bar grows and

@@ -18,6 +18,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -39,13 +40,17 @@ func registerHTTP() {
 		options: []optionSpec{
 			{Key: "scheme", Label: "Scheme", Kind: optChoice, Choices: []string{"https", "http"}, Default: "https",
 				Help: "https verifies the certificate; there is deliberately no option to switch that off"},
-			{Key: "method", Label: "Method", Kind: optChoice, Choices: []string{"GET", "HEAD"}, Default: "GET"},
+			{Key: "method", Label: "Method", Kind: optChoice, Choices: []string{"GET", "HEAD", "POST"}, Default: "GET"},
 			{Key: "path", Label: "Path", Kind: optString, Default: "/", MaxLen: 200,
 				Help: "Starts with /, for example /health. A query string is allowed: /ping?src=fogping"},
 			{Key: "host_header", Label: "Host header", Kind: optString, MaxLen: 253,
 				Help: "Ask for a different site on the same address (virtual hosting). Empty = the target's host."},
 			{Key: "expect_status", Label: "Expected status", Kind: optInt, Min: 0, Max: 599, Default: 0,
 				Help: "0 = any status below 400 counts as up. Otherwise only exactly this status does."},
+			{Key: "keyword", Label: "Keyword in body", Kind: optString, MaxLen: 200,
+				Help: "The reply body must contain this text, or the probe counts as loss. Empty = not checked."},
+			{Key: "timeout_ms", Label: "Timeout (ms)", Kind: optInt, Min: 0, Max: 30000, Default: 0,
+				Help: "0 = the normal probe timeout. Raise it for slow sites."},
 			{Key: "follow_redirects", Label: "Follow redirects", Kind: optBool,
 				Help: "Off: a 301 is the answer. On: follow up to 5 redirects and time the whole chain."},
 		},
@@ -57,6 +62,17 @@ func registerHTTP() {
 // validateHTTP holds the rules only this prober knows. fogping checks the types
 // and ranges the option specs declare; it cannot know that a path starts with "/".
 func validateHTTP(t *TargetCfg) error {
+	if err := splitPastedURL(t); err != nil {
+		return err
+	}
+	// No port means the scheme's own: 443 for https, 80 for http.
+	if t.Port == 0 {
+		if t.OptString("scheme") == "http" {
+			t.Port = 80
+		} else {
+			t.Port = 443
+		}
+	}
 	if t.Port < 1 || t.Port > 65535 {
 		return fmt.Errorf("http target needs a port 1-65535")
 	}
@@ -66,8 +82,40 @@ func validateHTTP(t *TargetCfg) error {
 	if p := t.OptString("path"); !validURLPath(p) {
 		return fmt.Errorf("option \"path\" must start with / and hold no spaces, # or control characters")
 	}
+	if t.OptString("keyword") != "" && t.OptString("method") == "HEAD" {
+		return fmt.Errorf("option \"keyword\" needs a method that returns a body (GET or POST)")
+	}
 	if h := t.OptString("host_header"); h != "" && !validURLHost(h) {
 		return fmt.Errorf("option \"host_header\" must be a hostname or an IP address")
+	}
+	return nil
+}
+
+// splitPastedURL splits a URL pasted into the host field into scheme,
+// host, port and path; a port in the URL wins over the port field.
+func splitPastedURL(t *TargetCfg) error {
+	// A pasted URL in the host field is split into its parts; a port in
+	// the URL wins over the port field.
+	if strings.Contains(t.Host, "://") {
+		u, err := url.Parse(t.Host)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+			return fmt.Errorf("http host must be a hostname, an IP address or an http(s) URL")
+		}
+		if t.Options == nil {
+			t.Options = map[string]any{}
+		}
+		t.Options["scheme"] = u.Scheme
+		t.Host = u.Hostname()
+		if u.Port() != "" {
+			t.Port, _ = strconv.Atoi(u.Port())
+		}
+		if u.Path != "" && u.Path != "/" {
+			path := u.Path
+			if u.RawQuery != "" {
+				path += "?" + u.RawQuery
+			}
+			t.Options["path"] = path
+		}
 	}
 	return nil
 }
@@ -191,6 +239,9 @@ func httpTransport(t TargetCfg, timeout time.Duration) *http.Transport {
 func httpRound(ctx context.Context, t TargetCfg, packets int, gap, timeout time.Duration) (Round, error) {
 	r := Round{T: time.Now().Unix(), S: packets}
 	follow := t.OptBool("follow_redirects")
+	if ms := t.OptInt("timeout_ms"); ms > 0 {
+		timeout = time.Duration(ms) * time.Millisecond
+	}
 	client := &http.Client{
 		Timeout:   timeout,
 		Transport: httpTransport(t, timeout),
@@ -213,7 +264,10 @@ func httpRound(ctx context.Context, t TargetCfg, packets int, gap, timeout time.
 				return r, ctx.Err()
 			}
 		}
-		ms, ok, err := httpOnce(ctx, client, t, target, expect)
+		ms, ok, certExp, err := httpOnce(ctx, client, t, target, expect)
+		if certExp > 0 {
+			r.C = certExp
+		}
 		var dns *net.DNSError
 		switch {
 		case ok:
@@ -236,10 +290,10 @@ func httpRound(ctx context.Context, t TargetCfg, packets int, gap, timeout time.
 // httpOnce performs one request. ok means the probe was answered acceptably; err is
 // the transport error when it was not, so the caller can tell "the network did not
 // answer" (loss) from "we could not even try" (a probe error).
-func httpOnce(ctx context.Context, client *http.Client, t TargetCfg, target string, expect int) (ms float64, ok bool, err error) {
+func httpOnce(ctx context.Context, client *http.Client, t TargetCfg, target string, expect int) (ms float64, ok bool, certExp int64, err error) {
 	req, err := http.NewRequestWithContext(ctx, t.OptString("method"), target, nil)
 	if err != nil {
-		return 0, false, err // could not even try: a probe error, not loss
+		return 0, false, 0, err // could not even try: a probe error, not loss
 	}
 	if h := t.OptString("host_header"); h != "" {
 		req.Host = h // the Host header is a field of the request, not a header map entry
@@ -249,13 +303,22 @@ func httpOnce(ctx context.Context, client *http.Client, t TargetCfg, target stri
 	resp, err := client.Do(req) // returns as soon as the headers are in
 	elapsed := time.Since(start)
 	if err != nil {
-		return 0, false, err
+		return 0, false, 0, err
 	}
-	// The body is never read: draining a large download would cost time and
-	// bandwidth for nothing.
-	resp.Body.Close()
+	defer resp.Body.Close()
+	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
+		certExp = resp.TLS.PeerCertificates[0].NotAfter.Unix()
+	}
 	if !httpStatusOK(resp.StatusCode, expect) {
-		return 0, false, nil
+		return 0, false, certExp, nil
 	}
-	return float64(elapsed.Microseconds()) / 1000.0, true, nil
+	// The body is read only for a keyword check, and only the first
+	// 256 KB: draining a large download would cost time and bandwidth.
+	if kw := t.OptString("keyword"); kw != "" {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
+		if !strings.Contains(string(body), kw) {
+			return 0, false, certExp, nil
+		}
+	}
+	return float64(elapsed.Microseconds()) / 1000.0, true, certExp, nil
 }

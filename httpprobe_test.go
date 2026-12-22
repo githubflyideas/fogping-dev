@@ -83,7 +83,7 @@ func TestHTTPInputIsJudgedStrictly(t *testing.T) {
 	for name, tg := range map[string]TargetCfg{
 		"hostile host":    {Type: typeHTTP, Host: "good.example/@evil.example", Port: 443},
 		"host with ?":     {Type: typeHTTP, Host: "a?b", Port: 443},
-		"no port":         {Type: typeHTTP, Host: "example.org"},
+		"port too big":    {Type: typeHTTP, Host: "example.org", Port: 70000},
 		"path no slash":   {Type: typeHTTP, Host: "example.org", Port: 443, Options: map[string]any{"path": "nope"}},
 		"bad scheme":      {Type: typeHTTP, Host: "example.org", Port: 443, Options: map[string]any{"scheme": "ftp"}},
 		"bad host_header": {Type: typeHTTP, Host: "example.org", Port: 443, Options: map[string]any{"host_header": "a b"}},
@@ -200,8 +200,8 @@ func TestHTTPHostHeaderSetsTLSSNI(t *testing.T) {
 	tr := httpTransport(tg, 2*time.Second)
 	tr.TLSClientConfig.RootCAs = pool
 	client := &http.Client{Timeout: 2 * time.Second, Transport: tr}
-	if _, ok, err := httpOnce(context.Background(), client, tg, httpURL(tg), 0); !ok || err != nil {
-		t.Fatalf("virtual-hosted HTTPS probe failed: ok=%v err=%v", ok, err)
+	if _, ok, certExp, err := httpOnce(context.Background(), client, tg, httpURL(tg), 0); !ok || err != nil || certExp == 0 {
+		t.Fatalf("virtual-hosted HTTPS probe failed: ok=%v err=%v certExp=%d", ok, err, certExp)
 	}
 	if gotSNI != "vhost.example" || gotHost != "vhost.example" {
 		t.Fatalf("SNI=%q Host=%q, want vhost.example", gotSNI, gotHost)
@@ -212,7 +212,7 @@ func TestHTTPHostHeaderSetsTLSSNI(t *testing.T) {
 	trNoHost := httpTransport(tgNoHost, 2*time.Second)
 	trNoHost.TLSClientConfig.RootCAs = pool
 	clientNoHost := &http.Client{Timeout: 2 * time.Second, Transport: trNoHost}
-	if _, ok, _ := httpOnce(context.Background(), clientNoHost, tgNoHost, httpURL(tgNoHost), 0); ok {
+	if _, ok, _, _ := httpOnce(context.Background(), clientNoHost, tgNoHost, httpURL(tgNoHost), 0); ok {
 		t.Fatal("mismatched certificate succeeded without host_header")
 	}
 
@@ -223,10 +223,50 @@ func TestHTTPHostHeaderSetsTLSSNI(t *testing.T) {
 	trRedir := httpTransport(tgRedir, 2*time.Second)
 	trRedir.TLSClientConfig.RootCAs = pool
 	clientRedir := &http.Client{Timeout: 2 * time.Second, Transport: trRedir}
-	if _, ok, err := httpOnce(context.Background(), clientRedir, tgRedir, httpURL(tgRedir), 0); !ok || err != nil {
+	if _, ok, _, err := httpOnce(context.Background(), clientRedir, tgRedir, httpURL(tgRedir), 0); !ok || err != nil {
 		t.Fatalf("redirect from virtual-hosted HTTPS failed: ok=%v err=%v", ok, err)
 	}
 	if gotRedirectHost == "" {
 		t.Fatal("redirect target was not reached")
+	}
+}
+
+// No port means the scheme's own port, and a pasted URL is split into
+// scheme, host, port and path with the URL's port winning.
+func TestHTTPDefaultPortAndPastedURL(t *testing.T) {
+	for _, tc := range []struct {
+		tg       TargetCfg
+		wantPort int
+		wantURL  string
+	}{
+		{TargetCfg{Type: typeHTTP, Host: "example.org"}, 443, "https://example.org:443/"},
+		{TargetCfg{Type: typeHTTP, Host: "example.org", Options: map[string]any{"scheme": "http"}}, 80, "http://example.org:80/"},
+		{TargetCfg{Type: typeHTTP, Host: "https://example.org:8443/health?x=1", Port: 443}, 8443, "https://example.org:8443/health?x=1"},
+		{TargetCfg{Type: typeHTTP, Host: "http://example.org/health"}, 80, "http://example.org:80/health"},
+	} {
+		tg := tc.tg
+		if err := normalizeTarget(&tg); err != nil {
+			t.Fatalf("%+v: %v", tc.tg, err)
+		}
+		if tg.Port != tc.wantPort || httpURL(tg) != tc.wantURL {
+			t.Errorf("%+v: port %d url %q, want %d %q", tc.tg, tg.Port, httpURL(tg), tc.wantPort, tc.wantURL)
+		}
+	}
+}
+
+func TestHTTPKeywordAndTimeoutOptions(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("all systems nominal"))
+	}))
+	defer srv.Close()
+	if r := httpRoundOf(t, httpTarget(t, srv, map[string]any{"scheme": "http", "keyword": "nominal"})); r.R != 3 {
+		t.Fatalf("keyword present: R=%d", r.R)
+	}
+	if r := httpRoundOf(t, httpTarget(t, srv, map[string]any{"scheme": "http", "keyword": "missing"})); r.R != 0 {
+		t.Fatalf("keyword missing: R=%d", r.R)
+	}
+	tg := TargetCfg{Type: typeHTTP, Host: "example.org", Port: 80, Options: map[string]any{"scheme": "http", "method": "HEAD", "keyword": "x"}}
+	if err := normalizeTarget(&tg); err == nil {
+		t.Fatal("HEAD with keyword accepted")
 	}
 }

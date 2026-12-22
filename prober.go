@@ -161,6 +161,9 @@ func proberNames(file bool) string {
 // targetAddr is the address a target is shown with: host, or host:port for a
 // prober that uses a port.
 func targetAddr(t TargetCfg) string {
+	if t.Type == typeHTTP {
+		return httpURL(t)
+	}
 	if p, ok := proberFor(t.Type); ok && p.usesPort {
 		return net.JoinHostPort(t.Host, strconv.Itoa(t.Port))
 	}

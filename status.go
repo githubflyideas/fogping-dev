@@ -127,6 +127,7 @@ type summaryItem struct {
 	Pace        string `json:"pace,omitempty"`
 	Status      string `json:"status"`
 	ProbeError  string `json:"probe_error,omitempty"`
+	CertExpires int64  `json:"cert_expires,omitempty"`
 	// Over the window. Absent (null) when nothing was measured in it.
 	P50     *float64 `json:"p50"`
 	P95     *float64 `json:"p95"`
@@ -174,6 +175,12 @@ func buildSummary(store *Store, ts []TargetCfg, win time.Duration, now time.Time
 		it := summaryItem{ID: t.ID, UID: t.UID, Name: t.Name, Group: t.Group, Type: t.Type, Addr: targetAddr(t)}
 		it.Status = targetStatus(since(day, now.Add(-4*time.Hour).Unix()))
 		_, it.ProbeError = latestState(day)
+		for i := len(day) - 1; i >= 0; i-- {
+			if day[i].C > 0 {
+				it.CertExpires = day[i].C
+				break
+			}
+		}
 		fillWindow(&it, since(day, now.Add(-win).Unix()))
 		it.Hours = lossHours(day, now)
 		out.Counts[it.Status]++

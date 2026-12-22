@@ -1284,6 +1284,7 @@ components:
         pace: { type: string, description: Probe pace on the reporting node; present on follower summaries. }
         status: { type: string, enum: [down, loss, jitter, ok, nodata] }
         probe_error: { type: string }
+        cert_expires: { type: integer, format: int64, description: "TLS certificate expiry (unix seconds), https targets only." }
         p50: { type: [number, "null"] }
         p95: { type: [number, "null"] }
         jitter: { type: [number, "null"] }

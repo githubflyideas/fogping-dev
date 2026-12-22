@@ -27,6 +27,7 @@ type Round struct {
 	// socket, a module crashed). Such a round has S == 0: it says nothing about
 	// the target, so it is not loss and is left out of every statistic.
 	E string `json:"e,omitempty"`
+	C int64  `json:"c,omitempty"` // TLS certificate expiry (unix), https rounds only
 }
 
 // errText is a probe error as stored: one line, bounded.

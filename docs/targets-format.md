@@ -41,7 +41,7 @@ later version can add optional fields without breaking older readers.
 |---|---|---|
 | `type` | yes | `"ping"` (ICMP echo), `"tcp"` (time to complete a TCP connect) or `"http"` (time to the first byte of an HTTP(S) request). `"icmp"` is accepted as a synonym for `"ping"` on import; export always writes `"ping"`. Case-insensitive. |
 | `host` | yes | Hostname, IPv4 or IPv6 address. No spaces, at most 253 characters. Hostnames are resolved every round. |
-| `port` | tcp and http | 1-65535. Ignored for `ping`. |
+| `port` | tcp; http optional | 1-65535. Ignored for `ping`. For `http`, omitted means the scheme's own port (443 https, 80 http); a URL pasted into `host` is split, and its port wins. |
 | `name` | no | What the chart shows. At most 64 printable characters, unique within one installation. Empty means the address: `host` for ping, `host:port` for tcp. |
 | `pace` | no | `"fast"` (every 15 s), `"normal"` (60 s, the default) or `"slow"` (300 s). |
 | `interval` | no | Seconds between rounds, 1-86400, overriding the pace. `0` or absent means "use the pace". |

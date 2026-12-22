@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 )
 
 // applyResult counts what one configuration changed on a follower.
@@ -74,6 +75,9 @@ func (s *Store) applyLeaderConfig(cfg leaderConfig) (applyResult, error) {
 	if err := a.saveHeld(); err != nil {
 		return a.res, err
 	}
+	if err := a.saveAppliedRevision(cfg.Revision); err != nil {
+		return a.res, err
+	}
 	return a.res, tx.Commit()
 }
 
@@ -81,7 +85,28 @@ func (s *Store) applyLeaderConfig(cfg leaderConfig) (applyResult, error) {
 // leader still sends but a conflict keeps from running here. Reports list
 // them (inactive) so the leader keeps their history: leaving them out of a
 // complete snapshot would read as a deletion there.
-const syncHeldKey = "cluster_sync_held"
+const (
+	syncHeldKey   = "cluster_sync_held"
+	appliedRevKey = "cluster_applied_revision"
+)
+
+func (a *syncApplier) saveAppliedRevision(rev int64) error {
+	_, err := a.tx.Exec(`INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`,
+		appliedRevKey, strconv.FormatInt(rev, 10))
+	return err
+}
+
+func (s *Store) appliedRevision() int64 {
+	var v string
+	if err := s.db.QueryRow(`SELECT v FROM settings WHERE k = ?`, appliedRevKey).Scan(&v); err != nil {
+		return 0
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
+}
 
 func (a *syncApplier) saveHeld() error {
 	held := []string{}
@@ -465,6 +490,7 @@ func (s *Store) leaveCluster(keep bool) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	_, _ = s.db.Exec(`DELETE FROM settings WHERE k IN (?, ?)`, appliedRevKey, syncHeldKey)
 	n, _ := res.RowsAffected()
 	return int(n), nil
 }

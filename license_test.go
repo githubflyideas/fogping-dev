@@ -322,3 +322,68 @@ func TestShippedLicenseKeys(t *testing.T) {
 		t.Fatal("the shipped keys accept a key signed with the test key")
 	}
 }
+
+func TestBrandingChartBackgroundRegistrationGate(t *testing.T) {
+	s := newTestStore(t)
+	run := NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
+	reg := loadRegistration(t.TempDir(), testLicenseKeys)
+	h := newMux(&Config{LocalOnly: true, Reg: reg}, s, run, nil)
+
+	// Two free chart backgrounds (dark, light) work without registration.
+	for _, bg := range []string{"dark", "light"} {
+		w := apiCall(h, "PUT", "/api/branding", `{"chart_bg":"`+bg+`"}`, "", "")
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"chart_bg":"`+bg+`"`) {
+			t.Fatalf("free chart background %s unregistered: %d %s", bg, w.Code, w.Body)
+		}
+	}
+	if w := apiCall(h, "GET", "/api/branding", "", "", ""); !strings.Contains(w.Body.String(), `"chart_bg":"light"`) || strings.Contains(w.Body.String(), `"theme"`) {
+		t.Fatalf("GET free chart background unregistered: %s", w.Body)
+	}
+
+	// Three registered chart backgrounds are refused while unregistered, and
+	// the header and footer stay registered-only.
+	for _, bg := range []string{"slate", "forest", "cream"} {
+		w := apiCall(h, "PUT", "/api/branding", `{"chart_bg":"`+bg+`"}`, "", "")
+		if w.Code != 403 || !strings.Contains(w.Body.String(), "registration") {
+			t.Fatalf("registered chart background %s unregistered: %d %s", bg, w.Code, w.Body)
+		}
+	}
+	if w := apiCall(h, "PUT", "/api/branding", `{"chart_bg":"light","header":"Acme"}`, "", ""); w.Code != 403 {
+		t.Fatalf("header with chart background unregistered: %d %s", w.Code, w.Body)
+	}
+	if w := apiCall(h, "PUT", "/api/branding", `{"header":"Acme","footer":""}`, "", ""); w.Code != 403 {
+		t.Fatalf("header unregistered: %d %s", w.Code, w.Body)
+	}
+	if w := apiCall(h, "PUT", "/api/branding", `{"chart_bg":"neon"}`, "", ""); w.Code != 400 {
+		t.Fatalf("invalid chart background: %d %s", w.Code, w.Body)
+	}
+	if w := apiCall(h, "GET", "/api/branding", "", "", ""); !strings.Contains(w.Body.String(), `"chart_bg":"light"`) {
+		t.Fatalf("refused writes changed the chart background: %s", w.Body)
+	}
+
+	// Registered: all five can be saved; chart_bg alone keeps header/footer,
+	// and a header/footer save keeps chart_bg.
+	if w := apiCall(h, "PUT", "/api/registration", `{"key":"`+goldenLicense+`"}`, "", ""); w.Code != 200 {
+		t.Fatalf("install key: %d %s", w.Code, w.Body)
+	}
+	apiCall(h, "PUT", "/api/branding", `{"header":"Acme","footer":"Foot"}`, "", "")
+	for _, bg := range []string{"dark", "light", "slate", "forest", "cream"} {
+		w := apiCall(h, "PUT", "/api/branding", `{"chart_bg":"`+bg+`"}`, "", "")
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"chart_bg":"`+bg+`"`) || !strings.Contains(w.Body.String(), `"header":"Acme"`) || !strings.Contains(w.Body.String(), `"footer":"Foot"`) {
+			t.Fatalf("chart background %s registered: %d %s", bg, w.Code, w.Body)
+		}
+	}
+	if w := apiCall(h, "PUT", "/api/branding", `{"header":"Acme2"}`, "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"chart_bg":"cream"`) || !strings.Contains(w.Body.String(), `"footer":""`) {
+		t.Fatalf("header/footer save: %d %s", w.Code, w.Body)
+	}
+
+	// Removing the key hides the registered background (fallback) but keeps it.
+	apiCall(h, "DELETE", "/api/registration", "", "", "")
+	if w := apiCall(h, "GET", "/api/branding", "", "", ""); strings.Contains(w.Body.String(), "cream") || strings.Contains(w.Body.String(), "Acme") {
+		t.Fatalf("registered chart background shown unregistered: %s", w.Body)
+	}
+	apiCall(h, "PUT", "/api/registration", `{"key":"`+goldenLicense+`"}`, "", "")
+	if w := apiCall(h, "GET", "/api/branding", "", "", ""); !strings.Contains(w.Body.String(), `"chart_bg":"cream"`) {
+		t.Fatalf("registered chart background not restored: %s", w.Body)
+	}
+}

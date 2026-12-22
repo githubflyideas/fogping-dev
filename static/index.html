@@ -18,6 +18,11 @@
     // Locked schemes apply at first paint too; the page drops them once it
     // learns this instance is not registered.
     document.documentElement.dataset.scope = ['cyan','cold','phosphor','cyanmagenta'].includes(sc) ? sc : 'blue';
+    var cb = null;
+    try { cb = localStorage.getItem('fp_chart_bg'); } catch (e) {}
+    // slate, forest and cream chart backgrounds come with registration; the
+    // page drops them once it learns this instance is not registered.
+    document.documentElement.dataset.chartBg = ['light','slate','forest','cream'].includes(cb) ? cb : 'dark';
   })();
 </script>
 <style>
@@ -202,6 +207,24 @@
           --smoke:#2fd35f; --median:#a6ff4d; --lossbar:#ff4d5e; }
   [data-scope="cyanmagenta"] { --scope-bg:#0a0714; --scope-grid:#241a3a; --scope-ink:#a79fc4;
           --smoke:#22d3ee; --median:#e879f9; --lossbar:#fb923c; }
+  /* Chart backgrounds. The default (dark, Obsidian) is the original canvas
+     of each colour scheme, untouched; light is free too, slate, forest and
+     cream come with registration. The --chart-* variables are only set by
+     the other backgrounds, so the default falls back to the original
+     literal colours. On the light canvases the scheme colours are deepened
+     so the smoke, the median and the loss marks stay readable. */
+  html[data-chart-bg="light"] { --scope-bg:#f8fafb; --scope-grid:#e2e8f0; --scope-ink:#475569;
+          --chart-loss-ink:#c81e1e; --chart-down-ink:#b91c1c; --chart-now:#0f172a; }
+  html[data-chart-bg="slate"] { --scope-bg:#162230; --scope-grid:#24364a; --scope-ink:#9bb0c7; }
+  html[data-chart-bg="forest"] { --scope-bg:#0f1f1a; --scope-grid:#1d382f; --scope-ink:#8fb3a6; }
+  html[data-chart-bg="cream"] { --scope-bg:#f7f2e7; --scope-grid:#e2d7c3; --scope-ink:#5c5042;
+          --chart-loss-ink:#b91c1c; --chart-down-ink:#b91c1c; --chart-now:#2b241c; }
+  html[data-chart-bg="light"], html[data-chart-bg="cream"] { --lossbar:#dc2626; }
+  html:is([data-chart-bg="light"], [data-chart-bg="cream"]):is(:root, [data-scope="blue"]) { --smoke:#3b6fe0; --median:#c26a00; }
+  html:is([data-chart-bg="light"], [data-chart-bg="cream"])[data-scope="cyan"] { --smoke:#0891b2; --median:#334155; }
+  html:is([data-chart-bg="light"], [data-chart-bg="cream"])[data-scope="cold"] { --smoke:#4f6d94; --median:#1e293b; }
+  html:is([data-chart-bg="light"], [data-chart-bg="cream"])[data-scope="phosphor"] { --smoke:#15803d; --median:#4d7c0f; }
+  html:is([data-chart-bg="light"], [data-chart-bg="cream"])[data-scope="cyanmagenta"] { --smoke:#0e7490; --median:#a21caf; --lossbar:#c2410c; }
   .scope-prev { margin-top:12px; background:var(--scope-bg); border-radius:var(--radius-sm); padding:8px 4px 2px; }
   .scope-prev svg { display:block; width:100%; height:84px; }
   .fp svg { display:block; width:100%; height:264px; cursor:crosshair;
@@ -576,6 +599,12 @@
           </div>
         </div>
         <div class="set" style="margin-top:12px">
+          <span data-i18n="chartBgTitle">Chart background</span>
+          <div class="seg" id="chartBgSeg" role="group" data-i18n-label="chartBgTitle" aria-label="Chart background">
+            <button type="button" data-chart-bg-v="dark" data-i18n="chartBgDark">Obsidian</button><button type="button" data-chart-bg-v="light" data-i18n="chartBgLight">Light</button><button type="button" data-chart-bg-v="slate" data-i18n="chartBgSlate">Slate</button><button type="button" data-chart-bg-v="forest" data-i18n="chartBgForest">Forest</button><button type="button" data-chart-bg-v="cream" data-i18n="chartBgCream">Warm</button>
+          </div>
+        </div>
+        <div class="set" style="margin-top:12px">
           <span data-i18n="scopeTitle">Chart colours</span>
           <div class="seg" id="scopeSeg" role="group" data-i18n-label="scopeTitle" aria-label="Chart colours">
             <button type="button" data-scope-v="blue" data-i18n="scopeBlue">Blue/amber</button><button type="button" data-scope-v="cyan" data-i18n="scopeCyan">Cyan</button><button type="button" data-scope-v="cold" data-i18n="scopeCold">Cold white</button><button type="button" data-scope-v="phosphor" data-i18n="scopePhosphor">Phosphor</button><button type="button" data-scope-v="cyanmagenta" data-i18n="scopeCyanMagenta">Cyan/magenta</button>
@@ -734,7 +763,7 @@ const DICT = {
     waiting: '等待首次同步', justNow: '刚刚',
     codeTTL: '有效期', codeUses: '可加入次数', codeMake: '生成加入码',
     codeOnce: '加入码仅显示一次，有效期至 {0}，可用 {1} 次。请在待加入的主机上执行：',
-    themeDusk: '暮色', themeAqua: '水兰', scopeTitle: '图表配色', scopeBlue: '蓝琥珀', scopeCyan: '青色', scopeCold: '冷白', scopePhosphor: '绿磷光', scopeCyanMagenta: '青紫', scopePreview: '预览中：此配色为注册版功能，离开本页或刷新后恢复。申请注册码：route66traffic66@gmail.com', accReadonlyLocked: '只读角色为注册版功能。申请注册码：route66traffic66@gmail.com', regExpiring: '注册码将在 {0} 天后到期，续期请邮件 route66traffic66@gmail.com。', tabGeneral: '常规', tabCoffee: 'Buy me a coffee', tabStyle: '样式与品牌',
+    themeDusk: '暮色', themeAqua: '水兰', chartBgTitle: '图表背景', chartBgDark: '深黑', chartBgLight: '浅白', chartBgSlate: '深蓝灰', chartBgForest: '深森绿', chartBgCream: '暖米白', scopeTitle: '图表配色', scopeBlue: '蓝琥珀', scopeCyan: '青色', scopeCold: '冷白', scopePhosphor: '绿磷光', scopeCyanMagenta: '青紫', scopePreview: '预览中：此配色为注册版功能，离开本页或刷新后恢复。申请注册码：route66traffic66@gmail.com', accReadonlyLocked: '只读角色为注册版功能。申请注册码：route66traffic66@gmail.com', regExpiring: '注册码将在 {0} 天后到期，续期请邮件 route66traffic66@gmail.com。', tabGeneral: '常规', tabCoffee: 'Buy me a coffee', tabStyle: '样式与品牌',
     styleTitle: '界面样式', styleHint: '主题仅保存在当前浏览器。', styleLocked: '「暮色」主题为注册版功能。',
     brandLocked: '自定义页眉与页脚为注册版功能。',
     logoTitle: 'Logo', logoHint: '替换顶栏的 FOGPING 字标。支持 PNG、JPEG、GIF，不超过 256 KB；建议高度 48 像素。',
@@ -805,7 +834,7 @@ const DICT = {
     waiting: '初回の同期待ち', justNow: 'たった今',
     codeTTL: '有効期間', codeUses: '参加回数', codeMake: '参加コードを作る',
     codeOnce: '参加コードは今回だけ表示されます。{0} まで有効、{1} 回参加できます。参加するマシンで実行してください：',
-    themeDusk: '夕暮れ', themeAqua: '水藍', scopeTitle: 'グラフ配色', scopeBlue: '青/琥珀', scopeCyan: 'シアン', scopeCold: '冷白', scopePhosphor: '蛍光緑', scopeCyanMagenta: 'シアン/マゼンタ', scopePreview: 'プレビュー中：この配色は登録版機能です。ページを離れるか再読み込みすると戻ります。登録キー申請：route66traffic66@gmail.com', accReadonlyLocked: '閲覧専用権限は登録版機能です。登録キー申請：route66traffic66@gmail.com', regExpiring: '登録キーは {0} 日後に期限切れです。更新は route66traffic66@gmail.com へ。', tabGeneral: '一般', tabCoffee: 'Buy me a coffee', tabStyle: 'スタイルとブランド',
+    themeDusk: '夕暮れ', themeAqua: '水藍', chartBgTitle: 'グラフ背景', chartBgDark: '漆黒', chartBgLight: 'ライト', chartBgSlate: 'スレート', chartBgForest: '深緑', chartBgCream: 'クリーム', scopeTitle: 'グラフ配色', scopeBlue: '青/琥珀', scopeCyan: 'シアン', scopeCold: '冷白', scopePhosphor: '蛍光緑', scopeCyanMagenta: 'シアン/マゼンタ', scopePreview: 'プレビュー中：この配色は登録版機能です。ページを離れるか再読み込みすると戻ります。登録キー申請：route66traffic66@gmail.com', accReadonlyLocked: '閲覧専用権限は登録版機能です。登録キー申請：route66traffic66@gmail.com', regExpiring: '登録キーは {0} 日後に期限切れです。更新は route66traffic66@gmail.com へ。', tabGeneral: '一般', tabCoffee: 'Buy me a coffee', tabStyle: 'スタイルとブランド',
     styleTitle: '画面スタイル', styleHint: 'テーマはこのブラウザにのみ保存されます。', styleLocked: '「夕暮れ」テーマは登録版の機能です。',
     brandLocked: 'ヘッダーとフッターのカスタマイズは登録版の機能です。',
     logoTitle: 'ロゴ', logoHint: '上部バーの FOGPING ロゴを置き換えます。PNG・JPEG・GIF、256 KB まで。推奨の高さは 48 ピクセルです。',
@@ -876,7 +905,7 @@ const DICT = {
     waiting: 'waiting for its first sync', justNow: 'just now',
     codeTTL: 'Valid for', codeUses: 'Joins', codeMake: 'Make a join code',
     codeOnce: 'The join code is shown this once. Valid until {0}, for {1} join(s). On the host that joins, run:',
-    themeDusk: 'Dusk', themeAqua: 'Aqua', scopeTitle: 'Chart colours', scopeBlue: 'Blue/amber', scopeCyan: 'Cyan', scopeCold: 'Cold white', scopePhosphor: 'Phosphor', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Previewing: this scheme comes with registration; it reverts when you leave this page or reload. To request a key: route66traffic66@gmail.com', accReadonlyLocked: 'The read-only role comes with registration. To request a key: route66traffic66@gmail.com', regExpiring: 'Your registration key expires in {0} days. To renew, email route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Style and branding',
+    themeDusk: 'Dusk', themeAqua: 'Aqua', chartBgTitle: 'Chart background', chartBgDark: 'Obsidian', chartBgLight: 'Light', chartBgSlate: 'Slate', chartBgForest: 'Forest', chartBgCream: 'Warm', scopeTitle: 'Chart colours', scopeBlue: 'Blue/amber', scopeCyan: 'Cyan', scopeCold: 'Cold white', scopePhosphor: 'Phosphor', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Previewing: this scheme comes with registration; it reverts when you leave this page or reload. To request a key: route66traffic66@gmail.com', accReadonlyLocked: 'The read-only role comes with registration. To request a key: route66traffic66@gmail.com', regExpiring: 'Your registration key expires in {0} days. To renew, email route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Style and branding',
     styleTitle: 'Page style', styleHint: 'The theme is stored in this browser only.', styleLocked: 'The Dusk theme is a registered feature.',
     brandLocked: 'A custom header and footer are registered features.',
     logoTitle: 'Logo', logoHint: 'Replaces the FOGPING wordmark in the top bar. PNG, JPEG or GIF, up to 256 KB; 48 pixels high is recommended.',
@@ -947,7 +976,7 @@ const DICT = {
     waiting: 'esperando su primera sincronización', justNow: 'ahora mismo',
     codeTTL: 'Válido durante', codeUses: 'Uniones', codeMake: 'Crear un código de unión',
     codeOnce: 'El código de unión se muestra solo esta vez. Válido hasta {0}, para {1} unión(es). En el equipo que se une, ejecuta:',
-    themeDusk: 'Atardecer', themeAqua: 'Aguamarina', scopeTitle: 'Colores del gráfico', scopeBlue: 'Azul/ámbar', scopeCyan: 'Cian', scopeCold: 'Blanco frío', scopePhosphor: 'Fósforo', scopeCyanMagenta: 'Cian/magenta', scopePreview: 'Vista previa: este esquema es de la versión registrada; se revierte al salir o recargar. Solicita una clave: route66traffic66@gmail.com', accReadonlyLocked: 'El rol de solo lectura es de la versión registrada. Solicita una clave: route66traffic66@gmail.com', regExpiring: 'Tu clave caduca en {0} días. Para renovarla, escribe a route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Estilo y marca',
+    themeDusk: 'Atardecer', themeAqua: 'Aguamarina', chartBgTitle: 'Fondo del gráfico', chartBgDark: 'Obsidiana', chartBgLight: 'Claro', chartBgSlate: 'Pizarra', chartBgForest: 'Bosque', chartBgCream: 'Cálido', scopeTitle: 'Colores del gráfico', scopeBlue: 'Azul/ámbar', scopeCyan: 'Cian', scopeCold: 'Blanco frío', scopePhosphor: 'Fósforo', scopeCyanMagenta: 'Cian/magenta', scopePreview: 'Vista previa: este esquema es de la versión registrada; se revierte al salir o recargar. Solicita una clave: route66traffic66@gmail.com', accReadonlyLocked: 'El rol de solo lectura es de la versión registrada. Solicita una clave: route66traffic66@gmail.com', regExpiring: 'Tu clave caduca en {0} días. Para renovarla, escribe a route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Estilo y marca',
     styleTitle: 'Estilo de página', styleHint: 'El tema se guarda solo en este navegador.', styleLocked: 'El tema Atardecer es una función registrada.',
     brandLocked: 'Un encabezado y un pie personalizados son funciones registradas.',
     logoTitle: 'Logotipo', logoHint: 'Sustituye el logotipo FOGPING de la barra superior. PNG, JPEG o GIF, hasta 256 KB; se recomiendan 48 píxeles de alto.',
@@ -1018,7 +1047,7 @@ const DICT = {
     waiting: 'بانتظار أول مزامنة', justNow: 'الآن',
     codeTTL: 'صالح لمدة', codeUses: 'الانضمامات', codeMake: 'إنشاء رمز انضمام',
     codeOnce: 'يُعرض رمز الانضمام هذه المرة فقط. صالح حتى {0}، لعدد {1} انضمام. على المضيف المنضمّ شغّل:',
-    themeDusk: 'الغسق', themeAqua: 'مائي', scopeTitle: 'ألوان الرسم', scopeBlue: 'أزرق/كهرماني', scopeCyan: 'سماوي', scopeCold: 'أبيض بارد', scopePhosphor: 'فوسفوري', scopeCyanMagenta: 'سماوي/أرجواني', scopePreview: 'معاينة: هذا المخطط للمسجّلين؛ يعود عند مغادرة الصفحة أو التحديث. لطلب مفتاح: route66traffic66@gmail.com', accReadonlyLocked: 'دور القراءة فقط للمسجّلين. لطلب مفتاح: route66traffic66@gmail.com', regExpiring: 'ينتهي مفتاح التسجيل خلال {0} يومًا. للتجديد راسل route66traffic66@gmail.com.', tabGeneral: 'عام', tabCoffee: 'Buy me a coffee', tabStyle: 'الأسلوب والهوية',
+    themeDusk: 'الغسق', themeAqua: 'مائي', chartBgTitle: 'خلفية الرسم', chartBgDark: 'أسود داكن', chartBgLight: 'فاتح', chartBgSlate: 'أردوازي', chartBgForest: 'أخضر غابي', chartBgCream: 'كريمي دافئ', scopeTitle: 'ألوان الرسم', scopeBlue: 'أزرق/كهرماني', scopeCyan: 'سماوي', scopeCold: 'أبيض بارد', scopePhosphor: 'فوسفوري', scopeCyanMagenta: 'سماوي/أرجواني', scopePreview: 'معاينة: هذا المخطط للمسجّلين؛ يعود عند مغادرة الصفحة أو التحديث. لطلب مفتاح: route66traffic66@gmail.com', accReadonlyLocked: 'دور القراءة فقط للمسجّلين. لطلب مفتاح: route66traffic66@gmail.com', regExpiring: 'ينتهي مفتاح التسجيل خلال {0} يومًا. للتجديد راسل route66traffic66@gmail.com.', tabGeneral: 'عام', tabCoffee: 'Buy me a coffee', tabStyle: 'الأسلوب والهوية',
     styleTitle: 'أسلوب الصفحة', styleHint: 'يُحفظ المظهر في هذا المتصفح فقط.', styleLocked: 'مظهر الغسق ميزة للمسجّلين.',
     brandLocked: 'الترويسة والتذييل المخصصان من مزايا التسجيل.',
     logoTitle: 'الشعار', logoHint: 'يستبدل شعار FOGPING في الشريط العلوي. PNG أو JPEG أو GIF، حتى 256 KB؛ ويُنصح بارتفاع 48 بكسل.',
@@ -1089,7 +1118,7 @@ const DICT = {
     waiting: 'en attente de sa première synchro', justNow: 'à l’instant',
     codeTTL: 'Valable', codeUses: 'Arrivées', codeMake: 'Créer un code d’accès',
     codeOnce: 'Le code d’accès n’est montré que cette fois. Valable jusqu’à {0}, pour {1} arrivée(s). Sur l’hôte qui rejoint, lancez :',
-    themeDusk: 'Crépuscule', themeAqua: 'Aqua', scopeTitle: 'Couleurs du graphique', scopeBlue: 'Bleu/ambre', scopeCyan: 'Cyan', scopeCold: 'Blanc froid', scopePhosphor: 'Phosphore', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Aperçu : ce schéma est réservé aux enregistrés ; il se réinitialise en quittant la page ou en rechargeant. Demander une clé : route66traffic66@gmail.com', accReadonlyLocked: 'Le rôle lecture seule est réservé aux enregistrés. Demander une clé : route66traffic66@gmail.com', regExpiring: 'Votre clé expire dans {0} jours. Pour renouveler : route66traffic66@gmail.com.', tabGeneral: 'Général', tabCoffee: 'Buy me a coffee', tabStyle: 'Style et identité',
+    themeDusk: 'Crépuscule', themeAqua: 'Aqua', chartBgTitle: 'Fond du graphique', chartBgDark: 'Obsidienne', chartBgLight: 'Clair', chartBgSlate: 'Ardoise', chartBgForest: 'Forêt', chartBgCream: 'Crème', scopeTitle: 'Couleurs du graphique', scopeBlue: 'Bleu/ambre', scopeCyan: 'Cyan', scopeCold: 'Blanc froid', scopePhosphor: 'Phosphore', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Aperçu : ce schéma est réservé aux enregistrés ; il se réinitialise en quittant la page ou en rechargeant. Demander une clé : route66traffic66@gmail.com', accReadonlyLocked: 'Le rôle lecture seule est réservé aux enregistrés. Demander une clé : route66traffic66@gmail.com', regExpiring: 'Votre clé expire dans {0} jours. Pour renouveler : route66traffic66@gmail.com.', tabGeneral: 'Général', tabCoffee: 'Buy me a coffee', tabStyle: 'Style et identité',
     styleTitle: 'Style de page', styleHint: 'Le thème est stocké dans ce navigateur seulement.', styleLocked: 'Le thème Crépuscule est réservé aux enregistrés.',
     brandLocked: 'Un en-tête et un pied de page personnalisés sont réservés aux enregistrés.',
     logoTitle: 'Logo', logoHint: 'Remplace le logo FOGPING dans la barre du haut. PNG, JPEG ou GIF, 256 Ko max ; 48 pixels de haut recommandés.',
@@ -1160,7 +1189,7 @@ const DICT = {
     waiting: 'ждёт первой синхронизации', justNow: 'только что',
     codeTTL: 'Действует', codeUses: 'Присоединений', codeMake: 'Создать код присоединения',
     codeOnce: 'Код присоединения показан только сейчас. Действует до {0}, на присоединений: {1}. На присоединяющемся хосте выполните:',
-    themeDusk: 'Сумерки', themeAqua: 'Аква', scopeTitle: 'Цвета графика', scopeBlue: 'Синий/янтарь', scopeCyan: 'Циан', scopeCold: 'Холодный белый', scopePhosphor: 'Фосфор', scopeCyanMagenta: 'Циан/пурпур', scopePreview: 'Предпросмотр: эта схема — функция регистрации; сбросится при уходе со страницы или перезагрузке. Запросить ключ: route66traffic66@gmail.com', accReadonlyLocked: 'Роль только для чтения — функция регистрации. Запросить ключ: route66traffic66@gmail.com', regExpiring: 'Ключ регистрации истекает через {0} дн. Продление: route66traffic66@gmail.com.', tabGeneral: 'Общее', tabCoffee: 'Угостить кофе', tabStyle: 'Стиль и брендинг',
+    themeDusk: 'Сумерки', themeAqua: 'Аква', chartBgTitle: 'Фон графика', chartBgDark: 'Обсидиан', chartBgLight: 'Светлый', chartBgSlate: 'Сланец', chartBgForest: 'Лесной', chartBgCream: 'Тёплый', scopeTitle: 'Цвета графика', scopeBlue: 'Синий/янтарь', scopeCyan: 'Циан', scopeCold: 'Холодный белый', scopePhosphor: 'Фосфор', scopeCyanMagenta: 'Циан/пурпур', scopePreview: 'Предпросмотр: эта схема — функция регистрации; сбросится при уходе со страницы или перезагрузке. Запросить ключ: route66traffic66@gmail.com', accReadonlyLocked: 'Роль только для чтения — функция регистрации. Запросить ключ: route66traffic66@gmail.com', regExpiring: 'Ключ регистрации истекает через {0} дн. Продление: route66traffic66@gmail.com.', tabGeneral: 'Общее', tabCoffee: 'Угостить кофе', tabStyle: 'Стиль и брендинг',
     styleTitle: 'Стиль страницы', styleHint: 'Тема хранится только в этом браузере.', styleLocked: 'Тема «Сумерки» — функция регистрации.',
     brandLocked: 'Свои шапка и подвал — функции регистрации.',
     logoTitle: 'Логотип', logoHint: 'Заменяет надпись FOGPING в верхней панели. PNG, JPEG или GIF, до 256 КБ; рекомендуется высота 48 пикселей.',
@@ -1439,10 +1468,10 @@ function drawChart(svg, m, uid, forceMax, height) {
   }
   for (const lp of [0, 25, 50, 75, 100]) {
     const yy = bot - lp / 100 * (bot - top);
-    s += `<text x="${R + 8}" y="${f(yy + 4)}" style="fill:#ff8a94;${mono}">${lp}${lp === 100 ? '%' : ''}</text>`;
+    s += `<text x="${R + 8}" y="${f(yy + 4)}" style="fill:var(--chart-loss-ink, #ff8a94);${mono}">${lp}${lp === 100 ? '%' : ''}</text>`;
   }
   s += `<text x="${L}" y="12" style="fill:var(--scope-ink);${mono}">RTT ms</text>` +
-       `<text x="${R + 8}" y="12" style="fill:#ff8a94;${mono}">loss</text>`;
+       `<text x="${R + 8}" y="12" style="fill:var(--chart-loss-ink, #ff8a94);${mono}">loss</text>`;
   // vertical grid at the time ticks
   const span = m.to - m.from;
   const tstep = TICKS.find(t => span / t <= 7) || 604800;
@@ -1469,7 +1498,7 @@ function drawChart(svg, m, uid, forceMax, height) {
   }
   for (const e of evs.filter(e => e.kind === 'down')) {
     const x0 = x(e.start), x1 = x(e.end);
-    if (x1 - x0 > 140) s += `<text x="${f((x0 + x1) / 2)}" y="${f((top + bot) / 2 + 4)}" text-anchor="middle" style="fill:#ffb3ba;font-size:12px">${esc(T('unreachable'))}</text>`;
+    if (x1 - x0 > 140) s += `<text x="${f((x0 + x1) / 2)}" y="${f((top + bot) / 2 + 4)}" text-anchor="middle" style="fill:var(--chart-down-ink, #ffb3ba);font-size:12px">${esc(T('unreachable'))}</text>`;
   }
   // smoke scatter: true per-packet samples on the raw tier. On the hourly
   // tier no samples survive rollup, so each bucket draws deterministic
@@ -1536,8 +1565,8 @@ function drawChart(svg, m, uid, forceMax, height) {
   // time axis; the right end is "now", in ink
   for (const [t, xx] of ticks)
     s += `<text x="${f(xx)}" y="${H - 16}" text-anchor="middle" style="fill:var(--scope-ink);${mono}">${tstep >= 86400 ? mmdd(t) : hhmm(t)}</text>`;
-  s += `<text x="${R}" y="${H - 16}" text-anchor="end" style="fill:#e8eef4;${mono};font-weight:600">${span > 86400 ? mmdd(m.to) + ' ' : ''}${hhmm(m.to)}</text>`;
-  s += `<g class="xhair" style="display:none"><line class="xl" x1="0" x2="0" y1="${top}" y2="${bot}" style="stroke:#e8eef4;stroke-width:1;stroke-dasharray:2 2;opacity:.7"></line><circle class="xd" cx="0" cy="0" r="4.5" style="fill:var(--median);stroke:var(--scope-bg);stroke-width:1.5"></circle></g>`;
+  s += `<text x="${R}" y="${H - 16}" text-anchor="end" style="fill:var(--chart-now, #e8eef4);${mono};font-weight:600">${span > 86400 ? mmdd(m.to) + ' ' : ''}${hhmm(m.to)}</text>`;
+  s += `<g class="xhair" style="display:none"><line class="xl" x1="0" x2="0" y1="${top}" y2="${bot}" style="stroke:var(--chart-now, #e8eef4);stroke-width:1;stroke-dasharray:2 2;opacity:.7"></line><circle class="xd" cx="0" cy="0" r="4.5" style="fill:var(--median);stroke:var(--scope-bg);stroke-width:1.5"></circle></g>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = s;
   svg._scrub = { m, L, R, top, bot, yMax: ys.max, W, H };
@@ -2265,6 +2294,7 @@ function renderSettings() {
   const theme = document.documentElement.dataset.theme;
   document.querySelectorAll('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === theme)));
   renderScopeSeg();
+  renderChartBgSeg();
   const dl = $('srvInfo'); dl.replaceChildren();
   const kv = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
   kv(T('sVersion'), info.version ? String(info.version) : '–');
@@ -2426,6 +2456,17 @@ function renderRegistration() {
 }
 // What registration changes on every page: the Dusk theme, the header and
 // footer lines, and the name of the last settings tab.
+// Chart backgrounds: dark (Obsidian, the original canvas) and light are
+// free; slate, forest and cream come with registration.
+const REG_CHART_BGS = ['slate', 'forest', 'cream'];
+function renderChartBgSeg() {
+  const cur = document.documentElement.dataset.chartBg || 'dark';
+  document.querySelectorAll('#chartBgSeg button').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.chartBgV === cur));
+    const locked = !reg.registered && REG_CHART_BGS.includes(b.dataset.chartBgV);
+    b.disabled = locked; b.classList.toggle('locked', locked);
+  });
+}
 function applyRegistration() {
   const on = !!reg.registered;
   const duskBtn = document.querySelector('#themeSeg [data-theme-v="dusk"]');
@@ -2439,6 +2480,16 @@ function applyRegistration() {
     document.documentElement.dataset.theme = 'light';
     try { localStorage.setItem('fp_theme', 'light'); } catch (e) {}
   }
+  if (!on && REG_CHART_BGS.includes(document.documentElement.dataset.chartBg)) {
+    document.documentElement.dataset.chartBg = 'dark';
+    try { localStorage.setItem('fp_chart_bg', 'dark'); } catch (e) {}
+  }
+  let savedBg = null;
+  try { savedBg = localStorage.getItem('fp_chart_bg'); } catch (e) {}
+  if (!savedBg && branding.chart_bg && (on || !REG_CHART_BGS.includes(branding.chart_bg))) {
+    document.documentElement.dataset.chartBg = branding.chart_bg;
+  }
+  renderChartBgSeg();
   const line = (id, text) => { $(id).hidden = !(on && text); $(id).textContent = on ? (text || '') : ''; };
   line('brandHead', branding.header); line('brandFoot', branding.footer);
   // The custom logo replaces the wordmark while registered.
@@ -2448,7 +2499,8 @@ function applyRegistration() {
 }
 async function loadRegistration() {
   try { reg = await getJSON('/api/registration'); } catch (e) { /* keep the last known */ }
-  try { branding = reg.registered ? await getJSON('/api/branding') : {}; } catch (e) { branding = {}; }
+  // Unregistered, the answer still carries a saved free chart background.
+  try { branding = await getJSON('/api/branding'); } catch (e) { branding = {}; }
 }
 $('regForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -2603,6 +2655,16 @@ document.querySelectorAll('#themeSeg button').forEach(b => b.addEventListener('c
   document.documentElement.dataset.theme = b.dataset.themeV;
   lsSet('fp_theme', b.dataset.themeV);
   renderSettings();
+}));
+document.querySelectorAll('#chartBgSeg button').forEach(b => b.addEventListener('click', () => {
+  const v = b.dataset.chartBgV;
+  if (!reg.registered && REG_CHART_BGS.includes(v)) return;
+  document.documentElement.dataset.chartBg = v;
+  lsSet('fp_chart_bg', v);
+  renderSettings();
+  if (info && info.editable) {
+    sendJSON('PUT', '/api/branding', { chart_bg: v }).then(res => { branding = res; }).catch(() => {});
+  }
 }));
 document.querySelectorAll('#scopeSeg button').forEach(b => b.addEventListener('click', () => {
   const v = b.dataset.scopeV;

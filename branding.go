@@ -3,13 +3,16 @@ package main
 // The registered extras that live on the server: a custom header and footer
 // line, shown on every page of the web interface, and a custom logo (logo.go;
 // docs/REGISTRATION.md). The extra theme is a browser setting and lives in
-// static/index.html.
+// static/index.html. The chart background is a browser setting too; the
+// server keeps the shared choice (2 free: dark, the original canvas, and
+// light; 3 registered: slate, forest, cream).
 
 import (
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -24,8 +27,24 @@ const (
 // Branding is GET/PUT /api/branding. Plain text: the page shows it as text,
 // never as markup.
 type Branding struct {
-	Header string `json:"header"`
-	Footer string `json:"footer"`
+	Header  string `json:"header"`
+	Footer  string `json:"footer"`
+	ChartBg string `json:"chart_bg,omitempty"`
+}
+
+// chartBackgrounds are the chart canvas backgrounds; chartBgRegistered lists
+// those that come with registration.
+var (
+	chartBackgrounds  = []string{"dark", "light", "slate", "forest", "cream"}
+	chartBgRegistered = []string{"slate", "forest", "cream"}
+)
+
+func normalizeChartBg(v string) (string, error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" || slices.Contains(chartBackgrounds, v) {
+		return v, nil
+	}
+	return "", fmt.Errorf("chart_bg: must be one of %s", strings.Join(chartBackgrounds, ", "))
 }
 
 // brandingView is what GET /api/branding returns: the text, and the custom
@@ -39,18 +58,24 @@ type brandingView struct {
 // registered.
 func (a *webApp) writeBranding(w http.ResponseWriter) {
 	v := brandingView{}
+	b, err := a.store.branding()
+	if err != nil {
+		internalErr(w, err)
+		return
+	}
 	if a.cfg.Reg.active(time.Now()) {
-		var err error
-		if v.Branding, err = a.store.branding(); err != nil {
-			internalErr(w, err)
-			return
-		}
-		_, b, err := a.store.logo()
+		v.Branding = b
+		_, logo, err := a.store.logo()
 		if err != nil {
 			internalErr(w, err)
 			return
 		}
-		v.Logo = logoTag(b)
+		v.Logo = logoTag(logo)
+	} else if !slices.Contains(chartBgRegistered, b.ChartBg) {
+		// A free chart background stays without registration; a registered one
+		// falls back to the original canvas while keeping the saved choice
+		// for when a key returns.
+		v.ChartBg = b.ChartBg
 	}
 	writeJSON(w, v)
 }
@@ -65,7 +90,7 @@ func normalizeLine(field, v string, max int) (string, error) {
 
 func (s *Store) branding() (Branding, error) {
 	var b Branding
-	rows, err := s.db.Query(`SELECT k, v FROM settings WHERE k IN ('branding.header', 'branding.footer')`)
+	rows, err := s.db.Query(`SELECT k, v FROM settings WHERE k IN ('branding.header', 'branding.footer', 'branding.chart_bg')`)
 	if err != nil {
 		return b, err
 	}
@@ -75,22 +100,25 @@ func (s *Store) branding() (Branding, error) {
 		if err := rows.Scan(&k, &v); err != nil {
 			return b, err
 		}
-		if k == "branding.header" {
+		switch k {
+		case "branding.header":
 			b.Header = v
-		} else {
+		case "branding.footer":
 			b.Footer = v
+		case "branding.chart_bg":
+			b.ChartBg = v
 		}
 	}
 	return b, rows.Err()
 }
 
-func (s *Store) setBranding(b Branding) error {
+func (s *Store) setBrandingFields(fields map[string]string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	for k, v := range map[string]string{"branding.header": b.Header, "branding.footer": b.Footer} {
+	for k, v := range fields {
 		if _, err := tx.Exec(`INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, k, v); err != nil {
 			return err
 		}
@@ -143,25 +171,64 @@ func (a *webApp) installRegistration(w http.ResponseWriter, r *http.Request, _ i
 	writeJSON(w, a.cfg.Reg.info(time.Now()))
 }
 
+// brandingPatch is PUT /api/branding. Without chart_bg it is the header and
+// footer as before; with chart_bg alone it changes only the chart background.
+type brandingPatch struct {
+	Header  *string `json:"header"`
+	Footer  *string `json:"footer"`
+	ChartBg *string `json:"chart_bg"`
+}
+
+func orEmpty(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func validateBrandingPatch(req brandingPatch, registered bool) (map[string]string, int, error) {
+	fields := map[string]string{}
+	if req.ChartBg != nil {
+		v, err := normalizeChartBg(*req.ChartBg)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		if !registered && slices.Contains(chartBgRegistered, v) {
+			return nil, http.StatusForbidden, errNotRegistered
+		}
+		fields["branding.chart_bg"] = v
+	}
+	// The header and footer keep their old rule: registered only, and a
+	// request without chart_bg sets both, an omitted one as empty.
+	lines := req.Header != nil || req.Footer != nil || req.ChartBg == nil
+	if lines && !registered {
+		return nil, http.StatusForbidden, errNotRegistered
+	}
+	if lines {
+		h, err := normalizeLine("header", orEmpty(req.Header), maxHeaderLen)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		f, err := normalizeLine("footer", orEmpty(req.Footer), maxFooterLen)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		fields["branding.header"], fields["branding.footer"] = h, f
+	}
+	return fields, 0, nil
+}
+
 func (a *webApp) putBranding(w http.ResponseWriter, r *http.Request, _ int64) {
-	if !a.cfg.Reg.active(time.Now()) {
-		jsonErr(w, http.StatusForbidden, errNotRegistered.Error())
+	var req brandingPatch
+	if !decodeJSON(w, r, &req) {
 		return
 	}
-	var b Branding
-	if !decodeJSON(w, r, &b) {
+	fields, code, err := validateBrandingPatch(req, a.cfg.Reg.active(time.Now()))
+	if err != nil {
+		jsonErr(w, code, err.Error())
 		return
 	}
-	var err error
-	if b.Header, err = normalizeLine("header", b.Header, maxHeaderLen); err != nil {
-		jsonErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if b.Footer, err = normalizeLine("footer", b.Footer, maxFooterLen); err != nil {
-		jsonErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := a.store.setBranding(b); err != nil {
+	if err := a.store.setBrandingFields(fields); err != nil {
 		internalErr(w, err)
 		return
 	}

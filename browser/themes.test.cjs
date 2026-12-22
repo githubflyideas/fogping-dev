@@ -68,6 +68,22 @@ test('colour schemes, aqua theme, readonly lock, expiry warning', {timeout: 1800
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'aqua');
     assert.equal(await page.evaluate(() => localStorage.getItem('fp_theme')), 'aqua');
 
+    // Chart backgrounds: Obsidian (the original dark canvas) and Light are free;
+    // Slate, Forest and Warm are locked while unregistered.
+    const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--scope-bg').trim());
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.chartBg), 'dark');
+    const darkBg = await bg();
+    await page.locator('#chartBgSeg [data-chart-bg-v="light"]').click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.chartBg), 'light');
+    assert.equal(await page.evaluate(() => localStorage.getItem('fp_chart_bg')), 'light');
+    assert.equal(await bg(), '#f8fafb');
+    for (const locked of ['slate', 'forest', 'cream']) {
+      assert.equal(await page.locator(`#chartBgSeg [data-chart-bg-v="${locked}"]`).isDisabled(), true, `${locked} should be locked while unregistered`);
+      assert.match(await page.locator(`#chartBgSeg [data-chart-bg-v="${locked}"]`).getAttribute('class'), /locked/);
+    }
+    await page.locator('#chartBgSeg [data-chart-bg-v="dark"]').click();
+    assert.equal(await bg(), darkBg, 'Obsidian keeps the original canvas');
+
     // Read-only role is locked in the account form while unregistered.
     await page.goto(url + '/#/settings/accounts');
     const roDisabled = await page.evaluate(() =>
@@ -81,6 +97,20 @@ test('colour schemes, aqua theme, readonly lock, expiry warning', {timeout: 1800
       expires: Math.floor(Date.now() / 1000) + 10 * 86400};
     await page.goto(url + '/#/settings/registration');
     await page.reload();
+    // Registered: the three extra chart backgrounds unlock and switch live.
+    await page.goto(url + '/#/settings/branding');
+    await page.waitForFunction(() => !document.querySelector('#chartBgSeg [data-chart-bg-v="slate"]').disabled);
+    for (const [v, want] of [['slate', '#162230'], ['forest', '#0f1f1a'], ['cream', '#f7f2e7']]) {
+      const btn = page.locator(`#chartBgSeg [data-chart-bg-v="${v}"]`);
+      assert.equal(await btn.isDisabled(), false, `${v} unlocks when registered`);
+      await btn.click();
+      assert.equal(await bg(), want);
+      assert.equal(await btn.getAttribute('aria-pressed'), 'true');
+    }
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.chartBg === 'cream');
+    await page.goto(url + '/#/settings/registration');
+
     await page.locator('#regExpiry').waitFor({state: 'visible'});
     assert.match(await page.locator('#regExpiry').textContent(), /expires in 10 days/);
 

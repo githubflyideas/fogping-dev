@@ -917,7 +917,7 @@ paths:
     get:
       tags: [registration]
       operationId: getBranding
-      summary: The custom header and footer lines and the logo's tag. Empty while not registered.
+      summary: The custom header and footer lines, the logo's tag and the chart background. Header, footer and logo are empty while not registered.
       responses:
         "200":
           description: Header and footer, plain text, and the logo's tag.
@@ -929,7 +929,7 @@ paths:
     put:
       tags: [registration]
       operationId: setBranding
-      summary: Set the custom header and footer (registered, needs an admin).
+      summary: Set the custom header and footer (registered, needs an admin), and/or the chart background (needs an admin; slate, forest and cream require registration).
       requestBody:
         required: true
         content:
@@ -1392,11 +1392,13 @@ components:
       properties:
         header: { type: string, maxLength: 120, description: "Plain text, one line." }
         footer: { type: string, maxLength: 240, description: "Plain text, one line." }
+        chart_bg: { type: string, enum: ["", dark, light, slate, forest, cream], description: "Chart canvas background. dark (the original canvas) and light are free; slate, forest and cream require registration. Sent alone, the header and footer are left as they are." }
     BrandingView:
       type: object
       properties:
         header: { type: string }
         footer: { type: string }
+        chart_bg: { type: string, enum: ["", dark, light, slate, forest, cream], description: "Saved chart background; registered-only backgrounds are omitted while unregistered." }
         logo: { type: string, description: "Changes with the custom logo; empty for none. GET /api/branding/logo serves it." }
     ClusterInfo:
       type: object

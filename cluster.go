@@ -59,6 +59,7 @@ type Cluster struct {
 	quit     chan struct{}
 	quitOnce sync.Once
 	syncMu   sync.Mutex
+	joined   bool // true only on the startup that actually joined the cluster
 }
 
 // until is stop, or this follower leaving, whichever comes first.
@@ -249,7 +250,22 @@ func apiErrorText(status int, body []byte) string {
 
 // syncLoop pulls the configuration at start, every minute, and whenever a
 // stopped target is resumed.
+// loadAppliedRevision restores the last persisted applied revision on a
+// follower startup so the first pull reports it instead of 0.
+func (c *Cluster) loadAppliedRevision(store *Store) {
+	if c == nil || c.Role != roleFollower || store == nil {
+		return
+	}
+	rev := store.appliedRevision()
+	c.mu.Lock()
+	if c.status.AppliedRevision == 0 && rev > 0 {
+		c.status.AppliedRevision = rev
+	}
+	c.mu.Unlock()
+}
+
 func (c *Cluster) syncLoop(store *Store, run *Runner, stop <-chan struct{}) {
+	c.loadAppliedRevision(store)
 	ctx := doneContext(stop)
 	t := time.NewTicker(syncEvery)
 	defer t.Stop()
@@ -478,6 +494,7 @@ func setupCluster(dir string, leader bool, join, nodeName, code string) (*Cluste
 			log.Printf("cluster: joined %s as %q", f.Leader, f.NodeName)
 		}
 		c.file = f
+		c.joined = !member
 		return c, nil
 	case member:
 		return newFollower(f), nil

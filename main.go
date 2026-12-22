@@ -180,6 +180,7 @@ func main() {
 	goBackground(func() { store.flushLoop(stop) })
 	goBackground(func() { housekeeping(cfg, store, stop) })
 	if cluster.isFollower() {
+		cluster.loadAppliedRevision(store)
 		goBackground(func() { cluster.syncLoop(store, run, cluster.until(stop)) })
 		goBackground(func() { cluster.reportLoop(store, cluster.until(stop)) })
 	}
@@ -233,7 +234,7 @@ func wireClusterAccounts(cfg *Config, cluster *Cluster, join string) error {
 			return err
 		}
 	}
-	if cluster != nil && cluster.Role == roleFollower && join != "" {
+	if cluster != nil && cluster.Role == roleFollower && cluster.joined {
 		log.Printf("cluster: the leader's accounts replace this host's account table at the first sync; manage accounts on the leader")
 	}
 	return nil

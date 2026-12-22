@@ -3,6 +3,21 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.8 - 2026-12-23
+
+- **Five chart canvas backgrounds.** Settings → Page style gains a
+  Chart background row: Obsidian (the original dark canvas, default)
+  and Light are free; Slate, Forest and Warm unlock with
+  registration, locked in the UI and refused by the API while
+  unregistered. The choice persists in the browser, the preview
+  updates live, and labels are in all seven languages. On the light
+  canvases the colour schemes deepen so the smoke, median line and
+  loss marks stay readable.
+- **Cluster polish.** A follower's applied revision survives a
+  restart instead of briefly reading 0, the account-table log line
+  only appears on an actual fresh join, and the follower
+  pause/resume refusal now says how to get edit access.
+
 ## 1.9.7 - 2026-12-22
 
 - **HTTP targets can carry headers and Basic auth.** Custom request

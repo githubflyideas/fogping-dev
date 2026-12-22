@@ -500,7 +500,11 @@ func latestState(rec []Round) (down bool, probeErr string) {
 func (a *webApp) write(h func(w http.ResponseWriter, r *http.Request, id int64)) http.HandlerFunc {
 	return a.guard(func(w http.ResponseWriter, r *http.Request) {
 		if !a.canEdit() {
-			jsonErr(w, http.StatusForbidden, "read-only: configure a login account or restart with --localhost to make changes")
+			msg := "read-only: configure a login account or restart with --localhost to make changes"
+			if a.cfg.cluster().isFollower() {
+				msg = "read-only: create an admin account on the leader (accounts sync to followers) or restart with --localhost to make changes"
+			}
+			jsonErr(w, http.StatusForbidden, msg)
 			return
 		}
 		if !sameOrigin(r) {

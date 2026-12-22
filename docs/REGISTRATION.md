@@ -7,6 +7,7 @@ A registration key gives:
 
 - **more cluster nodes**: as many as the key states, the leader included;
 - **the Dusk theme**, next to the free Light, Aqua and Dark;
+- **three extra chart backgrounds** (Slate, Forest and Warm), next to the two free ones (Obsidian, the original dark canvas, and Light);
 - **three more chart colour schemes** (cold white, phosphor and
   cyan/magenta; blue/amber and cyan are free, and locked schemes can be
   previewed in Settings);
@@ -23,7 +24,7 @@ To request a key, email route66traffic66@gmail.com.
 
 Settings has four tabs: General, Cluster, Registration and **Buy me a
 coffee**. The last one holds the theme, the logo and the header and footer;
-before registering, Dusk, the extra chart colours, the logo and the header
+before registering, Dusk, Slate, Forest, Warm, the extra chart colours, the logo and the header
 and footer are shown there locked. Once registered, the tab is named **Style and branding** and they
 unlock.
 
@@ -50,7 +51,7 @@ is registered to.
 
 - Nodes already in a cluster **never stop** probing. Only new joins are
   counted against the free limit of 3 again.
-- The Dusk theme, the extra chart colours, the logo and the header and
+- The Dusk theme, the Slate, Forest and Warm chart backgrounds, the extra chart colours, the logo and the header and
   footer lock again; the wordmark returns and the header and footer leave
   the pages. The logo and the text are kept, and show again with a new key.
   The Style and branding tab is named Buy me a coffee again.
@@ -66,8 +67,8 @@ is registered to.
 | GET | /api/registration | State: `registered`, `licensee`, `nodes`, `expires`, `node_limit`, and `problem` when the key file cannot be used |
 | PUT | /api/registration | Install a key: `{"key": "FPK1.…"}` (admin) |
 | DELETE | /api/registration | Remove it (admin) |
-| GET | /api/branding | The header and footer, and the logo's tag; empty while not registered |
-| PUT | /api/branding | Set the header and footer: `{"header": "…", "footer": "…"}` (admin, registered) |
+| GET | /api/branding | The header and footer, and the logo's tag (empty while not registered), and the chart background |
+| PUT | /api/branding | Set the header and footer: `{"header": "…", "footer": "…"}` (admin, registered), and/or the chart background: `{"chart_bg": "…"}` (admin; Slate, Forest and Warm require registration) |
 | GET | /api/branding/logo | The custom logo image; 404 when none or not registered |
 | PUT | /api/branding/logo | Set it: the image as the body, PNG, JPEG or GIF, at most 256 KB (admin, registered) |
 | DELETE | /api/branding/logo | Remove it (admin) |

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -810,5 +812,144 @@ func TestFollowerReapply(t *testing.T) {
 			}
 			t.Fatal("synced target not running")
 		})
+	}
+}
+
+func TestFollowerAppliedRevisionPersistsAcrossRestart(t *testing.T) {
+	h := newClusterHarness(t)
+	_, _ = h.leader.CreateTarget(tcpTarget("a"))
+	f, err := h.join(t, "sh-restart", h.code(t, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := newTestStore(t)
+	frun := NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, fs, NewDetector(fs))
+	c := newFollower(f)
+	c.syncOnce(fs, frun)
+	wantRev := h.leader.clusterRevision()
+	if got := fs.appliedRevision(); got != wantRev {
+		t.Fatalf("persisted appliedRevision = %d, want %d", got, wantRev)
+	}
+
+	// Simulate a follower restart: fresh Cluster against the same Store.
+	c2 := newFollower(f)
+	c2.loadAppliedRevision(fs)
+	if st := c2.snapshot(); st.AppliedRevision != wantRev {
+		t.Fatalf("after restart loadAppliedRevision: got %d, want %d", st.AppliedRevision, wantRev)
+	}
+	// First pull after restart must report wantRev, never 0.
+	c2.syncOnce(fs, frun)
+	nodes, _ := h.leader.clusterNodes()
+	if len(nodes) != 1 || nodes[0].AppliedRevision != wantRev {
+		t.Fatalf("leader view right after follower restart: %+v, want AppliedRevision=%d", nodes, wantRev)
+	}
+
+	// Leaving the cluster clears the persisted applied revision.
+	if _, err := fs.leaveCluster(true); err != nil {
+		t.Fatal(err)
+	}
+	if got := fs.appliedRevision(); got != 0 {
+		t.Fatalf("after leaveCluster, appliedRevision = %d, want 0", got)
+	}
+}
+
+func TestFollowerAccountTableLogOnlyOnFreshJoin(t *testing.T) {
+	h := newClusterHarness(t)
+	dir := t.TempDir()
+	code := h.code(t, "")
+
+	var buf bytes.Buffer
+	oldOut := log.Writer()
+	log.SetOutput(&buf)
+	defer log.SetOutput(oldOut)
+
+	// Fresh join: cluster.joined is true and the notice is logged once.
+	c1, err := setupCluster(dir, false, h.srv.URL, "sh-log", code)
+	if err != nil {
+		t.Fatalf("fresh setupCluster: %v", err)
+	}
+	if !c1.joined {
+		t.Fatal("fresh join should set cluster.joined = true")
+	}
+	if err := wireClusterAccounts(&Config{}, c1, h.srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "replace this host's account table") {
+		t.Fatalf("expected account replacement log on fresh join, got %q", buf.String())
+	}
+
+	// Restart with --join still present: cluster.json exists, so no misleading log.
+	buf.Reset()
+	c2, err := setupCluster(dir, false, h.srv.URL, "sh-log", "")
+	if err != nil {
+		t.Fatalf("restart setupCluster: %v", err)
+	}
+	if c2.joined {
+		t.Fatal("restart with existing cluster.json should set cluster.joined = false")
+	}
+	if err := wireClusterAccounts(&Config{}, c2, h.srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "replace this host's account table") {
+		t.Fatalf("unexpected account replacement log on restart: %q", buf.String())
+	}
+}
+
+func TestFollowerPauseResumeRequiresAuthWhenPublic(t *testing.T) {
+	s := newTestStore(t)
+	run := NewRunner(ProbeCfg{IntervalSec: 3600, Packets: 1, TimeoutMs: 50}, s, NewDetector(s))
+	us := newMemoryUserStore()
+	fol := newFollower(clusterFile{Leader: "http://leader.example:8518", NodeName: "f1", NodeID: 1, Token: "tok"})
+	fol.users = us
+	h := newMux(&Config{LocalOnly: false, Cluster: fol, Users: us}, s, run, nil)
+
+	// Seed a synced target.
+	_, err := s.applyLeaderConfig(leaderConfig{Protocol: clusterProtocol, Revision: 1, Targets: []wireTarget{
+		{UID: "0123456789abcdef0123456789abcdef", Name: "t-pause", Type: "tcp", Host: "127.0.0.1", Port: 80},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, _ := s.ActiveTargets()
+	idStr := itoa64(targets[0].ID)
+
+	// Without accounts on a non-localhost follower, stop/resume stay read-only (403)
+	// with guidance to create an admin account on the leader.
+	if w := apiCall(h, "POST", "/api/targets/"+idStr+"/stop", "", "", ""); w.Code != 403 || !strings.Contains(w.Body.String(), "leader") {
+		t.Fatalf("public follower stop without accounts: %d %s", w.Code, w.Body)
+	}
+	if w := apiCall(h, "POST", "/api/targets/"+idStr+"/resume", "", "", ""); w.Code != 403 || !strings.Contains(w.Body.String(), "leader") {
+		t.Fatalf("public follower resume without accounts: %d %s", w.Code, w.Body)
+	}
+
+	// Once an admin account syncs from the leader and signs in, stop and resume succeed.
+	hash, err := hashPassword("SecretPass123!")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := us.applySynced(accountsSnapshot{
+		Version: 1,
+		Users:   []LocalUser{{ID: 1, Username: "ops", Role: roleAdmin, PasswordHash: hash}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	loginRes := apiCall(h, "POST", "/api/login", `{"user":"ops","pass":"SecretPass123!"}`, "", "")
+	if loginRes.Code != 200 {
+		t.Fatalf("login synced admin: %d %s", loginRes.Code, loginRes.Body)
+	}
+	cookie := loginRes.Result().Cookies()[0]
+	authedCall := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.Host = "127.0.0.1:8518"
+		req.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	if w := authedCall("POST", "/api/targets/"+idStr+"/stop"); w.Code != 200 {
+		t.Fatalf("authed follower stop: %d %s", w.Code, w.Body)
+	}
+	if w := authedCall("POST", "/api/targets/"+idStr+"/resume"); w.Code != 200 {
+		t.Fatalf("authed follower resume: %d %s", w.Code, w.Body)
 	}
 }

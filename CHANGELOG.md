@@ -3,6 +3,21 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.7 - 2026-12-22
+
+- **HTTP targets can carry headers and Basic auth.** Custom request
+  headers (one `Name: value` per line) and a Basic-auth user/password
+  pair join the HTTP options; setting both Basic auth and an
+  Authorization header is refused. Secrets are masked in every API
+  answer, export and the editor — sending the mask back keeps the
+  stored value, and an imported mask is dropped rather than probed
+  with.
+- **HTTP phase timing.** Every HTTP round records DNS, TCP, TLS and
+  time-to-first-byte (median of the answered probes, or the last
+  attempt with its failed stage). The chart tooltip and the detail
+  card show the breakdown; `/api/series` rounds carry it as `ph` and
+  `/api/summary` as `http_phases`.
+
 ## 1.9.6 - 2026-12-22
 
 - **HTTP targets get the right port by default.** The add-target form

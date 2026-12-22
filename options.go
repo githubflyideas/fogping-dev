@@ -100,6 +100,10 @@ type optionSpec struct {
 	Max      int      `json:"max,omitempty"`     // int; 0 means no upper bound
 	MaxLen   int      `json:"max_len,omitempty"` // string, default 256
 	Choices  []string `json:"choices,omitempty"` // choice
+	// Multiline strings may hold newlines (one header per line); Secret
+	// strings are masked in every API answer and export (see web.go).
+	Multiline bool `json:"multiline,omitempty"`
+	Secret    bool `json:"secret,omitempty"`
 }
 
 // validateSpecs checks a prober's option declarations.
@@ -141,30 +145,7 @@ func validateSpecs(specs []optionSpec) error {
 func coerceOption(s optionSpec, v any) (any, error) {
 	switch s.Kind {
 	case optString, optChoice:
-		str, ok := v.(string)
-		if !ok {
-			return nil, coded(codeWrongType, "must be text")
-		}
-		str = strings.TrimSpace(str)
-		if strings.ContainsFunc(str, unicode.IsControl) {
-			return nil, coded(codeBadValue, "must not contain control characters")
-		}
-		if s.Kind == optChoice {
-			for _, c := range s.Choices {
-				if str == c {
-					return str, nil
-				}
-			}
-			return nil, coded(codeBadChoice, "must be one of %s", strings.Join(s.Choices, "|"))
-		}
-		max := s.MaxLen
-		if max == 0 {
-			max = defaultMaxLen
-		}
-		if utf8.RuneCountInString(str) > max {
-			return nil, coded(codeTooLong, "must be at most %d characters", max)
-		}
-		return str, nil
+		return coerceStringOption(s, v)
 	case optInt:
 		var n int
 		switch x := v.(type) {
@@ -193,6 +174,45 @@ func coerceOption(s optionSpec, v any) (any, error) {
 		return b, nil
 	}
 	return nil, fmt.Errorf("unknown kind")
+}
+
+// coerceStringOption is coerceOption's text branch.
+func coerceStringOption(s optionSpec, v any) (any, error) {
+	str, ok := v.(string)
+	if !ok {
+		return nil, coded(codeWrongType, "must be text")
+	}
+	str = strings.TrimSpace(str)
+	if s.Multiline {
+		str = strings.ReplaceAll(str, "\r\n", "\n")
+	}
+	if hasBadControl(str, s.Multiline) {
+		return nil, coded(codeBadValue, "must not contain control characters")
+	}
+	if s.Kind == optChoice {
+		for _, c := range s.Choices {
+			if str == c {
+				return str, nil
+			}
+		}
+		return nil, coded(codeBadChoice, "must be one of %s", strings.Join(s.Choices, "|"))
+	}
+	max := s.MaxLen
+	if max == 0 {
+		max = defaultMaxLen
+	}
+	if utf8.RuneCountInString(str) > max {
+		return nil, coded(codeTooLong, "must be at most %d characters", max)
+	}
+	return str, nil
+}
+
+// hasBadControl reports control characters in a string option; a
+// multiline option may hold newlines and tabs.
+func hasBadControl(str string, multiline bool) bool {
+	return strings.ContainsFunc(str, func(r rune) bool {
+		return unicode.IsControl(r) && !(multiline && (r == '\n' || r == '\t'))
+	})
 }
 
 // normalizeOptions validates t.Options against the prober's specs, fills in
@@ -300,4 +320,111 @@ func sameTarget(a, b TargetCfg) bool {
 	return a.ID == b.ID && a.Name == b.Name && a.Type == b.Type && a.Host == b.Host &&
 		a.Port == b.Port && a.Pace == b.Pace && a.IntervalSec == b.IntervalSec &&
 		encodeOptions(a.Options) == encodeOptions(b.Options)
+}
+
+// secretMask is what a stored secret looks like in every answer fogping
+// gives: API lists, write responses, exports and the editor. Sending the
+// mask back on update means "keep the stored value"; on create or import
+// it is dropped, never stored as a real credential.
+const secretMask = "********"
+
+// maskedOptions copies options with secrets masked: Secret options whole,
+// and sensitive header values line by line. The stored map is untouched.
+func maskedOptions(t TargetCfg) map[string]any {
+	if len(t.Options) == 0 {
+		return t.Options
+	}
+	out := make(map[string]any, len(t.Options))
+	for k, v := range t.Options {
+		out[k] = v
+	}
+	if p, ok := proberFor(t.Type); ok {
+		for _, s := range p.options {
+			if s.Secret {
+				if _, set := out[s.Key]; set {
+					out[s.Key] = secretMask
+				}
+			}
+		}
+	}
+	if raw, ok := out["headers"].(string); ok {
+		out["headers"] = maskHeaderLines(raw)
+	}
+	return out
+}
+
+func maskHeaderLines(raw string) string {
+	lines := strings.Split(raw, "\n")
+	for i, line := range lines {
+		name, _, found := strings.Cut(line, ":")
+		if found && sensitiveHeader(strings.TrimSpace(name)) {
+			lines[i] = strings.TrimSpace(name) + ": " + secretMask
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// restoreMaskedSecrets resolves mask placeholders in an incoming target
+// against the stored one (nil when creating): a masked secret keeps the
+// stored value, a masked header line keeps the stored line of that name,
+// and a mask with nothing stored behind it is dropped.
+func restoreMaskedSecrets(t *TargetCfg, old *TargetCfg) {
+	if len(t.Options) == 0 {
+		return
+	}
+	var oldOpts map[string]any
+	if old != nil {
+		oldOpts = old.Options
+	}
+	if p, ok := proberFor(t.Type); ok {
+		for _, s := range p.options {
+			if s.Secret && t.Options[s.Key] == secretMask {
+				if v, set := oldOpts[s.Key]; set {
+					t.Options[s.Key] = v
+				} else {
+					delete(t.Options, s.Key)
+				}
+			}
+		}
+	}
+	restoreMaskedHeaders(t, oldOpts)
+
+}
+
+// restoreMaskedHeaders resolves masked sensitive header lines against the
+// stored headers: each keeps the stored line of that name, or is dropped.
+func restoreMaskedHeaders(t *TargetCfg, oldOpts map[string]any) {
+	raw, ok := t.Options["headers"].(string)
+	if !ok || !strings.Contains(raw, secretMask) {
+		return
+	}
+	stored := map[string][]string{}
+	if oldRaw, ok := oldOpts["headers"].(string); ok {
+		for _, line := range strings.Split(oldRaw, "\n") {
+			if name, _, found := strings.Cut(line, ":"); found {
+				k := strings.ToLower(strings.TrimSpace(name))
+				stored[k] = append(stored[k], strings.TrimSpace(line))
+			}
+		}
+	}
+	var kept []string
+	for _, line := range strings.Split(raw, "\n") {
+		name, value, found := strings.Cut(line, ":")
+		if found && strings.TrimSpace(value) == secretMask && sensitiveHeader(strings.TrimSpace(name)) {
+			k := strings.ToLower(strings.TrimSpace(name))
+			if len(stored[k]) > 0 {
+				kept = append(kept, stored[k][0])
+				stored[k] = stored[k][1:]
+			}
+			continue
+		}
+		if strings.TrimSpace(line) != "" {
+			kept = append(kept, strings.TrimSpace(line))
+		}
+	}
+	if len(kept) == 0 {
+		delete(t.Options, "headers")
+	} else {
+		t.Options["headers"] = strings.Join(kept, "\n")
+	}
 }

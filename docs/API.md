@@ -125,6 +125,13 @@ Since 1.7 a bucket also has `fog` (p10/p25/p50/p75/p90 in ms, the fog chart's
 bands), `p95`, `jitter` (mean, ms) and `max_loss` (the worst single round's
 loss, percent). Buckets rolled up by an older fogping do not have them.
 
+An HTTP round also carries `ph`, its phase breakdown in milliseconds:
+`{"dns_ms": 1.2, "tcp_ms": 3.4, "tls_ms": 5.6, "ttfb_ms": 20.1,
+"total_ms": 30.3}` — the median of the round's answered probes. When no
+probe answered, `ph` is the last attempt and `ph.failed` names the stage
+that gave up: `dns`, `tcp`, `tls`, `ttfb`, `status` or `keyword`. An
+HTTPS round carries `c`, the certificate expiry (Unix seconds).
+
 A round that could not be measured at all (DNS failed, no ICMP socket) has `s: 0`
 and `e` set to the reason. It is not loss: it is left out of every statistic, and
 `/api/targets` and `/api/stats` count such rounds apart as `probe_errors`.
@@ -152,7 +159,9 @@ window:
 
 Targets come worst first: by status in that order, then loss, then p95. `p50`,
 `p95`, `jitter` (ms) and `loss_pct` cover the window and are `null` when it holds
-no measured round. `hours` is the last 24 clock hours, oldest first and the
+no measured round. An HTTP target also carries `http_phases` (the latest
+round's `ph`, above) and an HTTPS target `cert_expires`. `hours` is the
+last 24 clock hours, oldest first and the
 current hour last: the worst single round's loss in percent, `null` for an hour
 with nothing measured.
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"log"
 	"math"
@@ -384,8 +385,8 @@ func (s *Store) Flush() error {
 	if err != nil {
 		return requeue(err)
 	}
-	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO rounds(target_id,t,sent,recv,samples,burst,z,err)
-	                          VALUES(?,?,?,?,?,?,?,?)`)
+	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO rounds(target_id,t,sent,recv,samples,burst,z,err,cert,phases)
+	                          VALUES(?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		tx.Rollback()
 		return requeue(err)
@@ -395,7 +396,7 @@ func (s *Store) Flush() error {
 		if p.r.B {
 			b = 1
 		}
-		if _, err := stmt.Exec(p.id, p.r.T, p.r.S, p.r.R, packSamples(p.r.MS), b, p.r.Z, p.r.E); err != nil {
+		if _, err := stmt.Exec(p.id, p.r.T, p.r.S, p.r.R, packSamples(p.r.MS), b, p.r.Z, p.r.E, p.r.C, encodePhases(p.r.Ph)); err != nil {
 			stmt.Close()
 			tx.Rollback()
 			return requeue(err)
@@ -537,7 +538,7 @@ func (s *Store) queryRaw(ctx context.Context, name string, from, to int64) []Rou
 		return []Round{}
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT t,sent,recv,samples,burst,z,err FROM rounds
+		`SELECT t,sent,recv,samples,burst,z,err,cert,phases FROM rounds
 		  WHERE target_id=? AND t BETWEEN ? AND ? ORDER BY t`, id, from, to)
 	if err != nil {
 		log.Printf("query raw: %v", err)
@@ -549,12 +550,14 @@ func (s *Store) queryRaw(ctx context.Context, name string, from, to int64) []Rou
 		var r Round
 		var blob []byte
 		var b int
-		if err := rows.Scan(&r.T, &r.S, &r.R, &blob, &b, &r.Z, &r.E); err != nil {
+		var phases string
+		if err := rows.Scan(&r.T, &r.S, &r.R, &blob, &b, &r.Z, &r.E, &r.C, &phases); err != nil {
 			log.Printf("scan raw: %v", err)
 			break
 		}
 		r.MS = unpackSamples(blob)
 		r.B = b != 0
+		r.Ph = decodePhases(phases)
 		out = append(out, r)
 	}
 	logRowsErr(ctx, "read raw", rows)
@@ -1064,4 +1067,25 @@ func pct(sorted []float64, p float64) float64 {
 	}
 	idx := int(float64(len(sorted)-1) * p / 100)
 	return sorted[idx]
+}
+
+// encodePhases is the stored form of an HTTP phase breakdown: its JSON,
+// empty when the round has none.
+func encodePhases(ph *HTTPPhases) string {
+	if ph == nil {
+		return ""
+	}
+	b, _ := json.Marshal(ph)
+	return string(b)
+}
+
+func decodePhases(s string) *HTTPPhases {
+	if s == "" {
+		return nil
+	}
+	var ph HTTPPhases
+	if json.Unmarshal([]byte(s), &ph) != nil {
+		return nil
+	}
+	return &ph
 }

@@ -30,6 +30,7 @@ var migrations = []func(tx *sql.Tx) error{
 	migrateV8,
 	migrateV9,
 	migrateV10,
+	migrateV11,
 }
 
 func schemaVersion() int { return len(migrations) }
@@ -366,4 +367,22 @@ func migrateV9(tx *sql.Tx) error {
 	   PRIMARY KEY (node_id, target_uid, t)
 	 ) WITHOUT ROWID`)
 	return err
+}
+
+// migrateV11 stores an HTTP round's certificate expiry and phase breakdown
+// with the round, so series answers keep them after a restart (before they
+// lived only in the in-memory ring). phases is the HTTPPhases JSON, empty
+// for non-HTTP rounds.
+func migrateV11(tx *sql.Tx) error {
+	for _, stmt := range []string{
+		`ALTER TABLE rounds ADD COLUMN cert INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE rounds ADD COLUMN phases TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE node_rounds ADD COLUMN cert INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE node_rounds ADD COLUMN phases TEXT NOT NULL DEFAULT ''`,
+	} {
+		if _, err := tx.Exec(stmt); err != nil {
+			return fmt.Errorf("migrateV11: %w", err)
+		}
+	}
+	return nil
 }

@@ -59,11 +59,21 @@ test('http form port defaults follow the scheme', {timeout: 180000}, async () =>
     assert.equal(await page.locator('#o_scheme').inputValue(), 'http');
     assert.equal(await page.locator('#fPort').inputValue(), '8443');
     assert.equal(await page.locator('#o_path').inputValue(), '/health?x=1');
+    // Headers are a multiline field, the Basic password a password field;
+    // both travel in options on submit.
+    assert.equal(await page.locator('#o_headers').evaluate(e => e.tagName), 'TEXTAREA');
+    assert.equal(await page.locator('#o_auth_password').getAttribute('type'), 'password');
+    await page.locator('#o_headers').fill('X-Api-Key: s3cret\nX-Custom: yes');
+    await page.locator('#o_auth_user').fill('alice');
+    await page.locator('#o_auth_password').fill('wonder');
     await page.locator('#fSave').click();
     await page.waitForFunction(() => window.__posted !== undefined).catch(() => {});
     await page.waitForTimeout(500);
     assert.equal(posted.port, 8443);
     assert.equal(posted.host, 'example.org');
+    assert.match(posted.options.headers, /X-Api-Key: s3cret/);
+    assert.equal(posted.options.auth_user, 'alice');
+    assert.equal(posted.options.auth_password, 'wonder');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

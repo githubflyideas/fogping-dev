@@ -1110,6 +1110,8 @@ components:
         max: { type: integer }
         max_len: { type: integer }
         choices: { type: array, items: { type: string } }
+        multiline: { type: boolean, description: String may hold newlines (one header per line). }
+        secret: { type: boolean, description: Masked in every answer and export; sending the mask back on update keeps the stored value. }
     ProbeType:
       type: object
       required: [type, label, uses_port, options]
@@ -1285,6 +1287,16 @@ components:
         status: { type: string, enum: [down, loss, jitter, ok, nodata] }
         probe_error: { type: string }
         cert_expires: { type: integer, format: int64, description: "TLS certificate expiry (unix seconds), https targets only." }
+        http_phases:
+          type: object
+          description: Latest HTTP round's phase breakdown in milliseconds; failed names the stage that gave up when nothing answered.
+          properties:
+            dns_ms: { type: number }
+            tcp_ms: { type: number }
+            tls_ms: { type: number }
+            ttfb_ms: { type: number }
+            total_ms: { type: number }
+            failed: { type: string, enum: [dns, tcp, tls, ttfb, status, keyword] }
         p50: { type: [number, "null"] }
         p95: { type: [number, "null"] }
         jitter: { type: [number, "null"] }

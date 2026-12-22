@@ -21,6 +21,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
@@ -53,6 +55,12 @@ func registerHTTP() {
 				Help: "0 = the normal probe timeout. Raise it for slow sites."},
 			{Key: "follow_redirects", Label: "Follow redirects", Kind: optBool,
 				Help: "Off: a 301 is the answer. On: follow up to 5 redirects and time the whole chain."},
+			{Key: "headers", Label: "Request headers", Kind: optString, MaxLen: 2000, Multiline: true,
+				Help: "One per line, Name: value. Sensitive values (Authorization, Cookie, API keys) are masked in the UI and exports."},
+			{Key: "auth_user", Label: "Basic auth user", Kind: optString, MaxLen: 128,
+				Help: "Sent as HTTP Basic authentication. Leave empty for none."},
+			{Key: "auth_password", Label: "Basic auth password", Kind: optString, MaxLen: 256, Secret: true,
+				Help: "Masked everywhere it is shown; leave the mask untouched to keep the stored password."},
 		},
 		validate: validateHTTP,
 		round:    httpRound,
@@ -87,6 +95,101 @@ func validateHTTP(t *TargetCfg) error {
 	}
 	if h := t.OptString("host_header"); h != "" && !validURLHost(h) {
 		return fmt.Errorf("option \"host_header\" must be a hostname or an IP address")
+	}
+	return validateHTTPAuth(t)
+}
+
+// httpHeader is one parsed custom request header line.
+type httpHeader struct{ name, value string }
+
+// Headers fogping refuses in the custom list: each is owned by another
+// field or by the transport, and a second source would fight it.
+var reservedHTTPHeaders = map[string]string{
+	"host":           "use the Host header option instead",
+	"content-length": "fogping sends no request body to measure",
+	"connection":     "every probe opens a fresh connection",
+	"user-agent":     "fogping identifies itself as fogping-http/1",
+}
+
+// parseHTTPHeaders parses the headers option: one "Name: value" per line,
+// blank lines ignored. Names must be HTTP tokens, values printable text.
+func parseHTTPHeaders(raw string) ([]httpHeader, error) {
+	var out []httpHeader
+	for i, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		name, value, found := strings.Cut(line, ":")
+		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+		if !found || name == "" {
+			return nil, fmt.Errorf("option \"headers\" line %d must look like \"Name: value\"", i+1)
+		}
+		if !validHeaderName(name) {
+			return nil, fmt.Errorf("option \"headers\" line %d: %q is not a header name", i+1, name)
+		}
+		if why, bad := reservedHTTPHeaders[strings.ToLower(name)]; bad {
+			return nil, fmt.Errorf("option \"headers\": %s is not allowed here (%s)", textproto.CanonicalMIMEHeaderKey(name), why)
+		}
+		if value == "" || len(value) > 1024 {
+			return nil, fmt.Errorf("option \"headers\" line %d: value must be 1-1024 characters", i+1)
+		}
+		for _, r := range value {
+			if r < ' ' || r == 0x7f {
+				return nil, fmt.Errorf("option \"headers\" line %d: value must be printable text", i+1)
+			}
+		}
+		out = append(out, httpHeader{textproto.CanonicalMIMEHeaderKey(name), value})
+		if len(out) > 20 {
+			return nil, fmt.Errorf("option \"headers\": at most 20 headers")
+		}
+	}
+	return out, nil
+}
+
+func validHeaderName(name string) bool {
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case strings.ContainsRune("!#$%&'*+-.^_`|~", r):
+		default:
+			return false
+		}
+	}
+	return name != ""
+}
+
+// sensitiveHeader reports whether a header's value is a credential: masked
+// in API answers, exports and the editor, never logged.
+func sensitiveHeader(name string) bool {
+	n := strings.ToLower(name)
+	switch n {
+	case "authorization", "proxy-authorization", "cookie", "x-api-key", "api-key":
+		return true
+	}
+	return strings.Contains(n, "token") || strings.Contains(n, "secret") || strings.Contains(n, "password")
+}
+
+// validateHTTPAuth checks the headers list and the Basic-auth pair,
+// including that the two do not both try to set Authorization.
+func validateHTTPAuth(t *TargetCfg) error {
+	hdrs, err := parseHTTPHeaders(t.OptString("headers"))
+	if err != nil {
+		return err
+	}
+	user, pass := t.OptString("auth_user"), t.OptString("auth_password")
+	if (user == "") != (pass == "") {
+		return fmt.Errorf("options \"auth_user\" and \"auth_password\" must be set together")
+	}
+	if strings.Contains(user, ":") {
+		return fmt.Errorf("option \"auth_user\" must not contain a colon")
+	}
+	if user != "" {
+		for _, h := range hdrs {
+			if strings.EqualFold(h.name, "Authorization") {
+				return fmt.Errorf("set either Basic auth or an Authorization header, not both")
+			}
+		}
 	}
 	return nil
 }
@@ -256,6 +359,8 @@ func httpRound(ctx context.Context, t TargetCfg, packets int, gap, timeout time.
 		},
 	}
 	target, expect := httpURL(t), t.OptInt("expect_status")
+	var answered []HTTPPhases
+	var lastPh *HTTPPhases
 	for i := 0; i < packets; i++ {
 		if i > 0 {
 			select {
@@ -264,61 +369,197 @@ func httpRound(ctx context.Context, t TargetCfg, packets int, gap, timeout time.
 				return r, ctx.Err()
 			}
 		}
-		ms, ok, certExp, err := httpOnce(ctx, client, t, target, expect)
+		ms, ok, certExp, ph, err := httpOnce(ctx, client, t, target, expect)
 		if certExp > 0 {
 			r.C = certExp
 		}
-		var dns *net.DNSError
-		switch {
-		case ok:
+		if ph != nil {
+			lastPh = ph
+		}
+		if ok && ph != nil {
+			answered = append(answered, *ph)
+		}
+		if ok {
 			r.R++
 			r.MS = append(r.MS, ms)
-		case ctx.Err() != nil:
-			return r, ctx.Err() // stopped mid-round: the caller drops the round
-		case errors.Is(err, errNotPublic):
-			return r, err
-		case errors.As(err, &dns):
-			// A name that does not resolve says nothing about the service: it is a
-			// round that could not be measured (like a tcp target's lookup failure),
-			// not 100% loss.
-			return r, fmt.Errorf("cannot resolve %s: %v", t.Host, dns.Err)
+		} else if ferr := httpProbeError(ctx, t, err); ferr != nil {
+			return r, ferr
 		}
 	}
+	// The round's breakdown: the median answered probe, or the last
+	// attempt (with its failed stage) when nothing answered.
+	if len(answered) > 0 {
+		r.Ph = medianPhases(answered)
+	} else {
+		r.Ph = lastPh
+	}
 	return r, nil
+}
+
+// httpProbeError separates "could not even try" (stopped, refused by
+// public-only mode, unresolvable name) from plain loss: the former ends
+// the round as a probe error, the latter returns nil and counts as loss.
+func httpProbeError(ctx context.Context, t TargetCfg, err error) error {
+	var dns *net.DNSError
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err() // stopped mid-round: the caller drops the round
+	case errors.Is(err, errNotPublic):
+		return err
+	case errors.As(err, &dns):
+		// A name that does not resolve says nothing about the service.
+		return fmt.Errorf("cannot resolve %s: %v", t.Host, dns.Err)
+	}
+	return nil
+}
+
+// medianPhases takes the per-stage median across a round's answered probes.
+func medianPhases(list []HTTPPhases) *HTTPPhases {
+	med := func(get func(HTTPPhases) float64) float64 {
+		vals := make([]float64, len(list))
+		for i, ph := range list {
+			vals[i] = get(ph)
+		}
+		return median(vals)
+	}
+	return &HTTPPhases{
+		DNS:   round2(med(func(ph HTTPPhases) float64 { return ph.DNS })),
+		TCP:   round2(med(func(ph HTTPPhases) float64 { return ph.TCP })),
+		TLS:   round2(med(func(ph HTTPPhases) float64 { return ph.TLS })),
+		TTFB:  round2(med(func(ph HTTPPhases) float64 { return ph.TTFB })),
+		Total: round2(med(func(ph HTTPPhases) float64 { return ph.Total })),
+	}
+}
+
+// phaseTrace accumulates httptrace stage durations across redirects: each
+// hop's DNS/TCP/TLS/wait adds into the same buckets.
+type phaseTrace struct {
+	ph                 HTTPPhases
+	dnsStart, tcpStart time.Time
+	tlsStart, wroteAt  time.Time
+	sawDNS, sawTCP     bool
+	sawTLS, sawWrote   bool
+	gotFirstByte       bool
+}
+
+func (tr *phaseTrace) trace() *httptrace.ClientTrace {
+	add := func(dst *float64, start time.Time) {
+		if !start.IsZero() {
+			*dst += float64(time.Since(start).Microseconds()) / 1000.0
+		}
+	}
+	return &httptrace.ClientTrace{
+		DNSStart: func(httptrace.DNSStartInfo) { tr.dnsStart, tr.sawDNS = time.Now(), true },
+		DNSDone: func(info httptrace.DNSDoneInfo) {
+			add(&tr.ph.DNS, tr.dnsStart)
+			tr.dnsStart = time.Time{}
+			if info.Err != nil {
+				tr.ph.Failed = "dns"
+			}
+		},
+		ConnectStart: func(_, _ string) { tr.tcpStart, tr.sawTCP = time.Now(), true },
+		ConnectDone: func(_, _ string, err error) {
+			add(&tr.ph.TCP, tr.tcpStart)
+			tr.tcpStart = time.Time{}
+			if err != nil && tr.ph.Failed == "" {
+				tr.ph.Failed = "tcp"
+			}
+		},
+		TLSHandshakeStart: func() { tr.tlsStart, tr.sawTLS = time.Now(), true },
+		TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
+			add(&tr.ph.TLS, tr.tlsStart)
+			tr.tlsStart = time.Time{}
+			if err != nil && tr.ph.Failed == "" {
+				tr.ph.Failed = "tls"
+			}
+		},
+		WroteRequest: func(httptrace.WroteRequestInfo) { tr.wroteAt, tr.sawWrote = time.Now(), true },
+		GotFirstResponseByte: func() {
+			add(&tr.ph.TTFB, tr.wroteAt)
+			tr.wroteAt = time.Time{}
+			tr.gotFirstByte = true
+		},
+	}
+}
+
+// finish closes any stage still open at failure time and names the stage
+// that gave up when the trace could not.
+func (tr *phaseTrace) finish(total float64, err error) *HTTPPhases {
+	now := time.Now()
+	closeStage := func(dst *float64, start time.Time) {
+		if !start.IsZero() {
+			*dst += float64(now.Sub(start).Microseconds()) / 1000.0
+		}
+	}
+	closeStage(&tr.ph.DNS, tr.dnsStart)
+	closeStage(&tr.ph.TCP, tr.tcpStart)
+	closeStage(&tr.ph.TLS, tr.tlsStart)
+	if err != nil && tr.ph.Failed == "" {
+		switch {
+		case !tr.sawTCP && !tr.sawTLS && !tr.sawWrote:
+			tr.ph.Failed = "dns"
+		case tr.sawTLS && !tr.sawWrote:
+			tr.ph.Failed = "tls"
+		case !tr.sawWrote:
+			tr.ph.Failed = "tcp"
+		default:
+			tr.ph.Failed = "ttfb"
+			closeStage(&tr.ph.TTFB, tr.wroteAt)
+		}
+	}
+	tr.ph.DNS, tr.ph.TCP = round2(tr.ph.DNS), round2(tr.ph.TCP)
+	tr.ph.TLS, tr.ph.TTFB = round2(tr.ph.TLS), round2(tr.ph.TTFB)
+	tr.ph.Total = round2(total)
+	return &tr.ph
 }
 
 // httpOnce performs one request. ok means the probe was answered acceptably; err is
 // the transport error when it was not, so the caller can tell "the network did not
 // answer" (loss) from "we could not even try" (a probe error).
-func httpOnce(ctx context.Context, client *http.Client, t TargetCfg, target string, expect int) (ms float64, ok bool, certExp int64, err error) {
+func httpOnce(ctx context.Context, client *http.Client, t TargetCfg, target string, expect int) (ms float64, ok bool, certExp int64, ph *HTTPPhases, err error) {
+	tr := &phaseTrace{}
+	ctx = httptrace.WithClientTrace(ctx, tr.trace())
 	req, err := http.NewRequestWithContext(ctx, t.OptString("method"), target, nil)
 	if err != nil {
-		return 0, false, 0, err // could not even try: a probe error, not loss
+		return 0, false, 0, nil, err // could not even try: a probe error, not loss
 	}
 	if h := t.OptString("host_header"); h != "" {
 		req.Host = h // the Host header is a field of the request, not a header map entry
 	}
 	req.Header.Set("User-Agent", "fogping-http/1")
+	if hdrs, herr := parseHTTPHeaders(t.OptString("headers")); herr == nil {
+		for _, h := range hdrs {
+			req.Header.Add(h.name, h.value)
+		}
+	}
+	if user := t.OptString("auth_user"); user != "" {
+		req.SetBasicAuth(user, t.OptString("auth_password"))
+	}
 	start := time.Now()
 	resp, err := client.Do(req) // returns as soon as the headers are in
 	elapsed := time.Since(start)
+	total := float64(elapsed.Microseconds()) / 1000.0
 	if err != nil {
-		return 0, false, 0, err
+		return 0, false, 0, tr.finish(total, err), err
 	}
 	defer resp.Body.Close()
 	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
 		certExp = resp.TLS.PeerCertificates[0].NotAfter.Unix()
 	}
 	if !httpStatusOK(resp.StatusCode, expect) {
-		return 0, false, certExp, nil
+		ph = tr.finish(total, nil)
+		ph.Failed = "status"
+		return 0, false, certExp, ph, nil
 	}
 	// The body is read only for a keyword check, and only the first
 	// 256 KB: draining a large download would cost time and bandwidth.
 	if kw := t.OptString("keyword"); kw != "" {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
 		if !strings.Contains(string(body), kw) {
-			return 0, false, certExp, nil
+			ph = tr.finish(total, nil)
+			ph.Failed = "keyword"
+			return 0, false, certExp, ph, nil
 		}
 	}
-	return float64(elapsed.Microseconds()) / 1000.0, true, certExp, nil
+	return total, true, certExp, tr.finish(total, nil), nil
 }

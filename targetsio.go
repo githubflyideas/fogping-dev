@@ -60,7 +60,7 @@ type targetsFile struct {
 }
 
 func toFileTarget(t TargetCfg) fileTarget {
-	f := fileTarget{Name: t.Name, Type: t.Type, Host: t.Host, Pace: t.Pace, Interval: t.IntervalSec, Options: t.Options,
+	f := fileTarget{Name: t.Name, Type: t.Type, Host: t.Host, Pace: t.Pace, Interval: t.IntervalSec, Options: maskedOptions(t),
 		Group: t.Group, UID: t.UID}
 	if p, ok := proberFor(t.Type); ok {
 		f.Type = p.fileName
@@ -117,6 +117,9 @@ func fromFileRow(raw json.RawMessage) (TargetCfg, string, error) {
 	t.Type = p.name
 	t.Name, t.Host, t.Port, t.Pace, t.IntervalSec = f.Name, f.Host, f.Port, f.Pace, f.Interval
 	t.Options = f.Options
+	// An exported file carries masks, not secrets: drop them on the way in
+	// so a mask is never probed with; the operator re-enters the secret.
+	restoreMaskedSecrets(&t, nil)
 	t.Group = f.Group
 	if uid := strings.ToLower(strings.TrimSpace(f.UID)); uid != "" {
 		if !validUID(uid) {

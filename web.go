@@ -472,7 +472,7 @@ func (a *webApp) targetItem(t TargetCfg, now time.Time) targetItem {
 	down, probeErr := latestState(rec)
 	return targetItem{
 		ID: t.ID, UID: t.UID, Name: t.Name, Group: t.Group, Type: t.Type, Host: t.Host, Port: t.Port, Addr: targetAddr(t),
-		IntervalSec: int(iv.Seconds()), IntervalSet: t.IntervalSec, Pace: pace, Options: t.Options, Origin: t.Origin, Down: down, ProbeError: probeErr,
+		IntervalSec: int(iv.Seconds()), IntervalSet: t.IntervalSec, Pace: pace, Options: maskedOptions(t), Origin: t.Origin, Down: down, ProbeError: probeErr,
 		Last1h:  calcStats(rec),
 		Last24h: calcStats(a.store.Recent(t.Name, now.Add(-24*time.Hour).Unix())),
 	}
@@ -593,6 +593,7 @@ func (a *webApp) done(w http.ResponseWriter, t TargetCfg, err error, verb string
 			log.Printf("reload after %s: %v", verb, err)
 		}
 		log.Printf("web: target %s %q (%s)", verb, t.Name, targetAddr(t))
+		t.Options = maskedOptions(t)
 		writeJSON(w, t)
 	}
 }
@@ -657,6 +658,7 @@ func (a *webApp) resumeTarget(w http.ResponseWriter, r *http.Request, id int64) 
 
 func (a *webApp) createTarget(w http.ResponseWriter, r *http.Request, _ int64) {
 	if t, ok := decodeTarget(w, r); ok {
+		restoreMaskedSecrets(&t, nil)
 		t, err := a.store.CreateTarget(t)
 		a.done(w, t, err, "created")
 	}
@@ -665,6 +667,12 @@ func (a *webApp) createTarget(w http.ResponseWriter, r *http.Request, _ int64) {
 func (a *webApp) updateTarget(w http.ResponseWriter, r *http.Request, id int64) {
 	if t, ok := decodeTarget(w, r); ok {
 		t.ID = id
+		old := a.targetByID(id)
+		restoreMaskedSecrets(&t, &old)
+		if err := normalizeTarget(&t); err != nil {
+			jsonErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		t, err := a.store.UpdateTarget(t)
 		a.done(w, t, err, "updated")
 	}

@@ -128,6 +128,9 @@ type summaryItem struct {
 	Status      string `json:"status"`
 	ProbeError  string `json:"probe_error,omitempty"`
 	CertExpires int64  `json:"cert_expires,omitempty"`
+	// HTTPPhases is the latest HTTP round's phase breakdown, when the
+	// target is HTTP and has been measured.
+	HTTPPhases *HTTPPhases `json:"http_phases,omitempty"`
 	// Over the window. Absent (null) when nothing was measured in it.
 	P50     *float64 `json:"p50"`
 	P95     *float64 `json:"p95"`
@@ -176,8 +179,13 @@ func buildSummary(store *Store, ts []TargetCfg, win time.Duration, now time.Time
 		it.Status = targetStatus(since(day, now.Add(-4*time.Hour).Unix()))
 		_, it.ProbeError = latestState(day)
 		for i := len(day) - 1; i >= 0; i-- {
-			if day[i].C > 0 {
+			if day[i].C > 0 && it.CertExpires == 0 {
 				it.CertExpires = day[i].C
+			}
+			if day[i].Ph != nil && it.HTTPPhases == nil {
+				it.HTTPPhases = day[i].Ph
+			}
+			if it.CertExpires > 0 && it.HTTPPhases != nil {
 				break
 			}
 		}

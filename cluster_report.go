@@ -85,14 +85,16 @@ func (s *sampleList) UnmarshalJSON(data []byte) error {
 }
 
 type reportRound struct {
-	UID string     `json:"uid"`
-	T   int64      `json:"t"`
-	S   int        `json:"s"`
-	R   int        `json:"r"`
-	MS  sampleList `json:"ms,omitempty"`
-	B   bool       `json:"b,omitempty"`
-	Z   float64    `json:"z,omitempty"`
-	E   string     `json:"e,omitempty"`
+	UID string      `json:"uid"`
+	T   int64       `json:"t"`
+	S   int         `json:"s"`
+	R   int         `json:"r"`
+	MS  sampleList  `json:"ms,omitempty"`
+	B   bool        `json:"b,omitempty"`
+	Z   float64     `json:"z,omitempty"`
+	E   string      `json:"e,omitempty"`
+	C   int64       `json:"c,omitempty"`
+	Ph  *HTTPPhases `json:"ph,omitempty"`
 }
 
 type reportPayload struct {
@@ -323,7 +325,7 @@ func (s *Store) collectReportBatch(floor int64, limit int) (reportPayload, []rep
 	trows.Close()
 
 	rows, err := tx.Query(`
-		SELECT r.target_id, t.uid, r.t, r.sent, r.recv, r.samples, r.burst, r.z, r.err
+		SELECT r.target_id, t.uid, r.t, r.sent, r.recv, r.samples, r.burst, r.z, r.err, r.cert, r.phases
 		  FROM rounds r
 		  JOIN targets t ON t.id = r.target_id
 		 WHERE r.reported = 0 AND r.t >= ? AND (t.active = 1 OR t.stopped = 1) AND t.uid != ''
@@ -338,8 +340,9 @@ func (s *Store) collectReportBatch(floor int64, limit int) (reportPayload, []rep
 		var rr reportRound
 		var blob []byte
 		var b int
+		var phases string
 		var key reportKey
-		if err := rows.Scan(&key.targetID, &rr.UID, &rr.T, &rr.S, &rr.R, &blob, &b, &rr.Z, &rr.E); err != nil {
+		if err := rows.Scan(&key.targetID, &rr.UID, &rr.T, &rr.S, &rr.R, &blob, &b, &rr.Z, &rr.E, &rr.C, &phases); err != nil {
 			return out, nil, err
 		}
 		key.t = rr.T
@@ -347,6 +350,7 @@ func (s *Store) collectReportBatch(floor int64, limit int) (reportPayload, []rep
 		key.samples, key.z, key.errText = blob, rr.Z, rr.E
 		rr.MS = unpackSamples(blob)
 		rr.B = b != 0
+		rr.Ph = decodePhases(phases)
 		out.Rounds = append(out.Rounds, rr)
 		keys = append(keys, key)
 	}
@@ -508,8 +512,8 @@ func (s *Store) applyReport(nodeID int64, p reportPayload, now time.Time) (accep
 	}
 
 	rStmt, err := tx.Prepare(`
-		INSERT OR REPLACE INTO node_rounds(node_id, target_uid, t, sent, recv, samples, burst, z, err)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+		INSERT OR REPLACE INTO node_rounds(node_id, target_uid, t, sent, recv, samples, burst, z, err, cert, phases)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -574,7 +578,7 @@ func (s *Store) applyReport(nodeID int64, p reportPayload, now time.Time) (accep
 		if rr.B {
 			b = 1
 		}
-		if _, err := rStmt.Exec(nodeID, rr.UID, rr.T, rr.S, rr.R, packSamples(rr.MS), b, rr.Z, rr.E); err != nil {
+		if _, err := rStmt.Exec(nodeID, rr.UID, rr.T, rr.S, rr.R, packSamples(rr.MS), b, rr.Z, rr.E, rr.C, encodePhases(rr.Ph)); err != nil {
 			return 0, 0, err
 		}
 		if rr.T > maxByUID[rr.UID] {
@@ -712,7 +716,7 @@ func (s *Store) localTargetNameByUID(uid string) (string, bool) {
 
 func (s *Store) readNodeRounds(ctx context.Context, nodeID int64, uid string, from, to int64) []Round {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT t, sent, recv, samples, burst, z, err
+		SELECT t, sent, recv, samples, burst, z, err, cert, phases
 		  FROM node_rounds
 		 WHERE node_id = ? AND target_uid = ? AND t BETWEEN ? AND ?
 		 ORDER BY t`, nodeID, uid, from, to)
@@ -726,12 +730,14 @@ func (s *Store) readNodeRounds(ctx context.Context, nodeID int64, uid string, fr
 		var r Round
 		var blob []byte
 		var b int
-		if err := rows.Scan(&r.T, &r.S, &r.R, &blob, &b, &r.Z, &r.E); err != nil {
+		var phases string
+		if err := rows.Scan(&r.T, &r.S, &r.R, &blob, &b, &r.Z, &r.E, &r.C, &phases); err != nil {
 			log.Printf("scan node round: %v", err)
 			break
 		}
 		r.MS = unpackSamples(blob)
 		r.B = b != 0
+		r.Ph = decodePhases(phases)
 		out = append(out, r)
 	}
 	logRowsErr(ctx, "read node rounds", rows)

@@ -53,11 +53,21 @@ later version can add optional fields without breaking older readers.
 | Option | Values |
 |---|---|
 | `scheme` | `"https"` (default, certificate verified) or `"http"` |
-| `method` | `"GET"` (default) or `"HEAD"` |
+| `method` | `"GET"` (default), `"HEAD"` or `"POST"` |
 | `path` | starts with `/`, default `/`; a query string is allowed |
 | `host_header` | optional Host header, for several sites on one address |
 | `expect_status` | `0` (default: any status below 400 is up) or an exact status 100-599 |
 | `follow_redirects` | `false` (default) or `true` (at most 5) |
+| `keyword` | text the reply body must contain (first 256 KB); needs GET or POST |
+| `timeout_ms` | per-target timeout, `0` (default) is the normal probe timeout |
+| `headers` | custom request headers, one `Name: value` per line (at most 20). `Host`, `User-Agent`, `Content-Length` and `Connection` are refused — they have their own fields or owner |
+| `auth_user` / `auth_password` | HTTP Basic authentication, set together; refused together with an `Authorization` header |
+
+Secrets never travel in an export: `auth_password` and sensitive header
+values (`Authorization`, `Cookie`, API keys, anything with token/secret/
+password in the name) are written as `********`. On import a mask is
+dropped, not stored — re-enter the secret after importing. The same mask
+appears in API answers; sending it back on update keeps the stored value.
 
 Unknown option names are refused for that row, so a typo is an error and not a
 silently ignored setting. `ping` and `tcp` take no options. (fogping can also load

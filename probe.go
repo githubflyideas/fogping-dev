@@ -28,6 +28,23 @@ type Round struct {
 	// the target, so it is not loss and is left out of every statistic.
 	E string `json:"e,omitempty"`
 	C int64  `json:"c,omitempty"` // TLS certificate expiry (unix), https rounds only
+	// Ph is the HTTP phase breakdown (median of the round's answered probes,
+	// or the last attempt when none answered). HTTP rounds only.
+	Ph *HTTPPhases `json:"ph,omitempty"`
+}
+
+// HTTPPhases splits one HTTP probe's time the way a visitor feels it:
+// name lookup, TCP connect, TLS handshake, waiting for the first byte
+// after the request was written, and the whole probe. Failed names the
+// stage that gave up ("dns", "tcp", "tls", "ttfb", "status", "keyword")
+// when the probe did not count as received; empty means it answered.
+type HTTPPhases struct {
+	DNS    float64 `json:"dns_ms"`
+	TCP    float64 `json:"tcp_ms"`
+	TLS    float64 `json:"tls_ms"`
+	TTFB   float64 `json:"ttfb_ms"`
+	Total  float64 `json:"total_ms"`
+	Failed string  `json:"failed,omitempty"`
 }
 
 // errText is a probe error as stored: one line, bounded.

@@ -706,7 +706,7 @@ const DICT = {
     anomSearchPh: '搜索目标、地址、分组、状态或事件内容', anomLoading: '正在加载异常事件…', anomCountSum: '过去 {0} 共 {1} 条异常事件（含已恢复）', anomCapWarn: '当前共有 {0} 个目标，为避免浏览器卡顿仅检索前 {1} 个目标的异常事件；可通过搜索框缩小范围。', tipRange: 'p10–p90', tipUnreach: '不可达（100% 丢包）', colGroup: '分组',
     colTarget: '目标', colAddr: '地址', colLoss: '丢包', colBursts: '突发', colName: '名称', colType: '协议', colGroup: '分组', colInterval: '间隔',
     tgtSum: '{0} 个目标', tgtSumLocal: '{0} 个目标（当前编辑本机目标）', export: '导出', import: '导入…', readOnly: '只读：以管理员账号登录后可增删改目标；尚无登录账号时，请在本机（localhost）创建首个管理员。',
-    phHost: '主机或 IP', phPort: '端口', portRange: '端口须为 1-65535', certDays: '证书 {0} 天到期', opt_scheme: '协议', opt_method: '方法', opt_path: '路径', opt_host_header: 'Host 头', opt_expect_status: '期望状态码', opt_keyword: '正文关键词', opt_timeout_ms: '超时 (ms)', opt_follow_redirects: '跟随重定向', phName: '名称（可选）', phGroup: '分组（可选）', phPace: '节奏', phIv: '间隔秒数（优先于节奏）', phIvShort: '间隔 (s)',
+    phHost: '主机或 IP', phPort: '端口', portRange: '端口须为 1-65535', certDays: '证书 {0} 天到期', opt_scheme: '协议', opt_method: '方法', opt_path: '路径', opt_host_header: 'Host 头', opt_expect_status: '期望状态码', opt_keyword: '正文关键词', opt_timeout_ms: '超时 (ms)', opt_follow_redirects: '跟随重定向', opt_headers: '请求头', opt_auth_user: 'Basic 鉴权用户', opt_auth_password: 'Basic 鉴权密码', phPhases: '分阶段耗时', phFailed: '失败阶段', phName: '名称（可选）', phGroup: '分组（可选）', phPace: '节奏', phIv: '间隔秒数（优先于节奏）', phIvShort: '间隔 (s)',
     optional: '（可选）', add: '添加', save: '保存', cancel: '取消', del: '删除', fromPace: '（节奏）',
     confirmDel: '停止探测「{0}」？\n历史数据将保留；以同名重新添加后自动续接。',
     dropHint: '支持将 .json 文件拖入此卡片导入。',
@@ -777,7 +777,7 @@ const DICT = {
     anomSearchPh: 'ターゲット・アドレス・グループ・状態で検索', anomLoading: '異常イベントを読み込み中…', anomCountSum: '過去 {0} の異常イベント {1} 件（復旧済み含む）', anomCapWarn: '全 {0} ターゲットのうち先頭 {1} 件の異常イベントのみ読み込んでいます。', tipRange: 'p10–p90', tipUnreach: '到達不能（100% ロス）', colGroup: 'グループ',
     colTarget: 'ターゲット', colAddr: 'アドレス', colLoss: 'ロス', colBursts: 'バースト', colName: '名前', colType: 'プロトコル', colGroup: 'グループ', colInterval: '間隔',
     tgtSum: '{0} ターゲット', tgtSumLocal: '{0} ターゲット（このホストの設定）', export: 'エクスポート', import: 'インポート…', readOnly: '読み取り専用です。管理者アカウントでサインインするとターゲットを変更できます。アカウントがまだ無い場合は、このマシン（localhost）から最初の管理者を作成してください。',
-    phHost: 'ホストまたは IP', phPort: 'ポート', portRange: 'ポートは 1-65535', certDays: '証明書あと{0}日', opt_scheme: 'スキーム', opt_method: 'メソッド', opt_path: 'パス', opt_host_header: 'Host ヘッダー', opt_expect_status: '期待ステータス', opt_keyword: '本文キーワード', opt_timeout_ms: 'タイムアウト (ms)', opt_follow_redirects: 'リダイレクト追従', phName: '名前（任意）', phGroup: 'グループ（任意）', phPace: 'ペース', phIv: '間隔の秒数（ペースより優先）', phIvShort: '間隔 (s)',
+    phHost: 'ホストまたは IP', phPort: 'ポート', portRange: 'ポートは 1-65535', certDays: '証明書あと{0}日', opt_scheme: 'スキーム', opt_method: 'メソッド', opt_path: 'パス', opt_host_header: 'Host ヘッダー', opt_expect_status: '期待ステータス', opt_keyword: '本文キーワード', opt_timeout_ms: 'タイムアウト (ms)', opt_follow_redirects: 'リダイレクト追従', opt_headers: 'リクエストヘッダー', opt_auth_user: 'Basic 認証ユーザー', opt_auth_password: 'Basic 認証パスワード', phPhases: 'フェーズ別時間', phFailed: '失敗フェーズ', phName: '名前（任意）', phGroup: 'グループ（任意）', phPace: 'ペース', phIv: '間隔の秒数（ペースより優先）', phIvShort: '間隔 (s)',
     optional: '（任意）', add: '追加', save: '保存', cancel: 'キャンセル', del: '削除', fromPace: '（ペース）',
     confirmDel: '「{0}」の計測を止めますか？\n履歴は残り、同じ名前で追加し直すと続きから表示されます。',
     dropHint: '.json ファイルをこのカードにドロップしてもインポートできます。',
@@ -848,7 +848,7 @@ const DICT = {
     anomSearchPh: 'Search target, address, group, status, or event', anomLoading: 'Loading anomaly events…', anomCountSum: '{1} anomaly event(s) in the last {0} (including recovered)', anomCapWarn: 'Showing anomaly events from the first {1} of {0} targets to keep the browser responsive.', tipRange: 'p10–p90', tipUnreach: 'Unreachable (100% loss)', colGroup: 'Group',
     colTarget: 'Target', colAddr: 'Address', colLoss: 'Loss', colBursts: 'Bursts', colName: 'Name', colType: 'Protocol', colGroup: 'Group', colInterval: 'Interval',
     tgtSum: '{0} targets', tgtSumLocal: '{0} targets (this host)', export: 'Export', import: 'Import…', readOnly: 'Read-only: sign in as an admin to add, change or remove targets. With no login account yet, create the first admin from this machine (localhost).',
-    phHost: 'host or IP', phPort: 'port', portRange: 'Port must be 1-65535', certDays: 'cert {0}d left', opt_scheme: 'Scheme', opt_method: 'Method', opt_path: 'Path', opt_host_header: 'Host header', opt_expect_status: 'Expected status', opt_keyword: 'Keyword in body', opt_timeout_ms: 'Timeout (ms)', opt_follow_redirects: 'Follow redirects', phName: 'name (optional)', phGroup: 'group (optional)', phPace: 'Pace', phIv: 'Interval in seconds (overrides pace)', phIvShort: 'interval (s)',
+    phHost: 'host or IP', phPort: 'port', portRange: 'Port must be 1-65535', certDays: 'cert {0}d left', opt_scheme: 'Scheme', opt_method: 'Method', opt_path: 'Path', opt_host_header: 'Host header', opt_expect_status: 'Expected status', opt_keyword: 'Keyword in body', opt_timeout_ms: 'Timeout (ms)', opt_follow_redirects: 'Follow redirects', opt_headers: 'Request headers', opt_auth_user: 'Basic auth user', opt_auth_password: 'Basic auth password', phPhases: 'Phase timing', phFailed: 'failed at', phName: 'name (optional)', phGroup: 'group (optional)', phPace: 'Pace', phIv: 'Interval in seconds (overrides pace)', phIvShort: 'interval (s)',
     optional: ' (optional)', add: 'Add', save: 'Save', cancel: 'Cancel', del: 'Delete', fromPace: ' (pace)',
     confirmDel: 'Stop probing "{0}"?\nIts history is kept and resumes if a target of the same name is added again.',
     dropHint: 'Drop a .json file on this card to import it.',
@@ -919,7 +919,7 @@ const DICT = {
     anomSearchPh: 'Buscar objetivo, dirección, grupo o evento', anomLoading: 'Cargando eventos anómalos…', anomCountSum: '{1} evento(s) en las últimas {0} (incluye recuperados)', anomCapWarn: 'Mostrando eventos de los primeros {1} de {0} objetivos para mantener el rendimiento.', tipRange: 'p10–p90', tipUnreach: 'Inalcanzable (100% pérdida)', colGroup: 'Grupo',
     colTarget: 'Objetivo', colAddr: 'Dirección', colLoss: 'Pérdida', colBursts: 'Ráfagas', colName: 'Nombre', colType: 'Protocolo', colGroup: 'Grupo', colInterval: 'Intervalo',
     tgtSum: '{0} objetivos', tgtSumLocal: '{0} objetivos (este equipo)', export: 'Exportar', import: 'Importar…', readOnly: 'Solo lectura: inicia sesión como administrador para añadir, cambiar o eliminar objetivos. Si aún no hay cuentas, crea el primer administrador desde esta máquina (localhost).',
-    phHost: 'host o IP', phPort: 'puerto', portRange: 'El puerto debe ser 1-65535', certDays: 'cert. {0} días', opt_scheme: 'Esquema', opt_method: 'Método', opt_path: 'Ruta', opt_host_header: 'Cabecera Host', opt_expect_status: 'Estado esperado', opt_keyword: 'Palabra clave', opt_timeout_ms: 'Tiempo límite (ms)', opt_follow_redirects: 'Seguir redirecciones', phName: 'nombre (opcional)', phGroup: 'grupo (opcional)', phPace: 'Ritmo', phIv: 'Intervalo en segundos (sustituye al ritmo)', phIvShort: 'intervalo (s)',
+    phHost: 'host o IP', phPort: 'puerto', portRange: 'El puerto debe ser 1-65535', certDays: 'cert. {0} días', opt_scheme: 'Esquema', opt_method: 'Método', opt_path: 'Ruta', opt_host_header: 'Cabecera Host', opt_expect_status: 'Estado esperado', opt_keyword: 'Palabra clave', opt_timeout_ms: 'Tiempo límite (ms)', opt_follow_redirects: 'Seguir redirecciones', opt_headers: 'Cabeceras', opt_auth_user: 'Usuario Basic', opt_auth_password: 'Contraseña Basic', phPhases: 'Tiempos por fase', phFailed: 'falló en', phName: 'nombre (opcional)', phGroup: 'grupo (opcional)', phPace: 'Ritmo', phIv: 'Intervalo en segundos (sustituye al ritmo)', phIvShort: 'intervalo (s)',
     optional: ' (opcional)', add: 'Añadir', save: 'Guardar', cancel: 'Cancelar', del: 'Eliminar', fromPace: ' (ritmo)',
     confirmDel: '¿Dejar de sondear "{0}"?\nSu historial se conserva y se reanuda si se añade de nuevo un objetivo con el mismo nombre.',
     dropHint: 'Suelta un archivo .json en esta tarjeta para importarlo.',
@@ -990,7 +990,7 @@ const DICT = {
     anomSearchPh: 'ابحث بالهدف أو العنوان أو المجموعة أو الحدث', anomLoading: 'جارٍ تحميل الأحداث الشاذة…', anomCountSum: '{1} حدثاً خلال آخر {0} (يشمل المستعادة)', anomCapWarn: 'يتم عرض أحداث أول {1} من {0} هدفاً للحفاظ على سرعة المتصفح.', tipRange: 'p10–p90', tipUnreach: 'غير قابل للوصول (فقدان 100%)', colGroup: 'المجموعة',
     colTarget: 'الهدف', colAddr: 'العنوان', colLoss: 'الفقد', colBursts: 'الدفعات', colName: 'الاسم', colType: 'البروتوكول', colGroup: 'المجموعة', colInterval: 'الفاصل',
     tgtSum: '{0} هدف', tgtSumLocal: '{0} هدف (هذا المضيف)', export: 'تصدير', import: 'استيراد…', readOnly: 'للقراءة فقط: سجّل الدخول كمشرف لإضافة الأهداف أو تغييرها أو حذفها. إن لم توجد حسابات بعد، أنشئ أول مشرف من هذا الجهاز (localhost).',
-    phHost: 'مضيف أو IP', phPort: 'المنفذ', portRange: 'يجب أن يكون المنفذ 1-65535', certDays: 'الشهادة {0} يوم', opt_scheme: 'المخطط', opt_method: 'الطريقة', opt_path: 'المسار', opt_host_header: 'ترويسة Host', opt_expect_status: 'الحالة المتوقعة', opt_keyword: 'كلمة في النص', opt_timeout_ms: 'المهلة (ms)', opt_follow_redirects: 'تتبع التحويلات', phName: 'الاسم (اختياري)', phGroup: 'المجموعة (اختياري)', phPace: 'الإيقاع', phIv: 'الفاصل بالثواني (يتجاوز الإيقاع)', phIvShort: 'الفاصل (ث)',
+    phHost: 'مضيف أو IP', phPort: 'المنفذ', portRange: 'يجب أن يكون المنفذ 1-65535', certDays: 'الشهادة {0} يوم', opt_scheme: 'المخطط', opt_method: 'الطريقة', opt_path: 'المسار', opt_host_header: 'ترويسة Host', opt_expect_status: 'الحالة المتوقعة', opt_keyword: 'كلمة في النص', opt_timeout_ms: 'المهلة (ms)', opt_follow_redirects: 'تتبع التحويلات', opt_headers: 'ترويسات الطلب', opt_auth_user: 'مستخدم Basic', opt_auth_password: 'كلمة مرور Basic', phPhases: 'توقيت المراحل', phFailed: 'فشل عند', phName: 'الاسم (اختياري)', phGroup: 'المجموعة (اختياري)', phPace: 'الإيقاع', phIv: 'الفاصل بالثواني (يتجاوز الإيقاع)', phIvShort: 'الفاصل (ث)',
     optional: ' (اختياري)', add: 'إضافة', save: 'حفظ', cancel: 'إلغاء', del: 'حذف', fromPace: ' (إيقاع)',
     confirmDel: 'إيقاف قياس "{0}"؟\nيُحفظ سجلّه ويُستأنف إذا أُضيف هدف بالاسم نفسه مجددًا.',
     dropHint: 'أسقط ملف .json على هذه البطاقة لاستيراده.',
@@ -1061,7 +1061,7 @@ const DICT = {
     anomSearchPh: 'Rechercher cible, adresse, groupe ou événement', anomLoading: 'Chargement des anomalies…', anomCountSum: '{1} anomalie(s) sur {0} (rétablies incluses)', anomCapWarn: 'Affichage des événements des {1} premières cibles sur {0} pour préserver la fluidité.', tipRange: 'p10–p90', tipUnreach: 'Injoignable (100 % perte)', colGroup: 'Groupe',
     colTarget: 'Cible', colAddr: 'Adresse', colLoss: 'Perte', colBursts: 'Rafales', colName: 'Nom', colType: 'Protocole', colGroup: 'Groupe', colInterval: 'Intervalle',
     tgtSum: '{0} cibles', tgtSumLocal: '{0} cibles (cet hôte)', export: 'Exporter', import: 'Importer…', readOnly: 'Lecture seule : connectez-vous comme administrateur pour ajouter, modifier ou supprimer des cibles. Sans compte pour le moment, créez le premier administrateur depuis cette machine (localhost).',
-    phHost: 'hôte ou IP', phPort: 'port', portRange: 'Le port doit être 1-65535', certDays: 'cert. {0} j', opt_scheme: 'Schéma', opt_method: 'Méthode', opt_path: 'Chemin', opt_host_header: 'En-tête Host', opt_expect_status: 'Statut attendu', opt_keyword: 'Mot-clé', opt_timeout_ms: 'Délai (ms)', opt_follow_redirects: 'Suivre les redirections', phName: 'nom (facultatif)', phGroup: 'groupe (facultatif)', phPace: 'Rythme', phIv: 'Intervalle en secondes (remplace le rythme)', phIvShort: 'intervalle (s)',
+    phHost: 'hôte ou IP', phPort: 'port', portRange: 'Le port doit être 1-65535', certDays: 'cert. {0} j', opt_scheme: 'Schéma', opt_method: 'Méthode', opt_path: 'Chemin', opt_host_header: 'En-tête Host', opt_expect_status: 'Statut attendu', opt_keyword: 'Mot-clé', opt_timeout_ms: 'Délai (ms)', opt_follow_redirects: 'Suivre les redirections', opt_headers: 'En-têtes', opt_auth_user: 'Utilisateur Basic', opt_auth_password: 'Mot de passe Basic', phPhases: 'Temps par phase', phFailed: 'échec à', phName: 'nom (facultatif)', phGroup: 'groupe (facultatif)', phPace: 'Rythme', phIv: 'Intervalle en secondes (remplace le rythme)', phIvShort: 'intervalle (s)',
     optional: ' (facultatif)', add: 'Ajouter', save: 'Enregistrer', cancel: 'Annuler', del: 'Supprimer', fromPace: ' (rythme)',
     confirmDel: 'Arrêter de mesurer « {0} » ?\nSon historique est conservé et reprend si une cible du même nom est rajoutée.',
     dropHint: 'Déposez un fichier .json sur cette carte pour l’importer.',
@@ -1132,7 +1132,7 @@ const DICT = {
     anomSearchPh: 'Поиск по цели, адресу, группе, статусу или событию', anomLoading: 'Загрузка событий аномалий…', anomCountSum: '{1} событий за {0} (включая восстановленные)', anomCapWarn: 'Показаны события первых {1} из {0} целей для стабильной работы браузера.', tipRange: 'p10–p90', tipUnreach: 'Недоступен (100% потерь)', colGroup: 'Группа',
     colTarget: 'Цель', colAddr: 'Адрес', colLoss: 'Потери', colBursts: 'Всплески', colName: 'Имя', colType: 'Протокол', colGroup: 'Группа', colInterval: 'Интервал',
     tgtSum: 'Целей: {0}', tgtSumLocal: 'Целей: {0} (этот хост)', export: 'Экспорт', import: 'Импорт…', readOnly: 'Только чтение: войдите как администратор, чтобы добавлять, менять или удалять цели. Если аккаунтов ещё нет, создайте первого администратора с этой машины (localhost).',
-    phHost: 'хост или IP', phPort: 'порт', portRange: 'Порт должен быть 1-65535', certDays: 'сертификат {0} дн.', opt_scheme: 'Схема', opt_method: 'Метод', opt_path: 'Путь', opt_host_header: 'Заголовок Host', opt_expect_status: 'Ожидаемый статус', opt_keyword: 'Ключевое слово', opt_timeout_ms: 'Тайм-аут (ms)', opt_follow_redirects: 'Следовать редиректам', phName: 'имя (необяз.)', phGroup: 'группа (необяз.)', phPace: 'Темп', phIv: 'Интервал в секундах (заменяет темп)', phIvShort: 'интервал (с)',
+    phHost: 'хост или IP', phPort: 'порт', portRange: 'Порт должен быть 1-65535', certDays: 'сертификат {0} дн.', opt_scheme: 'Схема', opt_method: 'Метод', opt_path: 'Путь', opt_host_header: 'Заголовок Host', opt_expect_status: 'Ожидаемый статус', opt_keyword: 'Ключевое слово', opt_timeout_ms: 'Тайм-аут (ms)', opt_follow_redirects: 'Следовать редиректам', opt_headers: 'Заголовки', opt_auth_user: 'Пользователь Basic', opt_auth_password: 'Пароль Basic', phPhases: 'Время по фазам', phFailed: 'сбой на', phName: 'имя (необяз.)', phGroup: 'группа (необяз.)', phPace: 'Темп', phIv: 'Интервал в секундах (заменяет темп)', phIvShort: 'интервал (с)',
     optional: ' (необяз.)', add: 'Добавить', save: 'Сохранить', cancel: 'Отмена', del: 'Удалить', fromPace: ' (темп)',
     confirmDel: 'Прекратить проверку «{0}»?\nИстория сохранится и продолжится, если цель с тем же именем добавить снова.',
     dropHint: 'Перетащите файл .json на эту карточку для импорта.',
@@ -1327,7 +1327,7 @@ function buildModel(d, from, to, intervalSec) {
   const span = to - from;
   const step = Math.max(intervalSec || 60, Math.ceil(span / 180));
   const nb = Math.ceil(span / step);
-  const acc = Array.from({ length: nb }, () => ({ ms: [], s: 0, r: 0, b: false }));
+  const acc = Array.from({ length: nb }, () => ({ ms: [], s: 0, r: 0, b: false, ph: [] }));
   const pool = [], samples = [], med = [];
   let sent = 0, recv = 0, bursts = 0, jit = 0, jn = 0;
   for (const r of d.rounds || []) {
@@ -1336,6 +1336,7 @@ function buildModel(d, from, to, intervalSec) {
     if (i < 0) continue;
     const a = acc[i], ms = r.ms || [];
     a.s += r.s; a.r += r.r; if (r.b) { a.b = true; bursts++; }
+    if (r.ph) a.ph.push(r.ph);
     for (const v of ms) { a.ms.push(v); pool.push(v); samples.push(r.t, v); }
     if (ms.length) med.push(r.t, quant(ms.slice().sort((x, y) => x - y), .5));
     if (ms.length > 1) {
@@ -1355,7 +1356,10 @@ function buildModel(d, from, to, intervalSec) {
       loss: (a.s - a.r) / a.s * 100, down: a.r === 0, burst: a.b,
       mn: a.ms.length ? a.ms[0] : null, mx: a.ms.length ? a.ms[a.ms.length - 1] : null,
       avg, mdev: avg == null ? null : a.ms.reduce((x, v) => x + Math.abs(v - avg), 0) / a.ms.length,
-      sent: a.s, recv: a.r });
+      sent: a.s, recv: a.r,
+      ph: a.ph.length ? Object.fromEntries(['dns_ms','tcp_ms','tls_ms','ttfb_ms','total_ms'].map(k =>
+        [k, quant(a.ph.map(x => x[k] || 0).sort((x, y) => x - y), .5)]).concat(
+        a.ph.every(x => x.failed) ? [['failed', a.ph[a.ph.length - 1].failed]] : [])) : null });
   });
   // True per-packet samples for the smoke scatter, stride-capped so a panel
   // never draws more than ~10000 dots; striding keeps the distribution honest.
@@ -1595,6 +1599,11 @@ function bindChartScrub(svg) {
       lines.push(`${esc(T('lgLoss'))}: ${esc(fmtPct(best.loss || 0))}${lost}${best.burst ? ' ◆' : ''}`);
     } else {
       lines.push(esc(T('tipUnreach')));
+    }
+    if (best.ph) {
+      const ph = best.ph;
+      lines.push(`DNS ${esc(fmtMs(ph.dns_ms))} · TCP ${esc(fmtMs(ph.tcp_ms))} · TLS ${esc(fmtMs(ph.tls_ms))} · TTFB ${esc(fmtMs(ph.ttfb_ms))}` +
+        (ph.failed ? ` · ${esc(T('phFailed'))} ${esc(ph.failed)}` : ''));
     }
     tip.innerHTML = lines.join('<br>');
     // SVG elements have no offsetLeft/offsetTop; anchor to the crosshair
@@ -1843,6 +1852,11 @@ function openPop(p) {
   if (pc) kv(T('cProbe'), T('probeEvery', pc.interval_sec, pc.pace));
   kv(T('cGroup'), it.group || '–');
   kv(T('cRule'), T('rule'));
+  if (it.http_phases) {
+    const ph = it.http_phases;
+    kv(T('phPhases'), `DNS ${fmtMs(ph.dns_ms)} · TCP ${fmtMs(ph.tcp_ms)} · TLS ${fmtMs(ph.tls_ms)} · TTFB ${fmtMs(ph.ttfb_ms)} · ${fmtMs(ph.total_ms)}` +
+      (ph.failed ? ` · ${T('phFailed')} ${ph.failed}` : ''));
+  }
   cfgBox.append(dl);
   bottom.append(cfgBox);
   pop.append(topBox, hole, bottom);
@@ -2053,10 +2067,14 @@ function drawOptions() {
     if (s.kind === 'choice') {
       e = el('select', 'field');
       s.choices.forEach(c => { const o = el('option', '', c); o.value = c; e.append(o); });
+    } else if (s.multiline) {
+      e = el('textarea', 'field mono');
+      e.rows = 3; e.cols = 32; e.placeholder = 'X-Api-Key: …';
+      if (s.max_len) e.maxLength = s.max_len;
     } else {
       e = el('input', 'field mono');
       if (s.kind === 'int') { e.type = 'number'; e.style.width = '96px'; if (s.min != null) e.min = s.min; if (s.max) e.max = s.max; }
-      else { e.size = 16; if (s.max_len) e.maxLength = s.max_len; }
+      else { e.size = 16; if (s.max_len) e.maxLength = s.max_len; if (s.secret) { e.type = 'password'; e.autocomplete = 'new-password'; } }
       e.placeholder = s.required ? '' : T('optional').trim();
     }
     e.id = id; e.dataset.key = s.key; e.dataset.kind = s.kind; e.title = s.help || s.label;

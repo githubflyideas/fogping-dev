@@ -200,7 +200,7 @@ func TestHTTPHostHeaderSetsTLSSNI(t *testing.T) {
 	tr := httpTransport(tg, 2*time.Second)
 	tr.TLSClientConfig.RootCAs = pool
 	client := &http.Client{Timeout: 2 * time.Second, Transport: tr}
-	if _, ok, certExp, err := httpOnce(context.Background(), client, tg, httpURL(tg), 0); !ok || err != nil || certExp == 0 {
+	if _, ok, certExp, _, err := httpOnce(context.Background(), client, tg, httpURL(tg), 0); !ok || err != nil || certExp == 0 {
 		t.Fatalf("virtual-hosted HTTPS probe failed: ok=%v err=%v certExp=%d", ok, err, certExp)
 	}
 	if gotSNI != "vhost.example" || gotHost != "vhost.example" {
@@ -212,7 +212,7 @@ func TestHTTPHostHeaderSetsTLSSNI(t *testing.T) {
 	trNoHost := httpTransport(tgNoHost, 2*time.Second)
 	trNoHost.TLSClientConfig.RootCAs = pool
 	clientNoHost := &http.Client{Timeout: 2 * time.Second, Transport: trNoHost}
-	if _, ok, _, _ := httpOnce(context.Background(), clientNoHost, tgNoHost, httpURL(tgNoHost), 0); ok {
+	if _, ok, _, _, _ := httpOnce(context.Background(), clientNoHost, tgNoHost, httpURL(tgNoHost), 0); ok {
 		t.Fatal("mismatched certificate succeeded without host_header")
 	}
 
@@ -223,7 +223,7 @@ func TestHTTPHostHeaderSetsTLSSNI(t *testing.T) {
 	trRedir := httpTransport(tgRedir, 2*time.Second)
 	trRedir.TLSClientConfig.RootCAs = pool
 	clientRedir := &http.Client{Timeout: 2 * time.Second, Transport: trRedir}
-	if _, ok, _, err := httpOnce(context.Background(), clientRedir, tgRedir, httpURL(tgRedir), 0); !ok || err != nil {
+	if _, ok, _, _, err := httpOnce(context.Background(), clientRedir, tgRedir, httpURL(tgRedir), 0); !ok || err != nil {
 		t.Fatalf("redirect from virtual-hosted HTTPS failed: ok=%v err=%v", ok, err)
 	}
 	if gotRedirectHost == "" {
@@ -268,5 +268,115 @@ func TestHTTPKeywordAndTimeoutOptions(t *testing.T) {
 	tg := TargetCfg{Type: typeHTTP, Host: "example.org", Port: 80, Options: map[string]any{"scheme": "http", "method": "HEAD", "keyword": "x"}}
 	if err := normalizeTarget(&tg); err == nil {
 		t.Fatal("HEAD with keyword accepted")
+	}
+}
+
+func TestHTTPHeadersAndBasicAuth(t *testing.T) {
+	var gotKey, gotCustom, gotUser, gotPass string
+	var gotAuth bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotKey = r.Header.Get("X-Api-Key")
+		gotCustom = r.Header.Get("X-Custom")
+		gotUser, gotPass, gotAuth = r.BasicAuth()
+		w.WriteHeader(204)
+	}))
+	defer srv.Close()
+	tg := httpTarget(t, srv, map[string]any{
+		"scheme": "http", "headers": "X-Api-Key: s3cret\nX-Custom: yes",
+		"auth_user": "alice", "auth_password": "wonder",
+	})
+	if r := httpRoundOf(t, tg); r.R != 3 {
+		t.Fatalf("round: %+v", r)
+	}
+	if gotKey != "s3cret" || gotCustom != "yes" || !gotAuth || gotUser != "alice" || gotPass != "wonder" {
+		t.Fatalf("headers/auth not sent: key=%q custom=%q auth=%v %q/%q", gotKey, gotCustom, gotAuth, gotUser, gotPass)
+	}
+	// Masking: neither secret may appear in the masked copy.
+	masked := maskedOptions(tg)
+	blob := masked["headers"].(string) + masked["auth_password"].(string)
+	if contains(blob, "s3cret") || contains(blob, "wonder") {
+		t.Fatalf("secret leaked in masked options: %q", blob)
+	}
+	// Sending the mask back keeps the stored values.
+	back := tg
+	back.Options = maskedOptions(tg)
+	restoreMaskedSecrets(&back, &tg)
+	if back.OptString("auth_password") != "wonder" || !contains(back.OptString("headers"), "s3cret") {
+		t.Fatalf("mask did not restore: %+v", back.Options)
+	}
+	// A mask with nothing stored is dropped, never probed with.
+	fresh := tg
+	fresh.Options = maskedOptions(tg)
+	restoreMaskedSecrets(&fresh, nil)
+	if fresh.OptString("auth_password") != "" || contains(fresh.OptString("headers"), secretMask) {
+		t.Fatalf("mask stored as credential: %+v", fresh.Options)
+	}
+}
+
+func contains(s, sub string) bool {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return true
+		}
+	}
+	return false
+}
+
+func TestHTTPHeaderValidation(t *testing.T) {
+	for name, opts := range map[string]map[string]any{
+		"no colon":         {"headers": "X-Foo"},
+		"bad name":         {"headers": "X Foo: bar"},
+		"host reserved":    {"headers": "Host: evil.example"},
+		"ua reserved":      {"headers": "User-Agent: curl"},
+		"auth both":        {"headers": "Authorization: Bearer x", "auth_user": "a", "auth_password": "b"},
+		"user only":        {"auth_user": "a"},
+		"pass only":        {"auth_password": "b"},
+		"colon in user":    {"auth_user": "a:b", "auth_password": "b"},
+		"empty value":      {"headers": "X-Foo:"},
+		"control in value": {"headers": "X-Foo: a\tb"},
+	} {
+		tg := TargetCfg{Type: typeHTTP, Host: "example.org", Port: 443, Options: opts}
+		if err := normalizeTarget(&tg); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestHTTPPhases(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(20 * time.Millisecond)
+		w.WriteHeader(204)
+	}))
+	defer srv.Close()
+	r := httpRoundOf(t, httpTarget(t, srv, map[string]any{"scheme": "http"}))
+	if r.Ph == nil {
+		t.Fatal("no phases recorded")
+	}
+	if r.Ph.Failed != "" || r.Ph.TCP <= 0 || r.Ph.TTFB < 15 || r.Ph.Total < r.Ph.TTFB {
+		t.Fatalf("phases wrong: %+v", r.Ph)
+	}
+	// A refused connection names the tcp stage.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	host, ps, _ := net.SplitHostPort(addr)
+	port, _ := strconv.Atoi(ps)
+	tg := TargetCfg{Type: typeHTTP, Host: host, Port: port, Options: map[string]any{"scheme": "http"}}
+	if err := normalizeTarget(&tg); err != nil {
+		t.Fatal(err)
+	}
+	r2, err := httpRound(context.Background(), tg, 1, time.Millisecond, time.Second)
+	if err != nil || r2.R != 0 || r2.Ph == nil || r2.Ph.Failed != "tcp" {
+		t.Fatalf("refused: err=%v round=%+v phases=%+v", err, r2, r2.Ph)
+	}
+	// A 500 names the status stage, with the network stages filled in.
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }))
+	defer bad.Close()
+	r3 := httpRoundOf(t, httpTarget(t, bad, map[string]any{"scheme": "http"}))
+	if r3.Ph == nil || r3.Ph.Failed != "status" || r3.Ph.TCP <= 0 {
+		t.Fatalf("500 phases: %+v", r3.Ph)
 	}
 }

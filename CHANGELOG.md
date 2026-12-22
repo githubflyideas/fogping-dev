@@ -3,6 +3,17 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.5 - 2026-12-22
+
+- **Bigger header, real logo, clearer locks.** The top bar grows and
+  the FOGPING wordmark becomes a drawn logo; navigation and tabs get
+  larger type. Locked registered features (Dusk theme, chart colour
+  schemes) show a lock mark instead of an emoji, and the read-only
+  role picker is hidden entirely while unregistered instead of
+  offering a disabled option. The chart colour preview is redrawn to
+  match the oscilloscope charts. Help and footer links point at the
+  project's new home, route66traffic66-star/fogping.
+
 ## 1.9.4 - 2026-12-22
 
 - **Cluster reporting keeps paused history.** Rounds collected before a

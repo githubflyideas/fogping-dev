@@ -3,6 +3,11 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.10 - 2026-12-23
+
+- **Sponsor racks removed.** The sponsor rack section is gone from
+  all six READMEs, along with SPONSORS.md and its image.
+
 ## 1.9.9 - 2026-12-23
 
 - **Offline password reset.** `./fogping reset-password USERNAME`, run
@@ -13,9 +18,6 @@ file was added are described on the GitHub Releases page.
 - **The `--edit` flag is removed.** Signed-in admins can always change
   targets and read-only accounts cannot; there is no editing switch.
   `FOGPING_EDIT` is likewise gone from the Docker entrypoint.
-- **Sponsor racks in the READMEs.** All six READMEs carry the two 46U
-  sponsor racks, linking to SPONSORS.md with the tiers and how to rent
-  a slot.
 - **Hardening.** Stricter validation of untrusted input in cluster
   reporting, and CI/Docker tooling updates.
 

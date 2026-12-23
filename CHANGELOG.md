@@ -3,6 +3,26 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.14 - 2026-12-23
+
+- **More time ranges and a search window.** The dashboard ranges now run
+  5m, 15m, 30m, 1h, 3h, 6h, 12h, 24h, 3d, 7d, 14d, 30d, 60d and 90d,
+  and a search window next to them looks at any past window of at most
+  7 days in one query (a longer or backwards window is refused in
+  words). Raw samples still keep 2 days and hourly summaries 93; a
+  short search window older than the raw tier now reads the hourly
+  buckets instead of answering empty.
+- **Target names sit on the left, and the name opens the detail card.**
+  Hovering the chart no longer pops the card over its neighbours;
+  hovering (or clicking) the target's name does. The chart's own
+  crosshair tooltip is unchanged.
+- **Cluster join info on two lines.** The leader address and the join
+  code are shown as two separate, labelled lines to copy one at a time.
+- **The read-only role hint is gone from the accounts page.** Unregistered,
+  the role picker simply is not there; nothing on the page says why.
+- **The UI opens in English** whatever the system language. Picking
+  another language in the menu is still remembered.
+
 ## 1.9.13 - 2026-12-23
 
 - **Script plugins say which runtime version they need.** Settings →

@@ -763,7 +763,11 @@ func (s *Store) readNodeRounds(ctx context.Context, nodeID int64, uid string, fr
 
 func (s *Store) ReadNodeRange(ctx context.Context, nodeID int64, uid string, from, to int64) Series {
 	if time.Duration(to-from)*time.Second <= hourlyFrom {
-		return Series{Tier: "raw", Rounds: s.readNodeRounds(ctx, nodeID, uid, from, to)}
+		rounds := s.readNodeRounds(ctx, nodeID, uid, from, to)
+		// A short past window whose raw rounds rolled up reads hourly below.
+		if len(rounds) > 0 || to >= time.Now().Add(-48*time.Hour).Unix() {
+			return Series{Tier: "raw", Rounds: rounds}
+		}
 	}
 	// Align down so a straddling leading hour is bucketized whole.
 	rounds := s.readNodeRounds(ctx, nodeID, uid, from/bucketSec*bucketSec, to)

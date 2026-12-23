@@ -469,7 +469,7 @@ paths:
     get:
       tags: [data]
       operationId: getSeries
-      summary: Rounds for one target, raw up to a day and hourly beyond.
+      summary: Rounds for one target, raw up to a day and hourly beyond; a short window older than the raw tier also reads hourly.
       parameters:
         - name: target
           in: query

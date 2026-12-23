@@ -111,3 +111,22 @@ func TestHourlyBucketShape(t *testing.T) {
 		t.Errorf("all-lost hour should have no percentiles and 100%% loss: %+v", got[1])
 	}
 }
+
+// A short search window several days back: raw rounds are gone (2 days),
+// so ReadRange must answer from the hourly buckets, not empty raw.
+func TestReadRangeShortPastWindowReadsHourly(t *testing.T) {
+	s, _ := NewStore(t.TempDir(), []TargetCfg{{Name: "A"}})
+	defer s.Close()
+	now := time.Now()
+	base := now.Add(-5 * 24 * time.Hour).Truncate(time.Hour)
+	for i := 0; i < 180; i++ {
+		s.Append("A", Round{T: base.Unix() + int64(i)*60, S: 20, R: 20, MS: []float64{40, 41}})
+	}
+	s.Flush()
+	(&rollupSched{hot: 48 * time.Hour}).tick(s, now)
+	s.Retention(now, 2, 93)
+	got := s.ReadRange(context.Background(), "A", base.Unix(), base.Unix()+3*3600)
+	if got.Tier != "hourly" || len(got.Buckets) == 0 {
+		t.Fatalf("short past window: tier=%s buckets=%d rounds=%d, want hourly buckets", got.Tier, len(got.Buckets), len(got.Rounds))
+	}
+}

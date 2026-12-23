@@ -84,10 +84,10 @@ volume; it replaces the image's, under the same rules.
 
 ```bash
 sudo mkdir -p /opt/fogping && sudo chown "$USER": /opt/fogping && cd /opt/fogping
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.13/fogping-v1.9.13-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.13/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.13-linux-amd64.tar.gz: OK
-tar --no-same-owner -xzf fogping-v1.9.13-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.14/fogping-v1.9.14-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.14/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.14-linux-amd64.tar.gz: OK
+tar --no-same-owner -xzf fogping-v1.9.14-linux-amd64.tar.gz
 ./fogping --version
 ```
 
@@ -203,9 +203,14 @@ UI. No restart, and no separate editing switch — the account's role decides:
 
 Read-only comes from the account, not the start line.
 
-History is kept for 93 days by default, which is also the maximum. Keep less with
-`--days` (raw samples are always kept for 2 days; the UI hides range buttons longer
-than the history). A value above 93 is refused at startup with `--days max is 93`:
+The dashboard ranges run 5m, 15m, 30m, 1h, 3h, 6h, 12h, 24h, 3d, 7d, 14d,
+30d, 60d and 90d, and the search window next to them looks at any past
+window of at most 7 days in one query. Raw samples are kept for 2 days;
+hourly summaries for the whole history, so long ranges and older search
+windows draw the hourly shape. History is kept for 93 days by default, which
+is also the maximum. Keep less with `--days` (the UI hides range buttons
+longer than the history). The UI opens in English whatever the system
+language; pick another language in the menu and it is remembered. A value above 93 is refused at startup with `--days max is 93`:
 
 ```bash
 ./fogping --days=30 user=admin passwd=change-me
@@ -515,7 +520,7 @@ the whole `data/` directory and all of it comes along.
 | Tier | What | Kept | Used for views |
 |---|---|---|---|
 | Raw | every sample of every round | 2 days | up to 1 day |
-| Hourly | per hour: min / p50 / p90 / p99 / max, loss, bursts | `--days` (93, max 93) | 3 days and longer |
+| Hourly | per hour: min / p50 / p90 / p99 / max, loss, bursts | `--days` (93, max 93) | over 1 day, and short windows older than the raw tier |
 
 Hourly buckets are computed in-process: on start for everything raw still holds,
 then every 5 minutes. Old data is removed every night at 00:05 local time, and the

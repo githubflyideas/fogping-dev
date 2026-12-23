@@ -84,12 +84,14 @@ test('colour schemes, aqua theme, readonly lock, expiry warning', {timeout: 1800
     await page.locator('#chartBgSeg [data-chart-bg-v="dark"]').click();
     assert.equal(await bg(), darkBg, 'Obsidian keeps the original canvas');
 
-    // Read-only role is locked in the account form while unregistered.
+    // Read-only role is hidden in the account form while unregistered,
+    // with no hint sentence explaining why.
     await page.goto(url + '/#/settings/accounts');
     const roDisabled = await page.evaluate(() =>
       document.querySelector('#accRole option[value="readonly"]').disabled);
     assert.equal(roDisabled, true);
-    assert.match(await page.locator('#accRoleLocked').textContent(), /route66traffic66@gmail\.com/);
+    assert.equal(await page.locator('#accRoleLocked').count(), 0, 'no read-only hint sentence');
+    assert.equal(await page.locator('#accRole').isHidden(), true, 'role picker hidden while unregistered');
 
     // Expiry warning inside 30 days.
     reg = {available: true, registered: true, node_limit: 10, licensee: 'test',

@@ -16,7 +16,7 @@
 - **看整个分布，而不只是一个平均值。** fogping 默认每分钟向每个目标发 20 个探测包，平均值正常但抖动大的链路会显示成很宽的带。
 - **丢包和抖动自动标出。** 丢包突发和抖动变化会画在图上，并列在“异常”页里。
 - **内置 ICMP、TCP、HTTP；** DNS、LDAP、SMTP、SSH、traceroute 是[插件](plugins/README.md)，随包在 `probes/` 里预编译好、默认加载——设置 → 插件里能看到加载状态、缺运行时或被拒原因。
-- **一个包解压即跑，一个文件存数据。** 历史保存在内嵌的 SQLite 文件里，最长 93 天，不用另装或另备份别的东西。
+- **一个包解压即跑，一个文件存数据。** 历史保存在内嵌的 SQLite 文件里，最长 93 天，时间范围 5 分钟到 90 天，还有检索窗可查任意过去一周，不用另装或另备份。
 - **一页对比多个地点。** 在几个地方运行 fogping 组成[集群](docs/CLUSTER.md)，同一个目标从各地测到的结果并排显示。
 
 | | fogping | SmokePing | Uptime Kuma | gping |
@@ -35,7 +35,7 @@ fogping 回答的是"这条链路质量怎么样、从什么时候开始变差"�
 **第 1 步 — 下载并启动**（Linux x86-64，一条命令）：
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.13/fogping-v1.9.13-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.14/fogping-v1.9.14-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **第 2 步 — 打开它。** 访问 <http://localhost:8518>。里面已经有一个演示目标

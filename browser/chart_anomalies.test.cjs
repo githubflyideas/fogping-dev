@@ -51,6 +51,7 @@ test('chart tooltip follows the crosshair and anomalies stay in window', {timeou
   const browser = await chromium.launch();
   const errors = [];
   const seriesMinutes = [];
+  const seriesURLs = [];
   try {
     const page = await browser.newPage({viewport: {width: 1280, height: 900}});
     await page.addInitScript(() => { localStorage.setItem('fp_lang', 'en'); localStorage.setItem('fp_range', '6h'); });
@@ -59,6 +60,7 @@ test('chart tooltip follows the crosshair and anomalies stay in window', {timeou
     await page.route(/\/api\/series\?/, async r => {
       const u = new URL(r.request().url());
       seriesMinutes.push(Number(u.searchParams.get('minutes')));
+      seriesURLs.push(u.search);
       await r.fulfill({contentType: 'application/json', body: JSON.stringify(seriesBody())});
     });
     await page.goto(leader + '/#/');
@@ -110,7 +112,41 @@ test('chart tooltip follows the crosshair and anomalies stay in window', {timeou
     assert.match(tipText, /min .*avg .*max/);
     assert.match(tipText, /mdev/);
     assert.match(tipText, /loss: .*%/);
+    // Hovering the chart alone no longer opens the detail card; the
+    // target name (left-aligned) does.
+    assert.equal(await page.locator('.fp-pop').count(), 0, 'chart hover must not open the card');
+    const nameBox = await page.locator('.fp-head h2 span').first().boundingBox();
+    const panelBox = await page.locator('.fp').first().boundingBox();
+    assert.ok(nameBox.x - panelBox.x < 40, `name is left-aligned (${nameBox.x - panelBox.x}px from panel edge)`);
+    await page.mouse.move(nameBox.x + 4, nameBox.y + nameBox.height / 2);
+    await page.locator('.fp-pop').first().waitFor();
     await page.waitForFunction(() => document.querySelector('.fp svg').getBoundingClientRect().height >= 419);
+    await page.mouse.move(5, 5);
+    await page.waitForFunction(() => !document.querySelector('.fp-pop'));
+
+    // Range buttons run 5m..90d; 5m asks the API for 5 minutes.
+    const rangeBtns = await page.locator('#range button').allTextContents();
+    assert.deepEqual(rangeBtns, ['5m','15m','30m','1h','3h','6h','12h','24h','3d','7d','14d','30d','60d','90d']);
+    await page.locator('#range button[data-r="5m"]').click();
+    await page.waitForFunction(() => document.querySelector('#range button[data-r="5m"]').getAttribute('aria-pressed') === 'true');
+
+    // Search window: over 7 days is refused in words; a valid past
+    // window queries the API with from/to.
+    const dt = sec => { const d = new Date(sec * 1000); const q = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${q(d.getMonth() + 1)}-${q(d.getDate())}T${q(d.getHours())}:${q(d.getMinutes())}`; };
+    const nowSec = Math.floor(Date.now() / 1000);
+    await page.fill('#winFrom', dt(nowSec - 8 * 86400));
+    await page.fill('#winTo', dt(nowSec));
+    await page.locator('#winForm button[type="submit"]').click();
+    assert.match(await page.locator('#winErr').textContent(), /7 days/);
+    await page.fill('#winFrom', dt(nowSec - 3 * 86400));
+    await page.fill('#winTo', dt(nowSec - 3 * 86400 + 3600));
+    await page.locator('#winForm button[type="submit"]').click();
+    await page.waitForFunction(() => !document.querySelector('#winClear').hidden);
+    await page.waitForTimeout(600);
+    assert.ok(seriesURLs.some(u => u.includes('from=')), `custom window queried from/to: ${seriesURLs.slice(-3)}`);
+    await page.locator('#winClear').click();
+    await page.locator('#range button[data-r="6h"]').click();
 
     // Anomalies: the recent loss stretch is listed, the 3-day-old one is
     // not, the range select shows the dashboard range, and the series
@@ -126,6 +162,10 @@ test('chart tooltip follows the crosshair and anomalies stay in window', {timeou
     assert.ok(!rows.some(r => r.includes(oldDay)), `old event leaked into 6h list: ${rows.join(' | ')}`);
     assert.ok(seriesMinutes.includes(360), `series minutes asked: ${seriesMinutes}`);
     assert.ok(!seriesMinutes.includes(21600), 'seconds sent as minutes');
+    const page2 = await browser.newPage({viewport: {width: 1024, height: 768}, locale: 'zh-CN'});
+    await page2.goto(leader + '/#/');
+    await page2.locator('.fp').first().waitFor();
+    assert.equal(await page2.locator('#lang').inputValue(), 'en', 'default UI language is English');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

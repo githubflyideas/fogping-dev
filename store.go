@@ -516,10 +516,19 @@ type Bucket struct {
 	MaxLoss *float64 `json:"max_loss,omitempty"`
 }
 
-// ReadRange: up to a day, raw rounds; beyond, hourly buckets.
+// ReadRange: up to a day, raw rounds; beyond, hourly buckets. A short
+// window in the past (the search window) whose raw rounds have already
+// rolled up falls back to the hourly buckets instead of answering empty.
 func (s *Store) ReadRange(ctx context.Context, name string, from, to int64) Series {
 	if time.Duration(to-from)*time.Second <= hourlyFrom {
-		return Series{Tier: "raw", Rounds: s.queryRaw(ctx, name, from, to)}
+		rounds := s.queryRaw(ctx, name, from, to)
+		if len(rounds) > 0 || to >= time.Now().Add(-48*time.Hour).Unix() {
+			return Series{Tier: "raw", Rounds: rounds}
+		}
+		if buckets := s.queryHourly(ctx, name, from, to); len(buckets) > 0 {
+			return Series{Tier: "hourly", Buckets: buckets}
+		}
+		return Series{Tier: "raw", Rounds: rounds}
 	}
 	return Series{Tier: "hourly", Buckets: s.queryHourly(ctx, name, from, to)}
 }

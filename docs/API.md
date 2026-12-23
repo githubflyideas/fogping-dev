@@ -83,7 +83,7 @@ These are enforced by tests (`api_test.go`): code that breaks one does not pass 
 | POST | /api/targets/{id}/resume | admin session | Follower: resume a stopped synced target; it comes back with the next sync, as the leader has it now. |
 | GET | /api/targets/export | session | The target list as a `netping-targets` file ([format](targets-format.md)). |
 | POST | /api/targets/import | admin session | Import a `netping-targets` file. `?dry_run=1` reports without applying. |
-| GET | /api/series | session | Rounds for one target: `?target=NAME`, optional `?node=ID`, and either `?minutes=N` or `?from=&to=` (Unix seconds; a value that is not a number, or `from` after `to`, is a `400`). |
+| GET | /api/series | session | Rounds for one target: `?target=NAME`, optional `?node=ID`, and either `?minutes=N` or `?from=&to=` (Unix seconds; a value that is not a number, or `from` after `to`, is a `400`). Windows up to a day read raw rounds, longer ones hourly buckets; a short window older than the raw tier (2 days) also reads hourly. |
 | GET | /api/series/peers | session | Series for one target UID across every other site: `?uid=UID`, optional `?node=ID` (excluded current site), and either `?minutes=N` or `?from=&to=`. |
 | GET | /api/sites | session | Local host plus reporting followers (standalone returns only this host). |
 | GET | /api/summary | session | Every target's status and dashboard row in one call, worst first: `?window=4h` (1m to 24h), optional `?node=ID` for a reporting follower. See below. |

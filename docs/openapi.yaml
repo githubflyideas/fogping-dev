@@ -1165,7 +1165,10 @@ components:
             properties:
               name: { type: string }
               reason: { type: string }
-              runtime: { type: string, description: 'Present when a script prober was refused because this interpreter (python3, ruby, bash, ...) is not installed; its type is not offered.' }
+              runtime: { type: string, description: 'Present when a script prober was refused because this interpreter (python3, ruby, bash, ...) is missing or too old; its type is not offered.' }
+              runtime_found: { type: string, description: 'Version found on this machine, when the interpreter is present but too old.' }
+              runtime_min: { type: string, description: 'Oldest interpreter version the plugin works on.' }
+              runtime_recommended: { type: string, description: 'Recommended interpreter version.' }
         installed:
           type: array
           items: { type: string }
@@ -1183,6 +1186,15 @@ components:
               icon: { type: string, enum: [globe, directory, mail, terminal, route, plug, activity] }
               language: { type: string }
               default_port: { type: integer, description: 0 when the prober takes no port. }
+              runtime:
+                type: object
+                description: 'Script probers only: the interpreter this machine needs.'
+                required: [interpreter]
+                properties:
+                  interpreter: { type: string }
+                  min: { type: string, description: Oldest version that works. }
+                  recommended: { type: string, description: Recommended version. }
+                  note: { type: string, description: 'Other tools the script calls, e.g. GNU coreutils.' }
     TargetInput:
       type: object
       additionalProperties: false

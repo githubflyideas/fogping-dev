@@ -43,6 +43,9 @@ func TestManifestDisplayFields(t *testing.T) {
 		{"option labels too long", `{"protocol":"fogping-probe/1","type":"x","label":"X","options":[{"key":"a","label":"A","kind":"string","labels":{"zh":"` + strings.Repeat("x", 65) + `"}}]}`, codeBadLabel},
 		{"placeholder too long", `{"protocol":"fogping-probe/1","type":"x","label":"X","options":[{"key":"a","label":"A","kind":"string","placeholder":"` + strings.Repeat("x", 129) + `"}]}`, codeBadValue},
 		{"unit too long", `{"protocol":"fogping-probe/1","type":"x","label":"X","options":[{"key":"a","label":"A","kind":"int","unit":"` + strings.Repeat("x", 17) + `"}]}`, codeBadValue},
+		{"runtime bad name", `{"protocol":"fogping-probe/1","type":"x","label":"X","runtime":{"interpreter":"/usr/bin/python3"}}`, codeBadRuntime},
+		{"runtime bad min", `{"protocol":"fogping-probe/1","type":"x","label":"X","runtime":{"interpreter":"python3","min":"3.x"}}`, codeBadRuntime},
+		{"runtime recommended older", `{"protocol":"fogping-probe/1","type":"x","label":"X","runtime":{"interpreter":"python3","min":"3.8","recommended":"3.6"}}`, codeBadRuntime},
 		{"unit control char", "{\"protocol\":\"fogping-probe/1\",\"type\":\"x\",\"label\":\"X\",\"options\":[{\"key\":\"a\",\"label\":\"A\",\"kind\":\"int\",\"unit\":\"m\\ns\"}]}", codeBadValue},
 	}
 	for _, c := range bad {
@@ -77,6 +80,10 @@ func TestOfficialManifests(t *testing.T) {
 		if err != nil {
 			t.Errorf("%s manifest: %v", off.Type, err)
 			continue
+		}
+		if (m.Runtime == nil) != (off.Runtime == nil) ||
+			(m.Runtime != nil && *m.Runtime != *off.Runtime) {
+			t.Errorf("%s: manifest runtime %+v != official %+v", off.Type, m.Runtime, off.Runtime)
 		}
 		if m.Type != off.Type || m.Label != off.Label || m.Icon != off.Icon || m.DefaultPort != off.DefaultPort {
 			t.Errorf("%s: manifest {%s %s %s %d} != official {%s %s %s %d}",

@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,14 +56,33 @@ type pluginRejection struct {
 	// does not have (for example "ruby"), so the UI can say "missing
 	// runtime" instead of a plain refusal. Empty for other refusals.
 	Runtime string `json:"runtime,omitempty"`
+	// RuntimeFound/Min/Recommended carry the version story when the
+	// interpreter is present but too old (or missing): what this machine
+	// has, the oldest the plugin works on, and the recommended version.
+	RuntimeFound       string `json:"runtime_found,omitempty"`
+	RuntimeMin         string `json:"runtime_min,omitempty"`
+	RuntimeRecommended string `json:"runtime_recommended,omitempty"`
 }
 
 // missingRuntime is the refusal for a script whose interpreter is absent:
 // the plugin is not registered, so its type is not offered, and the status
 // API carries the interpreter's name.
-type missingRuntime struct{ runtime string }
+type missingRuntime struct {
+	runtime     string
+	found       string // version on this machine, when it is merely too old
+	min         string
+	recommended string
+}
 
 func (e *missingRuntime) Error() string {
+	if e.found != "" {
+		return fmt.Sprintf("runtime too old: %s %s is installed, this plugin needs %s or newer (recommended %s)",
+			e.runtime, e.found, e.min, e.recommended)
+	}
+	if e.min != "" {
+		return fmt.Sprintf("missing runtime: %s is not installed on this machine (needs %s or newer, recommended %s)",
+			e.runtime, e.min, e.recommended)
+	}
 	return fmt.Sprintf("missing runtime: %s is not installed on this machine", e.runtime)
 }
 
@@ -74,6 +94,10 @@ type officialPlugin struct {
 	Icon        string `json:"icon"`
 	Language    string `json:"language"`
 	DefaultPort int    `json:"default_port"`
+	// Runtime is set for the script probers: interpreter, minimum and
+	// recommended versions, so the UI can say what the machine needs
+	// whether or not the plugin loaded.
+	Runtime *runtimeReq `json:"runtime,omitempty"`
 }
 
 // pluginStatus is what GET /api/plugins answers: whether external probers
@@ -195,6 +219,9 @@ func loadProbes(dir string) []string {
 			var mr *missingRuntime
 			if errors.As(err, &mr) {
 				rej.Runtime = mr.runtime
+				rej.RuntimeFound = mr.found
+				rej.RuntimeMin = mr.min
+				rej.RuntimeRecommended = mr.recommended
 			}
 			rejected = append(rejected, rej)
 			continue
@@ -300,7 +327,7 @@ func inspectProbe(dir string) (*Manifest, string, error) {
 	if why := untrusted(efi); why != "" {
 		return nil, "", fmt.Errorf("%q is %s", probeExecutable, why)
 	}
-	return m, exe, checkRuntime(exe)
+	return m, exe, checkRuntime(exe, m.Runtime)
 }
 
 // probePATH is the PATH a prober runs with (runExternal). An interpreter is
@@ -309,25 +336,77 @@ const probePATH = "/usr/local/bin:/usr/bin:/bin"
 
 // checkRuntime refuses a script prober whose interpreter this machine does
 // not have, at load time: the type is then not offered at all, instead of
-// every round failing to start. A compiled prober (no #! line) needs
-// nothing. The check is the same for the official five and third parties.
-func checkRuntime(exe string) error {
+// every round failing to start. When the manifest declares a minimum
+// version, the interpreter is asked (--version, two seconds at most) and a
+// too-old one is refused the same way, with the versions named so the UI
+// can say what to install. A compiled prober (no #! line) needs nothing.
+// The check is the same for the official five and third parties.
+func checkRuntime(exe string, req *runtimeReq) error {
 	interp, ok := shebangInterpreter(exe)
 	if !ok {
 		return nil // a compiled binary, or nothing to name
 	}
+	name := filepath.Base(interp)
+	if req != nil && req.Interpreter != name {
+		return coded(codeBadRuntime, "runtime.interpreter is %q but the #! line runs %q", req.Interpreter, name)
+	}
+	path := ""
 	if strings.Contains(interp, "/") {
 		if executableFile(interp) {
-			return nil
+			path = interp
 		}
-		return &missingRuntime{runtime: filepath.Base(interp)}
-	}
-	for _, dir := range strings.Split(probePATH, ":") {
-		if executableFile(filepath.Join(dir, interp)) {
-			return nil
+	} else {
+		for _, dir := range strings.Split(probePATH, ":") {
+			if executableFile(filepath.Join(dir, interp)) {
+				path = filepath.Join(dir, interp)
+				break
+			}
 		}
 	}
-	return &missingRuntime{runtime: interp}
+	if path == "" {
+		mr := &missingRuntime{runtime: name}
+		if req != nil {
+			mr.min, mr.recommended = req.Min, req.Recommended
+		}
+		return mr
+	}
+	if req == nil || req.Min == "" {
+		return nil
+	}
+	found, ok := interpreterVersion(path)
+	if !ok {
+		return &missingRuntime{runtime: name, found: "unknown", min: req.Min, recommended: req.Recommended}
+	}
+	min, _ := parseVersion(req.Min)
+	got, _ := parseVersion(found)
+	if versionLess(got, min) {
+		return &missingRuntime{runtime: name, found: found, min: req.Min, recommended: req.Recommended}
+	}
+	return nil
+}
+
+var versionInTextRe = regexp.MustCompile(`[0-9]+\.[0-9]+(\.[0-9]+)?`)
+
+// interpreterVersion asks an interpreter its version: "Python 3.13.5",
+// "ruby 3.3.8 ...", "GNU bash, version 5.2.37(1)-release" all carry the
+// number as the first x.y[.z] in the --version output.
+func interpreterVersion(path string) (string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, "--version")
+	cmd.Env = []string{"PATH=" + probePATH}
+	out, err := cmd.Output()
+	if err != nil && len(out) == 0 {
+		return "", false
+	}
+	s := versionInTextRe.FindString(string(out))
+	if s == "" {
+		return "", false
+	}
+	if _, ok := parseVersion(s); !ok {
+		return "", false
+	}
+	return s, true
 }
 
 func executableFile(path string) bool {

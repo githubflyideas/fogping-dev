@@ -256,10 +256,10 @@
     loaded: ['dns', 'ldap', 'smtp', 'ssh', 'traceroute'],
     installed: ['dns', 'ldap', 'smtp', 'ssh', 'traceroute'], rejected: [],
     official: [
-      { type: 'dns', label: 'DNS', icon: 'globe', language: 'Python 3', default_port: 53 },
+      { type: 'dns', label: 'DNS', icon: 'globe', language: 'Python', default_port: 53, runtime: { interpreter: 'python3', min: '3.6', recommended: '3.15' } },
       { type: 'ldap', label: 'LDAP', icon: 'directory', language: 'Go', default_port: 389 },
-      { type: 'smtp', label: 'SMTP', icon: 'mail', language: 'Ruby', default_port: 25 },
-      { type: 'ssh', label: 'SSH', icon: 'terminal', language: 'Bash 5', default_port: 22 },
+      { type: 'smtp', label: 'SMTP', icon: 'mail', language: 'Ruby', default_port: 25, runtime: { interpreter: 'ruby', min: '2.5', recommended: '4.0' } },
+      { type: 'ssh', label: 'SSH', icon: 'terminal', language: 'Bash', default_port: 22, runtime: { interpreter: 'bash', min: '5.0', recommended: '5.3', note: 'GNU coreutils (timeout, sed, head)' } },
       { type: 'traceroute', label: 'TRACE', icon: 'route', language: 'Rust', default_port: 0 },
     ] };
   const lang = (navigator.language || 'en').toLowerCase();

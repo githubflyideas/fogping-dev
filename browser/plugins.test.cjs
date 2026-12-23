@@ -28,10 +28,10 @@ function startServer() {
 }
 
 const OFFICIAL = [
-  {type: 'dns', label: 'DNS', icon: 'globe', language: 'Python 3', default_port: 53},
+  {type: 'dns', label: 'DNS', icon: 'globe', language: 'Python', default_port: 53, runtime: {interpreter: 'python3', min: '3.6', recommended: '3.15'}},
   {type: 'ldap', label: 'LDAP', icon: 'directory', language: 'Go', default_port: 389},
-  {type: 'smtp', label: 'SMTP', icon: 'mail', language: 'Ruby', default_port: 25},
-  {type: 'ssh', label: 'SSH', icon: 'terminal', language: 'Bash 5', default_port: 22},
+  {type: 'smtp', label: 'SMTP', icon: 'mail', language: 'Ruby', default_port: 25, runtime: {interpreter: 'ruby', min: '2.5', recommended: '4.0'}},
+  {type: 'ssh', label: 'SSH', icon: 'terminal', language: 'Bash', default_port: 22, runtime: {interpreter: 'bash', min: '5.0', recommended: '5.3', note: 'GNU coreutils (timeout, sed, head)'}},
   {type: 'traceroute', label: 'TRACE', icon: 'route', language: 'Rust', default_port: 0},
 ];
 
@@ -54,6 +54,11 @@ test('plugins tab discovery and loaded plugin in type list', {timeout: 180000}, 
     assert.match(await page.locator('#plugBody').textContent(), /DNS/);
     assert.doesNotMatch(await page.locator('#plugBody').textContent(), /Not installed|Missing runtime|Refused/);
     assert.match(await page.locator('#plugCard').textContent(), /nothing to install/);
+    // Script plugins name their runtime versions: minimum and recommended.
+    const body = await page.locator('#plugBody').textContent();
+    assert.match(body, /python3 3\.6\+ · 3\.15 recommended/);
+    assert.match(body, /ruby 2\.5\+ · 4\.0 recommended/);
+    assert.match(body, /bash 5\.0\+ · 5\.3 recommended · GNU coreutils/);
 
     // All five loaded: no hint on the targets page.
     await page.goto(url + '/#/targets');
@@ -68,6 +73,16 @@ test('plugins tab discovery and loaded plugin in type list', {timeout: 180000}, 
     await page.goto(url + '/#/settings/plugins');
     await page.waitForFunction(() => document.querySelector('#plugBody').textContent.includes('Missing runtime'));
     assert.match(await page.locator('#plugBody').textContent(), /Missing runtime \(ruby\)/);
+    // Too-old runtime: found/minimum named, install hint shown.
+    plugins = {enabled: true, dir: 'probes', loaded: ['ldap', 'traceroute'], installed: ALL,
+      rejected: [{name: 'smtp', reason: 'runtime too old: ruby 2.0.0 is installed, this plugin needs 2.5 or newer (recommended 4.0)',
+        runtime: 'ruby', runtime_found: '2.0.0', runtime_min: '2.5', runtime_recommended: '4.0'}],
+      official: OFFICIAL};
+    await page.reload();
+    await page.goto(url + '/#/settings/plugins');
+    await page.waitForFunction(() => document.querySelector('#plugBody').textContent.includes('Runtime too old'));
+    assert.match(await page.locator('#plugBody').textContent(), /Runtime too old \(ruby 2\.0\.0 < 2\.5\)/);
+    assert.match(await page.locator('#plugRejected').textContent(), /Install or upgrade ruby \(2\.5 or newer, 4\.0 recommended\)/);
     await page.goto(url + '/#/targets');
     await page.waitForFunction(() => !document.getElementById('plugHint').hidden);
     assert.match(await page.locator('#plugHint').textContent(), /DNS/);

@@ -111,10 +111,10 @@ func registerBuiltin(p *prober) {
 // The five official probers. Their manifests in plugins/ declare the same
 // label, icon and default port; a test keeps the two in step.
 var officialPlugins = []officialPlugin{
-	{Type: "dns", Label: "DNS", Icon: "globe", Language: "Python", DefaultPort: 53},
+	{Type: "dns", Label: "DNS", Icon: "globe", Language: "Python", DefaultPort: 53, Runtime: &runtimeReq{Interpreter: "python3", Min: "3.6", Recommended: "3.15"}},
 	{Type: "ldap", Label: "LDAP", Icon: "directory", Language: "Go", DefaultPort: 389},
-	{Type: "smtp", Label: "SMTP", Icon: "mail", Language: "Ruby", DefaultPort: 25},
-	{Type: "ssh", Label: "SSH", Icon: "terminal", Language: "Bash", DefaultPort: 22},
+	{Type: "smtp", Label: "SMTP", Icon: "mail", Language: "Ruby", DefaultPort: 25, Runtime: &runtimeReq{Interpreter: "ruby", Min: "2.5", Recommended: "4.0"}},
+	{Type: "ssh", Label: "SSH", Icon: "terminal", Language: "Bash", DefaultPort: 22, Runtime: &runtimeReq{Interpreter: "bash", Min: "5.0", Recommended: "5.3", Note: "GNU coreutils (timeout, sed, head)"}},
 	{Type: "traceroute", Label: "TRACE", Icon: "route", Language: "Rust", DefaultPort: 0},
 }
 

@@ -35,7 +35,7 @@ fogping 回答的是"这条链路质量怎么样、从什么时候开始变差"�
 **第 1 步 — 下载并启动**（Linux x86-64，一条命令）：
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.13/fogping-v1.9.13-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **第 2 步 — 打开它。** 访问 <http://localhost:8518>。里面已经有一个演示目标
@@ -75,7 +75,7 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 官方五插件，以及你放进去的任何插件，规则相同。插件以 fogping 的权限
 运行。fogping 拒绝加载组或其他人可写的 `probes/` 目录或文件，也拒绝
 他人拥有的。只用内置类型就加 `--no-probes`。DNS、SMTP、SSH 插件是脚本，
-需要本机有 python3、ruby、bash；缺哪个，设置 → 插件就标“缺运行时”，
+需要本机有 Python 3.6+（推荐 3.15）、Ruby 2.5+（推荐 4.0）、Bash 5.0+（推荐 5.3，另需 GNU coreutils）；缺哪个或版本过低，设置 → 插件就标“缺运行时”/“运行时版本过低”并写明版本，
 该类型不提供。Docker 镜像里因此只有编译好的 LDAP、traceroute 插件能用。
 
 ## 多个地点

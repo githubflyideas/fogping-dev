@@ -23,7 +23,7 @@
 **Paso 1 — descárgala y arráncala** (Linux x86-64, un solo comando):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.13/fogping-v1.9.13-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Paso 2 — ábrela.** Ve a <http://localhost:8518>. Ya hay un objetivo de
@@ -68,7 +68,7 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 
 > El primer comando construye la imagen a partir del código actual. La imagen de Docker Hub ya no se actualiza (se queda en fogping 1.5.1); no la uses.
 
-**Complementos y confianza, sin rodeos:** por defecto fogping ejecuta el código de `probes/`: los cinco complementos oficiales del paquete y cualquier otro que pongas ahí, con las mismas reglas. Un complemento se ejecuta con los privilegios de fogping. fogping rechaza un directorio o archivo de `probes/` que el grupo u otros puedan escribir, o que sea de otra cuenta. Inicia con `--no-probes` para usar solo los tipos integrados. Los complementos DNS, SMTP y SSH son scripts y necesitan python3, ruby y bash en la máquina; sin uno, Ajustes → Complementos lo marca «sin runtime» y su tipo no se ofrece. En la imagen Docker solo funcionan los compilados LDAP y traceroute, por la misma razón.
+**Complementos y confianza, sin rodeos:** por defecto fogping ejecuta el código de `probes/`: los cinco complementos oficiales del paquete y cualquier otro que pongas ahí, con las mismas reglas. Un complemento se ejecuta con los privilegios de fogping. fogping rechaza un directorio o archivo de `probes/` que el grupo u otros puedan escribir, o que sea de otra cuenta. Inicia con `--no-probes` para usar solo los tipos integrados. Los complementos DNS, SMTP y SSH son scripts y necesitan Python 3.6+ (3.15 recomendado), Ruby 2.5+ (4.0 recomendado) y Bash 5.0+ (5.3 recomendado, con GNU coreutils) en la máquina; sin uno, o demasiado antiguo, Ajustes → Complementos lo marca «sin runtime» / «runtime demasiado antiguo» con las versiones, y su tipo no se ofrece. En la imagen Docker solo funcionan los compilados LDAP y traceroute, por la misma razón.
 
 ## Monitorización multipunto
 

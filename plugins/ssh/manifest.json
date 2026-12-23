@@ -6,6 +6,7 @@
   "icon": "terminal",
   "uses_port": true,
   "default_port": 22,
+  "runtime": {"interpreter": "bash", "min": "5.0", "recommended": "5.3", "note": "GNU coreutils (timeout, sed, head)"},
   "options": [
     {
       "key": "expect_banner",

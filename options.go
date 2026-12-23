@@ -71,6 +71,7 @@ const (
 	codeBadLabel       = "bad_label"
 	codeBadIcon        = "bad_icon"
 	codeBadDefaultPort = "bad_default_port"
+	codeBadRuntime     = "bad_runtime"
 	codeBadKey         = "bad_key"
 	codeDuplicateKey   = "duplicate_key"
 	codeBadKind        = "bad_kind"

@@ -203,3 +203,44 @@ func TestMissingRuntimeRefusedAtLoad(t *testing.T) {
 		t.Fatalf("compiled prober refused: %v", err)
 	}
 }
+
+// A script prober whose interpreter is present but older than the
+// manifest's minimum is refused at load time, versions named; one that
+// meets the minimum loads.
+func TestOldRuntimeRefusedAtLoad(t *testing.T) {
+	savePluginState(t)
+	root := t.TempDir()
+	if err := os.Chmod(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// A fake interpreter that reports an old version.
+	fake := filepath.Join(root, "fakeruby")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho 'ruby 2.0.0p0 (fake)'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"protocol":"fogping-probe/1","type":"oldruby","label":"X",` +
+		`"runtime":{"interpreter":"fakeruby","min":"2.5","recommended":"4.0"},"options":[]}`
+	plugin(t, root, "oldruby", manifest, `echo hi`, 0o755)
+	probe := filepath.Join(root, "oldruby", "probe")
+	if err := os.WriteFile(probe, []byte("#!"+fake+"\necho hi\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadProbes(root); len(got) != 0 {
+		t.Fatalf("loaded %v, want none", got)
+	}
+	st := currentPluginStatus()
+	if len(st.Rejected) != 1 || st.Rejected[0].Runtime != "fakeruby" ||
+		st.Rejected[0].RuntimeFound != "2.0.0" || st.Rejected[0].RuntimeMin != "2.5" ||
+		st.Rejected[0].RuntimeRecommended != "4.0" ||
+		!strings.Contains(st.Rejected[0].Reason, "runtime too old") {
+		t.Fatalf("rejected: %+v", st.Rejected)
+	}
+	// Same interpreter, minimum it meets: loads.
+	manifest = strings.Replace(manifest, `"min":"2.5"`, `"min":"2.0"`, 1)
+	if err := os.WriteFile(filepath.Join(root, "oldruby", "manifest.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadProbes(root); len(got) != 1 || got[0] != "oldruby" {
+		t.Fatalf("loaded %v, want oldruby", got)
+	}
+}

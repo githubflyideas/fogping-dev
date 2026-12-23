@@ -3,6 +3,22 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.13 - 2026-12-23
+
+- **Script plugins say which runtime version they need.** Settings →
+  Plugins now shows, for DNS, SMTP and SSH, the interpreter with its
+  minimum and recommended versions: Python 3.6+ (3.15 recommended),
+  Ruby 2.5+ (4.0 recommended), Bash 5.0+ (5.3 recommended, plus GNU
+  coreutils). The minimums are what the scripts actually use, declared
+  in each manifest's new optional `runtime` field — third-party plugins
+  can declare theirs the same way. fogping asks the interpreter
+  `--version` at load time: a missing one is "missing runtime", a
+  too-old one is "runtime too old" with the found, minimum and
+  recommended versions, and the page says to install or upgrade with the
+  system package manager and restart. `GET /api/plugins` carries the
+  same versions (`runtime_found`/`runtime_min`/`runtime_recommended`
+  on a refusal, `runtime` on each official plugin).
+
 ## 1.9.12 - 2026-12-23
 
 - **The five probe plugins ship in the package, on by default.** The

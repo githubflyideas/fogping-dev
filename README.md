@@ -35,7 +35,7 @@ fogping answers "how good is this link, and since when", not "is it up". If you 
 **Step 1 — download and start it** (Linux x86-64, one command):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.13/fogping-v1.9.13-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Step 2 — open it.** Go to <http://localhost:8518>. A demo target
@@ -83,9 +83,9 @@ you put there, under the same rules. A plugin runs with fogping's own
 privileges. fogping refuses a `probes/` directory or file that group or
 others can write to, or that another account owns. Start with
 `--no-probes` for the built-in types only. The DNS, SMTP and SSH plugins
-are scripts and need python3, ruby and bash on the machine; without one,
-Settings → Plugins marks it "missing runtime" and its type is not
-offered. In the Docker image only the compiled LDAP and traceroute
+are scripts and need Python 3.6+ (3.15 recommended), Ruby 2.5+ (4.0 recommended) and Bash 5.0+ (5.3 recommended, with GNU coreutils) on the machine; without one, or with one too
+old, Settings → Plugins marks it "missing runtime" / "runtime too old"
+with the versions, and its type is not offered. In the Docker image only the compiled LDAP and traceroute
 plugins work, for the same reason.
 
 ## Several locations

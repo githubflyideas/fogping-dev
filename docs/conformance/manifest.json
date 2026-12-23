@@ -499,7 +499,10 @@
     "protocol": "fogping-probe/1",
     "type": "dns",
     "label": "DNS",
-    "labels": {"zh": "DNS", "pt-BR": "DNS"},
+    "labels": {
+     "zh": "DNS",
+     "pt-BR": "DNS"
+    },
     "icon": "globe",
     "uses_port": true,
     "default_port": 53,
@@ -507,7 +510,9 @@
      {
       "key": "query",
       "label": "Query",
-      "labels": {"zh": "Query"},
+      "labels": {
+       "zh": "Query"
+      },
       "kind": "string",
       "placeholder": "example.com",
       "unit": "ms"
@@ -531,7 +536,9 @@
     "protocol": "fogping-probe/1",
     "type": "dns",
     "label": "DNS",
-    "labels": {"english": "DNS"}
+    "labels": {
+     "english": "DNS"
+    }
    },
    "error": "bad_label"
   },
@@ -566,6 +573,50 @@
     "options": [],
     "future_field": true
    }
+  },
+  {
+   "name": "runtime declared",
+   "manifest": {
+    "protocol": "fogping-probe/1",
+    "type": "dns",
+    "label": "DNS",
+    "uses_port": true,
+    "default_port": 53,
+    "runtime": {
+     "interpreter": "python3",
+     "min": "3.6",
+     "recommended": "3.15"
+    },
+    "options": []
+   }
+  },
+  {
+   "name": "runtime bad interpreter",
+   "manifest": {
+    "protocol": "fogping-probe/1",
+    "type": "x",
+    "label": "X",
+    "runtime": {
+     "interpreter": "/usr/bin/python3"
+    },
+    "options": []
+   },
+   "error": "bad_runtime"
+  },
+  {
+   "name": "runtime recommended older than min",
+   "manifest": {
+    "protocol": "fogping-probe/1",
+    "type": "x",
+    "label": "X",
+    "runtime": {
+     "interpreter": "python3",
+     "min": "3.8",
+     "recommended": "3.6"
+    },
+    "options": []
+   },
+   "error": "bad_runtime"
   }
  ]
 }

@@ -13,6 +13,16 @@
     "icon": { "enum": ["globe", "directory", "mail", "terminal", "route", "plug", "activity"], "description": "The picture the UI shows for this type." },
     "uses_port": { "type": "boolean", "default": false },
     "default_port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 0, "description": "Port a target gets when left 0; non-zero only with uses_port." },
+    "runtime": {
+      "type": "object", "required": ["interpreter"], "additionalProperties": false,
+      "description": "Script probers: the interpreter the #! line runs, with the oldest version that works and the recommended one. fogping checks it at load time.",
+      "properties": {
+        "interpreter": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$" },
+        "min": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){0,2}$" },
+        "recommended": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){0,2}$" },
+        "note": { "type": "string", "maxLength": 64 }
+      }
+    },
     "options": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/option" }, "default": [] }
   },
   "allOf": [

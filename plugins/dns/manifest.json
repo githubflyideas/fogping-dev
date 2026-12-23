@@ -6,6 +6,7 @@
   "icon": "globe",
   "uses_port": true,
   "default_port": 53,
+  "runtime": {"interpreter": "python3", "min": "3.6", "recommended": "3.15"},
   "options": [
     {
       "key": "query",

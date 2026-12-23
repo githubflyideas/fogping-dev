@@ -42,9 +42,17 @@ right port already filled in. The UI shows the plugin state — loaded,
 missing its runtime, installed but not enabled, or refused with the
 reason — from `GET /api/plugins`.
 
-At run time the script probers need Python 3 (`dns`), Ruby (`smtp`) and
-Bash 5 with GNU coreutils (`ssh`) on the machine; when one is missing,
-fogping marks that plugin "missing runtime" and does not offer its type.
+At run time the script probers need Python 3.6+ (3.15 recommended), Ruby 2.5+ (4.0 recommended) and Bash 5.0+ (5.3 recommended, with GNU coreutils) on the machine — the minimums
+are what the scripts actually use (`secrets` in Python 3.6,
+`SSLContext#set_params` in Ruby 2.5, `EPOCHREALTIME` in Bash 5.0), and
+each manifest declares them in its `runtime` field. fogping checks the
+interpreter version at load time: when one is missing, that plugin is
+marked "missing runtime"; when it is too old, "runtime too old" with the
+found, minimum and recommended versions. Either way its type is not
+offered. Install or upgrade with the system package manager (for example
+`apt install python3 ruby bash`, `dnf install python3 ruby bash`,
+`apk add python3 ruby bash`) and restart fogping. Settings → Plugins
+shows the same versions per plugin.
 `ldap` and `traceroute` are compiled and need nothing. In the Docker
 image only those two work, for the same reason.
 

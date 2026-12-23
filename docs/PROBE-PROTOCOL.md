@@ -33,6 +33,7 @@ A prober declares itself with one JSON object:
   "icon": "globe",
   "uses_port": true,
   "default_port": 53,
+  "runtime": {"interpreter": "python3", "min": "3.6", "recommended": "3.15"},
   "options": [
     {"key": "query",   "label": "Name to look up", "labels": {"zh": "要查询的名称"}, "kind": "string", "required": true, "max_len": 253, "placeholder": "example.com"},
     {"key": "record",  "label": "Record type",     "kind": "choice", "choices": ["A", "AAAA", "MX"], "default": "A"},
@@ -51,6 +52,7 @@ A prober declares itself with one JSON object:
 | `icon` | optional: the picture the UI shows for this type, one of `globe`, `directory`, `mail`, `terminal`, `route`, `plug`, `activity` |
 | `uses_port` | the target has a meaningful `port` (default false) |
 | `default_port` | optional: the port a target gets when the user leaves it 0. `0` (the default) means no default; otherwise 1-65535, and only with `uses_port` |
+| `runtime` | optional, script probers: `{"interpreter", "min", "recommended", "note"}` — the interpreter the `#!` line runs (plain program name, must match), the oldest version that works, the recommended version, and other tools the script calls. fogping asks the interpreter `--version` at load time; missing or too old refuses the plugin with the versions named |
 | `options` | at most 20 option specs (default none) |
 
 Fields not listed here are ignored, so version 1 can gain optional fields
@@ -111,6 +113,7 @@ standard, codes are.
 | `bad_label` | a `label` is empty or too long, or a `labels` map breaks its rule |
 | `bad_icon` | `icon` is not one of the seven names |
 | `bad_default_port` | `default_port` is outside 0-65535, or set without `uses_port` |
+| `bad_runtime` | `runtime` breaks its rule, or names a different interpreter than the `#!` line |
 | `bad_key` | an option `key` breaks its rule |
 | `duplicate_key` | two options share a key |
 | `bad_kind` | `kind` is not one of the four |
@@ -223,8 +226,14 @@ others. A script prober whose interpreter (its `#!` line) is not installed on
 the machine is refused the same way at load time, with the interpreter named
 (`"runtime"` in the `GET /api/plugins` refusal): its type is not offered,
 instead of every round failing to start. The official DNS, SMTP and SSH
-probers are scripts and need python3, ruby and bash; LDAP and traceroute are
-compiled and need nothing.
+probers are scripts and need Python 3.6+ (3.15 recommended), Ruby 2.5+ (4.0 recommended) and Bash 5.0+ (5.3 recommended, with GNU coreutils);
+when the interpreter is present but older than the manifest minimum, the
+plugin is refused the same way, marked "runtime too old" with the found,
+minimum and recommended versions in the refusal
+(`runtime_found`/`runtime_min`/`runtime_recommended`). Install or upgrade
+with the system package manager (for example `apt install python3 ruby bash`,
+`dnf install python3 ruby bash`, `apk add python3 ruby bash`) and restart
+fogping. LDAP and traceroute are compiled and need nothing.
 
 **Trust.** A prober is a program that runs with the same privileges as fogping, on
 every round. fogping limits what it can cost (the deadline, the output cap, at most

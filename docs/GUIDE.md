@@ -77,17 +77,17 @@ volume; it replaces the image's, under the same rules.
 - TCP port 8518 reachable from your browser — or `--localhost` plus a reverse proxy.
   The port is fixed at 8518.
 - Nothing else for the built-in types: no database server, no web server.
-  The bundled DNS, SMTP and SSH plugins are scripts and need python3,
-  ruby and bash; without them those three types are simply not offered.
+  The bundled DNS, SMTP and SSH plugins are scripts and need Python 3.6+ (3.15 recommended), Ruby 2.5+ (4.0 recommended) and Bash 5.0+ (5.3 recommended, with GNU coreutils);
+  without them those three types are simply not offered.
 
 ## Install
 
 ```bash
 sudo mkdir -p /opt/fogping && sudo chown "$USER": /opt/fogping && cd /opt/fogping
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.12/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.12-linux-amd64.tar.gz: OK
-tar --no-same-owner -xzf fogping-v1.9.12-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.13/fogping-v1.9.13-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.13/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.13-linux-amd64.tar.gz: OK
+tar --no-same-owner -xzf fogping-v1.9.13-linux-amd64.tar.gz
 ./fogping --version
 ```
 
@@ -382,9 +382,11 @@ from the plugin's manifest. Settings → Plugins lists the five with their
 state: loaded, missing its runtime, refused (with the reason), installed
 but not enabled, or not installed.
 
-The DNS, SMTP and SSH plugins are scripts and need python3, ruby and bash
-on the machine. When one is missing, that plugin is marked "missing
-runtime" and its type is not offered; LDAP and traceroute are compiled
+The DNS, SMTP and SSH plugins are scripts and need Python 3.6+ (3.15 recommended), Ruby 2.5+ (4.0 recommended) and Bash 5.0+ (5.3 recommended, with GNU coreutils) on the machine.
+When one is missing, that plugin is marked "missing runtime"; when it is
+too old, "runtime too old" with the versions; either way its type is not
+offered. Install or upgrade with the system package manager (for example
+`apt install python3 ruby bash`) and restart fogping; LDAP and traceroute are compiled
 and need nothing. In the Docker image only the compiled two work — the
 image has no python3, ruby or bash, so the script three show as missing
 their runtime there.

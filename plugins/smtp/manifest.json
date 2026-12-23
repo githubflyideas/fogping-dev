@@ -6,6 +6,7 @@
   "icon": "mail",
   "uses_port": true,
   "default_port": 25,
+  "runtime": {"interpreter": "ruby", "min": "2.5", "recommended": "4.0"},
   "options": [
     {
       "key": "security",

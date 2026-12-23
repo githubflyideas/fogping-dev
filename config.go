@@ -109,12 +109,20 @@ func normalizeTarget(t *TargetCfg) error {
 	if err := normalizeOptions(p, t); err != nil {
 		return err
 	}
+	if t.Port == 0 && p.defaultPort > 0 {
+		t.Port = p.defaultPort // a plugin's declared port, when the user left it blank
+	}
 	if err := p.validate(t); err != nil {
 		return err
 	}
 	if t.Host == "" || len(t.Host) > 253 || strings.ContainsFunc(t.Host, unicode.IsSpace) || numericButNotIP(t.Host) {
 		return fmt.Errorf("invalid host %q", t.Host)
 	}
+	return normalizePaceName(t)
+}
+
+// normalizePaceName checks pace and interval and fills the default name.
+func normalizePaceName(t *TargetCfg) error {
 	switch t.Pace {
 	case "normal":
 		t.Pace = ""

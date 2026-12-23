@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -42,8 +43,103 @@ func cleanupProbes() {} // per-run directories clean themselves up
 
 var extSlots = make(chan struct{}, maxConcurrent)
 
+// pluginRejection is one plugin directory that was skipped, and why. The
+// reason is the same text the log line carries.
+type pluginRejection struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// officialPlugin is one of the probers that ship with fogping (plugins/),
+// described for the UI whether or not it is installed here.
+type officialPlugin struct {
+	Type        string `json:"type"`
+	Label       string `json:"label"`
+	Icon        string `json:"icon"`
+	Language    string `json:"language"`
+	DefaultPort int    `json:"default_port"`
+}
+
+// pluginStatus is what GET /api/plugins answers: whether external probers
+// are on, what loaded, what was refused and why, what is installed on disk
+// (loaded or not), and the official set. Note explains a load that never
+// got as far as looking at a plugin (the directory missing or untrusted).
+type pluginStatus struct {
+	Enabled   bool              `json:"enabled"`
+	Dir       string            `json:"dir"`
+	Loaded    []string          `json:"loaded"`
+	Rejected  []pluginRejection `json:"rejected"`
+	Installed []string          `json:"installed"`
+	Note      string            `json:"note,omitempty"`
+	Official  []officialPlugin  `json:"official"`
+}
+
+// pluginState is the record loadProbes (or noteProbesDisabled) leaves for
+// the status API. Installed is not recorded: it is read from disk when
+// asked, so a plugin copied in after start shows up as installed even
+// though it loads only at the next start.
+var pluginState = struct {
+	sync.RWMutex
+	enabled  bool
+	dir      string
+	loaded   []string
+	rejected []pluginRejection
+	note     string
+}{dir: probesDir}
+
+func recordPluginState(enabled bool, dir string, loaded []string, rejected []pluginRejection, note string) {
+	pluginState.Lock()
+	defer pluginState.Unlock()
+	pluginState.enabled = enabled
+	pluginState.dir = dir
+	pluginState.loaded = loaded
+	pluginState.rejected = rejected
+	pluginState.note = note
+}
+
+// noteProbesDisabled records that fogping started without --probes. Nothing
+// is loaded, but the status API still lists what sits in dir, so the UI can
+// say "installed, restart with --probes" instead of showing nothing.
+func noteProbesDisabled(dir string) {
+	recordPluginState(false, dir, nil, nil, "")
+}
+
+// currentPluginStatus snapshots the recorded state and reads the installed
+// directory names from disk.
+func currentPluginStatus() pluginStatus {
+	pluginState.RLock()
+	st := pluginStatus{
+		Enabled:  pluginState.enabled,
+		Dir:      pluginState.dir,
+		Loaded:   append([]string{}, pluginState.loaded...),
+		Rejected: append([]pluginRejection{}, pluginState.rejected...),
+		Note:     pluginState.note,
+		Official: append([]officialPlugin{}, officialPlugins...),
+	}
+	pluginState.RUnlock()
+	st.Installed = installedPlugins(st.Dir)
+	return st
+}
+
+// installedPlugins lists the plugin directories under dir, loaded or not.
+// A missing or unreadable dir is simply nothing installed.
+func installedPlugins(dir string) []string {
+	out := []string{}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return out
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			out = append(out, e.Name())
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // loadProbes registers every valid plugin under dir and logs the rest. It returns
-// the types it registered.
+// the types it registered, and records the outcome for GET /api/plugins.
 func loadProbes(dir string) []string {
 	// The directory holds programs fogping will run, so whoever can write to it can
 	// run code as fogping. Refuse a directory that others can write to or that
@@ -51,19 +147,26 @@ func loadProbes(dir string) []string {
 	if fi, err := os.Stat(dir); err == nil {
 		if why := untrusted(fi); why != "" {
 			log.Printf("probes: not loading from %s: the directory is %s", dir, why)
+			recordPluginState(true, dir, nil, nil,
+				fmt.Sprintf("%s is %s; no plugins loaded", dir, why))
 			return nil
 		}
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		var note string
 		if os.IsNotExist(err) {
 			log.Printf("probes: --probes is on but %s/ does not exist; no external probers loaded", dir)
+			note = fmt.Sprintf("%s/ does not exist; no plugins loaded", dir)
 		} else {
 			log.Printf("probes: cannot read %s: %v", dir, err)
+			note = fmt.Sprintf("cannot read %s: %v", dir, err)
 		}
+		recordPluginState(true, dir, nil, nil, note)
 		return nil
 	}
 	var loaded []string
+	var rejected []pluginRejection
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
@@ -71,11 +174,13 @@ func loadProbes(dir string) []string {
 		name, err := loadProbe(filepath.Join(dir, e.Name()))
 		if err != nil {
 			log.Printf("probes: skipping %s: %v", e.Name(), err)
+			rejected = append(rejected, pluginRejection{Name: e.Name(), Reason: err.Error()})
 			continue
 		}
 		loaded = append(loaded, name)
 	}
 	sort.Strings(loaded)
+	recordPluginState(true, dir, loaded, rejected, "")
 	if len(loaded) > 0 {
 		log.Printf("probes: loaded %s", strings.Join(loaded, ", "))
 	}
@@ -101,10 +206,14 @@ func loadProbe(dir string) (string, error) {
 		return "", err
 	}
 	if err := registerProber(&prober{
-		name:     m.Type,
-		label:    m.Label,
-		usesPort: m.UsesPort,
-		options:  m.Options,
+		name:        m.Type,
+		label:       m.Label,
+		labels:      m.Labels,
+		icon:        m.Icon,
+		plugin:      true,
+		usesPort:    m.UsesPort,
+		defaultPort: m.DefaultPort,
+		options:     m.Options,
 		validate: func(t *TargetCfg) error {
 			if !m.UsesPort {
 				t.Port = 0

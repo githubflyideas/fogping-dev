@@ -3,6 +3,22 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.11 - 2026-12-23
+
+- **Plugins are visible in the UI.** Settings gains a Plugins tab: the
+  five official probers (DNS, LDAP, SMTP, SSH, traceroute), whether each
+  is loaded, installed but not enabled, refused (with the reason) or not
+  installed, and the exact install commands. The target editor points
+  there while official plugins are missing, and plugin types carry a
+  plugin mark in the type list. `GET /api/plugins` reports the same
+  state; there is deliberately no one-click install in the page.
+- **Plugin manifests can declare more UI.** Optional `icon` (a fixed
+  set of names), `labels` per language and `default_port` on the
+  manifest, and `labels`, `placeholder` and `unit` on options. The five
+  official plugins ship them; older manifests keep working unchanged.
+  A plugin target saved without a port takes the manifest's default.
+- The demo gains a DNS plugin target and the Plugins tab.
+
 ## 1.9.10 - 2026-12-23
 
 - **Sponsor racks removed.** The sponsor rack section is gone from

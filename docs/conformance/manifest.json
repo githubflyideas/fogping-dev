@@ -494,6 +494,69 @@
    }
   },
   {
+   "name": "display fields",
+   "manifest": {
+    "protocol": "fogping-probe/1",
+    "type": "dns",
+    "label": "DNS",
+    "labels": {"zh": "DNS", "pt-BR": "DNS"},
+    "icon": "globe",
+    "uses_port": true,
+    "default_port": 53,
+    "options": [
+     {
+      "key": "query",
+      "label": "Query",
+      "labels": {"zh": "Query"},
+      "kind": "string",
+      "placeholder": "example.com",
+      "unit": "ms"
+     }
+    ]
+   }
+  },
+  {
+   "name": "unknown icon",
+   "manifest": {
+    "protocol": "fogping-probe/1",
+    "type": "dns",
+    "label": "DNS",
+    "icon": "rocket"
+   },
+   "error": "bad_icon"
+  },
+  {
+   "name": "labels key is not a language code",
+   "manifest": {
+    "protocol": "fogping-probe/1",
+    "type": "dns",
+    "label": "DNS",
+    "labels": {"english": "DNS"}
+   },
+   "error": "bad_label"
+  },
+  {
+   "name": "default_port without uses_port",
+   "manifest": {
+    "protocol": "fogping-probe/1",
+    "type": "dns",
+    "label": "DNS",
+    "default_port": 53
+   },
+   "error": "bad_default_port"
+  },
+  {
+   "name": "default_port out of range",
+   "manifest": {
+    "protocol": "fogping-probe/1",
+    "type": "dns",
+    "label": "DNS",
+    "uses_port": true,
+    "default_port": 65536
+   },
+   "error": "bad_default_port"
+  },
+  {
    "name": "unknown manifest field is ignored",
    "manifest": {
     "protocol": "fogping-probe/1",

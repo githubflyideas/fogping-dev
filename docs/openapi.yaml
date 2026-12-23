@@ -324,6 +324,19 @@ paths:
                 items: { $ref: "#/components/schemas/ProbeType" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "405": { $ref: "#/components/responses/MethodNotAllowed" }
+  /api/plugins:
+    get:
+      tags: [info]
+      operationId: getPlugins
+      summary: External prober state - on or off, loaded, refused, installed, and the official set.
+      responses:
+        "200":
+          description: Plugin status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PluginStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
   /api/targets:
     get:
       tags: [targets]
@@ -1102,7 +1115,13 @@ components:
       properties:
         key: { type: string }
         label: { type: string }
+        labels:
+          type: object
+          additionalProperties: { type: string }
+          description: Label in other languages, keyed by language code (zh, ja, ...).
         help: { type: string }
+        placeholder: { type: string, description: Hint shown inside an empty input. }
+        unit: { type: string, description: 'Short suffix shown after the input, e.g. ms.' }
         kind: { type: string }
         required: { type: boolean }
         default: {}
@@ -1118,8 +1137,51 @@ components:
       properties:
         type: { type: string }
         label: { type: string }
+        labels:
+          type: object
+          additionalProperties: { type: string }
+          description: Label in other languages, keyed by language code. Plugins only.
+        icon:
+          type: string
+          enum: [globe, directory, mail, terminal, route, plug, activity]
+          description: The picture the UI shows for this type. Plugins only.
+        plugin: { type: boolean, description: Present and true when an external prober supplied this type. }
         uses_port: { type: boolean }
+        default_port: { type: integer, description: Port a target gets when left 0. Plugins only. }
         options: { type: array, items: { $ref: "#/components/schemas/OptionSpec" } }
+    PluginStatus:
+      type: object
+      required: [enabled, dir, loaded, rejected, installed, official]
+      properties:
+        enabled: { type: boolean, description: fogping was started with --probes. }
+        dir: { type: string, description: The directory plugins are loaded from. }
+        loaded: { type: array, items: { type: string }, description: Types registered from dir at start. }
+        rejected:
+          type: array
+          description: Plugin directories skipped at start, with the reason.
+          items:
+            type: object
+            required: [name, reason]
+            properties:
+              name: { type: string }
+              reason: { type: string }
+        installed:
+          type: array
+          items: { type: string }
+          description: Plugin directory names under dir right now, loaded or not.
+        note: { type: string, description: 'Why nothing loaded (dir missing or untrusted), when that is the story.' }
+        official:
+          type: array
+          description: The probers that ship with fogping, installed or not.
+          items:
+            type: object
+            required: [type, label, icon, language, default_port]
+            properties:
+              type: { type: string }
+              label: { type: string }
+              icon: { type: string, enum: [globe, directory, mail, terminal, route, plug, activity] }
+              language: { type: string }
+              default_port: { type: integer, description: 0 when the prober takes no port. }
     TargetInput:
       type: object
       additionalProperties: false

@@ -9,17 +9,37 @@
     "protocol": { "const": "fogping-probe/1" },
     "type": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$", "description": "The target type this prober measures." },
     "label": { "type": "string", "pattern": "\\S", "maxLength": 16, "description": "Short name the UI shows." },
+    "labels": { "$ref": "#/$defs/typeLabels", "description": "Label in other languages, keyed by language code; each value 1-16 characters." },
+    "icon": { "enum": ["globe", "directory", "mail", "terminal", "route", "plug", "activity"], "description": "The picture the UI shows for this type." },
     "uses_port": { "type": "boolean", "default": false },
+    "default_port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 0, "description": "Port a target gets when left 0; non-zero only with uses_port." },
     "options": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/option" }, "default": [] }
   },
+  "allOf": [
+    { "if": { "properties": { "default_port": { "type": "integer", "minimum": 1 } }, "required": ["default_port"] },
+      "then": { "properties": { "uses_port": { "const": true } }, "required": ["uses_port"] } }
+  ],
   "$defs": {
+    "typeLabels": {
+      "type": "object", "maxProperties": 16,
+      "propertyNames": { "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$" },
+      "additionalProperties": { "type": "string", "pattern": "\\S", "maxLength": 16 }
+    },
+    "optionLabels": {
+      "type": "object", "maxProperties": 16,
+      "propertyNames": { "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$" },
+      "additionalProperties": { "type": "string", "pattern": "\\S", "maxLength": 64 }
+    },
     "option": {
       "type": "object",
       "required": ["key", "label", "kind"],
       "properties": {
         "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
         "label": { "type": "string", "pattern": "\\S" },
+        "labels": { "$ref": "#/$defs/optionLabels", "description": "Label in other languages, keyed by language code; each value 1-64 characters." },
         "help": { "type": "string" },
+        "placeholder": { "type": "string", "pattern": "\\S", "maxLength": 128, "description": "Hint shown inside an empty input." },
+        "unit": { "type": "string", "pattern": "\\S", "maxLength": 16, "description": "Short suffix shown after the input." },
         "kind": { "enum": ["string", "int", "bool", "choice"] },
         "required": { "type": "boolean", "default": false },
         "default": { "type": ["string", "integer", "boolean"] },

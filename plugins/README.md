@@ -32,7 +32,12 @@ plugins/install.sh ldap dns smtp ssh traceroute     # or: plugins/install.sh all
 
 `install.sh` copies each prober into `./probes/<name>/`. Open the editor, pick the
 new type in the type menu, and fill in its own options. The form is built from the
-prober's manifest, so there is nothing to configure in fogping itself.
+prober's manifest, so there is nothing to configure in fogping itself. Each
+manifest also declares an icon, its label in the UI's languages and a
+`default_port` (dns 53, ldap 389, smtp 25, ssh 22; traceroute takes no port),
+so a new target starts with the right port already filled in. The UI shows
+the plugin state — installed, loaded, or refused with the reason — from
+`GET /api/plugins`, including before `--probes` is switched on.
 
 Needs: Go for `ldap`, Python 3 for `dns`, Ruby for `smtp`, Bash 5 and GNU
 coreutils for `ssh`, Rust (cargo) for `traceroute` (Linux). Only the compiled ones
@@ -101,7 +106,11 @@ prober that works and one you can leave running.
 2. Write `manifest.json`: label, whether the target has a port, and your options.
    Each option has a key, a label, a kind (`string`, `int`, `bool`, `choice`), and
    optional default, range or choices. fogping validates them before your prober
-   sees them, and builds the editor form from them.
+   sees them, and builds the editor form from them. Optional display fields:
+   `labels` (the label per language, on the manifest and on each option),
+   `icon` (one of `globe`, `directory`, `mail`, `terminal`, `route`, `plug`,
+   `activity`), `default_port` (filled in when a target's port is left 0;
+   needs `uses_port`), and per option `placeholder` and `unit`.
 3. Write `probe`. Start from the prober closest to what you need, and keep its
    structure: read request, validate, measure, answer.
 4. Run it by hand: `echo '{...}' | ./probe`. Each README here shows how.

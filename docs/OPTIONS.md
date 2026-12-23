@@ -38,7 +38,10 @@ registerProber(&prober{
 |---|---|
 | `Key` | lowercase `snake_case`, at most 32 characters, unique within the prober |
 | `Label` | what the editor shows |
+| `Labels` | `Label` in other languages, keyed by language code (`zh`, `ja`, ...); at most 16 languages, each 1-64 characters on one line (optional) |
 | `Help` | tooltip text (optional) |
+| `Placeholder` | hint shown inside an empty input, at most 128 characters on one line (optional) |
+| `Unit` | short suffix shown after the input (`ms`, `hops`), at most 16 characters on one line (optional) |
 | `Kind` | `string`, `int`, `bool` or `choice` |
 | `Required` | the target cannot be saved without it (unless it has a `Default`) |
 | `Default` | used when the value is missing or empty; must itself be valid |
@@ -46,8 +49,13 @@ registerProber(&prober{
 | `MaxLen` | `string`: at most this many characters (default 256) |
 | `Choices` | `choice`: the allowed values |
 
-A malformed spec (bad key, duplicate, unusable default) panics when fogping
-starts, so it is caught the first time the prober is run, never by a user.
+A malformed spec (bad key, duplicate, unusable default, a `Labels` map or
+`Placeholder`/`Unit` breaking its bound) is refused at registration, so it is
+caught the first time the prober is run, never by a user. The prober itself
+may likewise declare `labels`, `icon` (one of `globe`, `directory`, `mail`,
+`terminal`, `route`, `plug`, `activity`) and `defaultPort` (the port a
+target gets when left 0, `usesPort` only); a plugin declares the same in its
+manifest as `labels`, `icon` and `default_port`.
 
 ## Rules
 
@@ -66,7 +74,11 @@ starts, so it is caught the first time the prober is run, never by a user.
 
 ## Where options appear
 
-- API: `GET /api/probe-types` lists each type's option specs; targets carry an
-  `options` object in `GET/POST/PUT /api/targets`.
+- API: `GET /api/probe-types` lists each type's option specs (a plugin type
+  also carries `plugin`, and its manifest's `labels`, `icon` and
+  `default_port` when declared); targets carry an `options` object in
+  `GET/POST/PUT /api/targets`. `GET /api/plugins` reports the external
+  probers' state: on or off, loaded, refused with reasons, installed, and
+  the official set.
 - Targets file: an `options` object on the target row. Readers that do not know
   the field ignore it, as the [format](targets-format.md) says of any unknown field.

@@ -1,0 +1,90 @@
+// Browser test for the Plugins settings tab: the official five are
+// discoverable with no plugin installed, and a loaded plugin shows in
+// the type list with its badge and default port.
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {spawn} = require('node:child_process');
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+function startServer() {
+  const child = spawn('go', ['test', '-count=1', '-run', '^TestBrowserServer$'], {
+    cwd: path.join(__dirname, '..'),
+    env: {...process.env, BROWSER_TEST_SERVE: 'cluster'},
+    stdio: ['ignore', 'pipe', 'inherit'],
+    detached: true,
+  });
+  return new Promise((resolve, reject) => {
+    let out = '';
+    const timer = setTimeout(() => reject(new Error('server did not start\n' + out)), 120000);
+    child.stdout.on('data', b => {
+      out += b;
+      const f = out.match(/BROWSER_TEST_LEADER_URL=(\S+)/);
+      if (f) { clearTimeout(timer); resolve({child, url: f[1]}); }
+    });
+    child.on('exit', code => reject(new Error('server exited ' + code + '\n' + out)));
+  });
+}
+
+const OFFICIAL = [
+  {type: 'dns', label: 'DNS', icon: 'globe', language: 'Python 3', default_port: 53},
+  {type: 'ldap', label: 'LDAP', icon: 'directory', language: 'Go', default_port: 389},
+  {type: 'smtp', label: 'SMTP', icon: 'mail', language: 'Ruby', default_port: 25},
+  {type: 'ssh', label: 'SSH', icon: 'terminal', language: 'Bash 5', default_port: 22},
+  {type: 'traceroute', label: 'TRACE', icon: 'route', language: 'Rust', default_port: 0},
+];
+
+test('plugins tab discovery and loaded plugin in type list', {timeout: 180000}, async () => {
+  const {child, url} = await startServer();
+  const browser = await chromium.launch();
+  const errors = [];
+  let plugins = {enabled: false, dir: 'probes', loaded: [], installed: [], rejected: [], official: OFFICIAL};
+  try {
+    const page = await browser.newPage({viewport: {width: 1024, height: 768}});
+    await page.addInitScript(() => { localStorage.setItem('fp_lang', 'en'); });
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route(/\/api\/plugins$/, async r => {
+      await r.fulfill({contentType: 'application/json', body: JSON.stringify(plugins)});
+    });
+    await page.goto(url + '/#/settings/plugins');
+    await page.waitForFunction(() => document.querySelectorAll('#plugBody tr').length === 5);
+    assert.match(await page.locator('#plugStatus').textContent(), /--probes/);
+    assert.match(await page.locator('#plugBody').textContent(), /DNS/);
+    assert.match(await page.locator('#plugBody').textContent(), /Not installed/);
+    assert.match(await page.locator('#plugCard').textContent(), /plugins\/install\.sh all/);
+
+    // Targets page points at the tab while official plugins are missing.
+    await page.goto(url + '/#/targets');
+    await page.waitForFunction(() => !document.getElementById('plugHint').hidden);
+    assert.match(await page.locator('#plugHint').textContent(), /DNS/);
+
+    // Loaded plugin: badge in the type list, default port filled in.
+    plugins = {enabled: true, dir: 'probes', loaded: ['dns'], installed: ['dns'],
+      rejected: [{name: 'smtp', reason: 'no executable file named "probe"'}], official: OFFICIAL};
+    await page.route(/\/api\/probe-types$/, async r => {
+      const res = await r.fetch();
+      const types = await res.json();
+      types.push({type: 'dns', label: 'DNS', uses_port: true, plugin: true, icon: 'globe', default_port: 53,
+        options: [{key: 'query', label: 'Name to look up', kind: 'string', required: true, placeholder: 'example.com',
+          labels: {zh: '要查询的名称'}}]});
+      await r.fulfill({contentType: 'application/json', body: JSON.stringify(types)});
+    });
+    await page.reload();
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#fType option')].some(o => o.value === 'dns'));
+    const dnsOpt = await page.evaluate(() =>
+      [...document.querySelectorAll('#fType option')].find(o => o.value === 'dns').textContent);
+    assert.match(dnsOpt, /plugin/);
+    await page.selectOption('#fType', 'dns');
+    assert.equal(await page.locator('#fPort').inputValue(), '53');
+    assert.equal(await page.locator('#o_query').getAttribute('placeholder'), 'example.com');
+
+    await page.goto(url + '/#/settings/plugins');
+    await page.waitForFunction(() => document.querySelector('#plugBody').textContent.includes('Loaded'));
+    assert.match(await page.locator('#plugRejected').textContent(), /smtp/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    process.kill(-child.pid, 'SIGKILL');
+  }
+});

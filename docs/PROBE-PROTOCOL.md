@@ -29,9 +29,12 @@ A prober declares itself with one JSON object:
   "protocol": "fogping-probe/1",
   "type": "dns",
   "label": "DNS",
-  "uses_port": false,
+  "labels": {"zh": "DNS 域名", "ja": "DNS 名前解決"},
+  "icon": "globe",
+  "uses_port": true,
+  "default_port": 53,
   "options": [
-    {"key": "query",   "label": "Name to look up", "kind": "string", "required": true, "max_len": 253},
+    {"key": "query",   "label": "Name to look up", "labels": {"zh": "要查询的名称"}, "kind": "string", "required": true, "max_len": 253, "placeholder": "example.com"},
     {"key": "record",  "label": "Record type",     "kind": "choice", "choices": ["A", "AAAA", "MX"], "default": "A"},
     {"key": "retries", "label": "Retries",         "kind": "int", "min": 0, "max": 5, "default": 1},
     {"key": "use_tcp", "label": "Use TCP",         "kind": "bool"}
@@ -44,7 +47,10 @@ A prober declares itself with one JSON object:
 | `protocol` | exactly `fogping-probe/1` |
 | `type` | lowercase letters, digits, `-`, `_`; starts with a letter; at most 32 characters. The value targets carry in their `type` field. |
 | `label` | 1-16 characters; what the UI shows |
+| `labels` | optional: `label` in other languages, keyed by language code (`zh`, `ja`, `pt-BR`); at most 16 languages, each value 1-16 characters on one line. The UI falls back to `label` |
+| `icon` | optional: the picture the UI shows for this type, one of `globe`, `directory`, `mail`, `terminal`, `route`, `plug`, `activity` |
 | `uses_port` | the target has a meaningful `port` (default false) |
+| `default_port` | optional: the port a target gets when the user leaves it 0. `0` (the default) means no default; otherwise 1-65535, and only with `uses_port` |
 | `options` | at most 20 option specs (default none) |
 
 Fields not listed here are ignored, so version 1 can gain optional fields
@@ -56,7 +62,10 @@ without breaking older readers.
 |---|---|
 | `key` | lowercase letters, digits, `_`; starts with a letter; at most 32 characters; unique within the prober |
 | `label` | non-empty; what the form shows |
+| `labels` | optional: `label` in other languages, keyed by language code; at most 16 languages, each value 1-64 characters on one line |
 | `help` | optional tooltip text |
+| `placeholder` | optional: the hint shown inside an empty input, at most 128 characters on one line |
+| `unit` | optional: the short suffix shown after the input (`ms`, `hops`), at most 16 characters on one line |
 | `kind` | `string`, `int`, `bool` or `choice` |
 | `required` | the target cannot be saved without a value (unless there is a `default`) |
 | `default` | used when the value is missing; must itself pass the spec |
@@ -99,7 +108,9 @@ standard, codes are.
 |---|---|
 | `bad_protocol` | not a manifest object, or `protocol` is not `fogping-probe/1` |
 | `bad_type` | `type` breaks its rule |
-| `bad_label` | a `label` is empty or too long |
+| `bad_label` | a `label` is empty or too long, or a `labels` map breaks its rule |
+| `bad_icon` | `icon` is not one of the seven names |
+| `bad_default_port` | `default_port` is outside 0-65535, or set without `uses_port` |
 | `bad_key` | an option `key` breaks its rule |
 | `duplicate_key` | two options share a key |
 | `bad_kind` | `kind` is not one of the four |
@@ -112,7 +123,7 @@ standard, codes are.
 | `out_of_range` | an `int` outside `min`..`max` |
 | `bad_choice` | not one of `choices` |
 | `too_long` | a string longer than `max_len` |
-| `bad_value` | a string with control characters |
+| `bad_value` | a string with control characters; also a `placeholder` or `unit` that is empty-but-present, multi-line or too long |
 | `too_large` | manifest over 64 KB, or settings over 4096 bytes |
 
 ## 4. Staying compatible
@@ -184,7 +195,11 @@ more is not. Lost probes are not listed in `ms`.
 ## 8. Running a prober that is its own program
 
 fogping runs external probers only when started with `--probes`; without it
-nothing under `probes/` is read, and fogping behaves exactly as without plugins.
+nothing under `probes/` is loaded. Either way, `GET /api/plugins` (session)
+reports the state — on or off, what loaded, what was refused and why, and
+which plugin directories are installed — so the UI can show an
+installed-but-off prober instead of nothing. A plugin copied in after start
+shows as installed and loads at the next start.
 
 **Layout.** Each prober is a directory under `./probes/` (next to where fogping
 is started, like `./data`):

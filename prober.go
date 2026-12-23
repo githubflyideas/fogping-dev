@@ -22,6 +22,15 @@ type prober struct {
 	name string
 	// label is the short name the UI shows: "PING".
 	label string
+	// labels is label in other languages, keyed by language code. Plugins
+	// declare it in their manifest; built-ins leave it to the UI's own texts.
+	labels map[string]string
+	// icon names the picture the UI shows for this type (probeIcons).
+	icon string
+	// plugin says an external prober supplied this type, not fogping itself.
+	plugin bool
+	// defaultPort fills a target's port when it is left 0 (usesPort only).
+	defaultPort int
 	// fileName is the type in a netping-targets file ("ping" for icmp), so files
 	// stay readable by pingping. Defaults to name.
 	fileName string
@@ -62,6 +71,17 @@ func registerProber(p *prober) error {
 	if err := validateSpecs(p.options); err != nil {
 		return fmt.Errorf("prober %s: %w", p.name, err)
 	}
+	// The same display rules a manifest is held to (manifest.go), so a Go
+	// prober cannot register what a plugin would be refused for.
+	if p.icon != "" && !probeIcons[p.icon] {
+		return fmt.Errorf("prober %s: %w", p.name, coded(codeBadIcon, "icon %q is not a known icon", p.icon))
+	}
+	if err := validateLabels(p.labels, maxLabelLen); err != nil {
+		return fmt.Errorf("prober %s: %w", p.name, err)
+	}
+	if p.defaultPort < 0 || p.defaultPort > 65535 || (p.defaultPort != 0 && !p.usesPort) {
+		return fmt.Errorf("prober %s: %w", p.name, coded(codeBadDefaultPort, "default_port must be 0 or 1-65535 and needs uses_port"))
+	}
 	regMu.Lock()
 	defer regMu.Unlock()
 	if p.fileName == "" {
@@ -88,12 +108,27 @@ func registerBuiltin(p *prober) {
 	}
 }
 
-// probeTypeInfo is what the UI needs to list and edit a type.
+// The five official probers. Their manifests in plugins/ declare the same
+// label, icon and default port; a test keeps the two in step.
+var officialPlugins = []officialPlugin{
+	{Type: "dns", Label: "DNS", Icon: "globe", Language: "Python", DefaultPort: 53},
+	{Type: "ldap", Label: "LDAP", Icon: "directory", Language: "Go", DefaultPort: 389},
+	{Type: "smtp", Label: "SMTP", Icon: "mail", Language: "Ruby", DefaultPort: 25},
+	{Type: "ssh", Label: "SSH", Icon: "terminal", Language: "Bash", DefaultPort: 22},
+	{Type: "traceroute", Label: "TRACE", Icon: "route", Language: "Rust", DefaultPort: 0},
+}
+
+// probeTypeInfo is what the UI needs to list and edit a type. The plugin
+// fields are omitted for built-ins, which the UI already knows.
 type probeTypeInfo struct {
-	Type     string       `json:"type"`
-	Label    string       `json:"label"`
-	UsesPort bool         `json:"uses_port"`
-	Options  []optionSpec `json:"options"`
+	Type        string            `json:"type"`
+	Label       string            `json:"label"`
+	Labels      map[string]string `json:"labels,omitempty"`
+	Icon        string            `json:"icon,omitempty"`
+	Plugin      bool              `json:"plugin,omitempty"`
+	UsesPort    bool              `json:"uses_port"`
+	DefaultPort int               `json:"default_port,omitempty"`
+	Options     []optionSpec      `json:"options"`
 }
 
 func probeTypes() []probeTypeInfo {
@@ -102,7 +137,16 @@ func probeTypes() []probeTypeInfo {
 	out := make([]probeTypeInfo, 0, len(order))
 	for _, n := range order {
 		p := probers[n]
-		out = append(out, probeTypeInfo{Type: p.name, Label: p.label, UsesPort: p.usesPort, Options: append([]optionSpec{}, p.options...)})
+		var labels map[string]string
+		if len(p.labels) > 0 {
+			labels = make(map[string]string, len(p.labels))
+			for k, v := range p.labels {
+				labels[k] = v
+			}
+		}
+		out = append(out, probeTypeInfo{Type: p.name, Label: p.label, Labels: labels,
+			Icon: p.icon, Plugin: p.plugin, UsesPort: p.usesPort, DefaultPort: p.defaultPort,
+			Options: append([]optionSpec{}, p.options...)})
 	}
 	return out
 }

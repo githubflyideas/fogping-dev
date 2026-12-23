@@ -430,6 +430,11 @@ func (a *webApp) registerInfo(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/probe-types", a.guard(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, probeTypes())
 	}))
+	// Plugin state for the UI: on or off, loaded, refused with reasons,
+	// installed on disk, and the official set (external.go).
+	mux.HandleFunc("GET /api/plugins", a.guard(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, currentPluginStatus())
+	}))
 }
 
 // targetItem is one row of GET /api/targets.

@@ -12,6 +12,7 @@
 - [Common commands](#common-commands)
 - [Accounts](#accounts)
 - [Managing targets](#managing-targets)
+- [Probe plugins](#probe-plugins)
 - [Run as a systemd service](#run-as-a-systemd-service)
 - [Behind a reverse proxy](#behind-a-reverse-proxy)
 - [Data, retention and backup](#data-retention-and-backup)
@@ -72,10 +73,10 @@ extra capabilities on Docker 20.10+; `--user` keeps the mounted directory writab
 
 ```bash
 sudo mkdir -p /opt/fogping && sudo chown "$USER": /opt/fogping && cd /opt/fogping
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.10/fogping-v1.9.10-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.10/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.10-linux-amd64.tar.gz: OK
-tar --no-same-owner -xzf fogping-v1.9.10-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.11/fogping-v1.9.11-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.11/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.11-linux-amd64.tar.gz: OK
+tar --no-same-owner -xzf fogping-v1.9.11-linux-amd64.tar.gz
 ./fogping --version
 ```
 
@@ -357,6 +358,25 @@ optional. Files are limited to 1 MB and 500 targets. Full spec:
 
 > Importing makes this host probe every address in the file. Read the preview,
 > and only import lists you trust.
+
+## Probe plugins
+
+PING, TCP and HTTP are built in. DNS, LDAP, SMTP, SSH and traceroute are
+plugins: small programs fogping runs once per round. Settings → Plugins
+lists the five official ones with their state — loaded, installed but not
+enabled, refused (with the reason) or not installed — and the install
+commands:
+
+```sh
+plugins/install.sh all        # or one: plugins/install.sh dns
+./fogping --probes            # plugins load only with this flag
+```
+
+Then pick the new type in the target editor; its form comes from the
+plugin's manifest. A plugin runs with fogping's own privileges, so install
+only plugins you trust; there is no one-click install in the web page.
+Writing your own: [plugins/README.md](../plugins/README.md) and
+[PROBE-PROTOCOL.md](PROBE-PROTOCOL.md).
 
 ## Run as a systemd service
 

@@ -39,11 +39,13 @@
       options: { scheme: 'https', method: 'GET', path: '/health', expect_status: 200 } },
     { id: 8, name: 'Branch VPN', type: 'ping', host: '10.8.0.1', pace: 'fast', base: 28, jit: 2.2, eve: 1.1, loss: 0.0012, ev: 0.07,
       down: { from: LOAD - 22 * 60 } }, // went dark 22 minutes before the visit: red LED, red bars at the right edge
+    { id: 10, name: 'DNS lookup', type: 'dns', host: '1.1.1.1', port: 53, pace: 'normal', base: 6.5, jit: 0.8, eve: 0.2, loss: 0.0004, ev: 0.02,
+      options: { query: 'example.com', record: 'A', require_answer: true } },
     { id: 9, name: 'NAS', type: 'tcp', host: 'nas.lan', port: 445, pace: 'slow', base: 1.4, jit: 0.3, eve: 0.1, loss: 0, ev: 0,
       dnsFail: { from: LOAD - 40 * 60, error: 'lookup nas.lan: no such host' } }, // could not be measured: amber LED, not loss
   ];
   const PACE = { fast: [15, 30], normal: [60, 20], slow: [300, 20] }; // interval s, packets per round
-  const GROUPS = { 1: 'Upstream', 2: 'DNS', 3: 'DNS', 4: 'LAN', 5: 'Cloud', 6: 'Cloud', 7: 'Services', 8: 'Branches', 9: 'LAN' };
+  const GROUPS = { 1: 'Upstream', 2: 'DNS', 3: 'DNS', 4: 'LAN', 5: 'Cloud', 6: 'Cloud', 7: 'Services', 8: 'Branches', 9: 'LAN', 10: 'DNS' };
   for (const t of TARGETS) {
     t.seed = strHash(t.name);
     t.group = GROUPS[t.id];
@@ -228,7 +230,20 @@
       { key: 'expect_status', label: 'Expected status', kind: 'int', max: 599, help: '0 = any status below 400 counts as up. Otherwise only exactly this status does.' },
       { key: 'follow_redirects', label: 'Follow redirects', kind: 'bool', help: 'Off: a 301 is the answer. On: follow up to 5 redirects and time the whole chain.' },
     ] },
+    { type: 'dns', label: 'DNS', uses_port: true, plugin: true, icon: 'globe', default_port: 53, options: [
+      { key: 'query', label: 'Name to look up', kind: 'string', required: true, max_len: 253, placeholder: 'example.com' },
+      { key: 'record', label: 'Record type', kind: 'choice', choices: ['A', 'AAAA', 'MX', 'NS', 'TXT', 'CNAME', 'SOA'], default: 'A' },
+      { key: 'require_answer', label: 'Require an answer', kind: 'bool', default: true },
+    ] },
   ];
+  const PLUGINS = { enabled: true, dir: 'probes', loaded: ['dns'], installed: ['dns'], rejected: [],
+    official: [
+      { type: 'dns', label: 'DNS', icon: 'globe', language: 'Python 3', default_port: 53 },
+      { type: 'ldap', label: 'LDAP', icon: 'directory', language: 'Go', default_port: 389 },
+      { type: 'smtp', label: 'SMTP', icon: 'mail', language: 'Ruby', default_port: 25 },
+      { type: 'ssh', label: 'SSH', icon: 'terminal', language: 'Bash 5', default_port: 22 },
+      { type: 'traceroute', label: 'TRACE', icon: 'route', language: 'Rust', default_port: 0 },
+    ] };
   const lang = (navigator.language || 'en').toLowerCase();
   const L = lang.startsWith('zh') ? 'zh' : lang.startsWith('ja') ? 'ja' : 'en';
   const TXT = {
@@ -258,6 +273,7 @@
     switch (path) {
       case '/version': return json(200, { version: '', retention_days: RETENTION_DAYS, hot_days: HOT_DAYS, editable: true });
       case '/probe-types': return json(200, PROBE_TYPES);
+      case '/plugins': return json(200, PLUGINS);
       case '/targets': return json(200, targetList());
       case '/summary': {
         const m = /^(\d+)([mh])$/.exec(q.get('window') || '');

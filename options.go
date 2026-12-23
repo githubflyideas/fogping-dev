@@ -35,6 +35,14 @@ const (
 	maxOptions     = 20
 	maxOptionBytes = 4096
 	defaultMaxLen  = 256
+
+	// Display-text bounds for the optional manifest fields. Labels are the
+	// per-language names; the manifest's own label stays at 16 (manifest.go),
+	// an option's may be a short phrase.
+	maxLabels         = 16
+	maxOptionLabelLen = 64
+	maxPlaceholderLen = 128
+	maxUnitLen        = 16
 )
 
 // Option kinds.
@@ -61,6 +69,8 @@ const (
 	codeBadProtocol    = "bad_protocol"
 	codeBadType        = "bad_type"
 	codeBadLabel       = "bad_label"
+	codeBadIcon        = "bad_icon"
+	codeBadDefaultPort = "bad_default_port"
 	codeBadKey         = "bad_key"
 	codeDuplicateKey   = "duplicate_key"
 	codeBadKind        = "bad_kind"
@@ -88,18 +98,64 @@ func coded(code, format string, a ...any) error {
 
 var optionKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
+// langKeyRe is a language code as labels maps key it: "zh", "ja", "pt-BR".
+var langKeyRe = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z]{2,4})?$`)
+
+// validateLabels checks a per-language label map: language-code keys, each
+// value a non-empty single line of at most maxLen characters.
+func validateLabels(labels map[string]string, maxLen int) error {
+	if len(labels) > maxLabels {
+		return coded(codeBadLabel, "labels has more than %d languages", maxLabels)
+	}
+	// Sorted, so the first error reported is the same on every run.
+	keys := make([]string, 0, len(labels))
+	for k := range labels {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := labels[k]
+		switch {
+		case !langKeyRe.MatchString(k):
+			return coded(codeBadLabel, "labels key %q is not a language code", k)
+		case strings.TrimSpace(v) == "" || utf8.RuneCountInString(v) > maxLen || hasBadControl(v, false):
+			return coded(codeBadLabel, "labels[%q] must be 1-%d characters on one line", k, maxLen)
+		}
+	}
+	return nil
+}
+
+// validateDisplayText checks an optional display-only string (placeholder,
+// unit): empty is fine, otherwise one line of at most maxLen characters.
+func validateDisplayText(s string, maxLen int) error {
+	if s == "" {
+		return nil
+	}
+	if strings.TrimSpace(s) == "" || utf8.RuneCountInString(s) > maxLen || hasBadControl(s, false) {
+		return coded(codeBadValue, "must be 1-%d characters on one line", maxLen)
+	}
+	return nil
+}
+
 // optionSpec declares one option of a prober. It is sent to the UI as JSON.
 type optionSpec struct {
-	Key      string   `json:"key"`   // lowercase snake_case
-	Label    string   `json:"label"` // shown next to the input
-	Help     string   `json:"help,omitempty"`
-	Kind     string   `json:"kind"`
-	Required bool     `json:"required,omitempty"`
-	Default  any      `json:"default,omitempty"`
-	Min      int      `json:"min,omitempty"`     // int
-	Max      int      `json:"max,omitempty"`     // int; 0 means no upper bound
-	MaxLen   int      `json:"max_len,omitempty"` // string, default 256
-	Choices  []string `json:"choices,omitempty"` // choice
+	Key   string `json:"key"`   // lowercase snake_case
+	Label string `json:"label"` // shown next to the input
+	// Labels is Label in other languages, keyed by language code ("zh", "ja",
+	// ...). The UI falls back to Label for a language that is not listed.
+	Labels map[string]string `json:"labels,omitempty"`
+	Help   string            `json:"help,omitempty"`
+	// Placeholder is the hint shown inside an empty input, Unit the short
+	// suffix shown after it ("ms", "hops"). Both are display only.
+	Placeholder string   `json:"placeholder,omitempty"`
+	Unit        string   `json:"unit,omitempty"`
+	Kind        string   `json:"kind"`
+	Required    bool     `json:"required,omitempty"`
+	Default     any      `json:"default,omitempty"`
+	Min         int      `json:"min,omitempty"`     // int
+	Max         int      `json:"max,omitempty"`     // int; 0 means no upper bound
+	MaxLen      int      `json:"max_len,omitempty"` // string, default 256
+	Choices     []string `json:"choices,omitempty"` // choice
 	// Multiline strings may hold newlines (one header per line); Secret
 	// strings are masked in every API answer and export (see web.go).
 	Multiline bool `json:"multiline,omitempty"`
@@ -122,6 +178,15 @@ func validateSpecs(specs []optionSpec) error {
 			return coded(codeBadLabel, "option %q needs a label", s.Key)
 		}
 		seen[s.Key] = true
+		if err := validateLabels(s.Labels, maxOptionLabelLen); err != nil {
+			return coded(errCode(err), "option %q: %v", s.Key, err)
+		}
+		if err := validateDisplayText(s.Placeholder, maxPlaceholderLen); err != nil {
+			return coded(errCode(err), "option %q: placeholder %v", s.Key, err)
+		}
+		if err := validateDisplayText(s.Unit, maxUnitLen); err != nil {
+			return coded(errCode(err), "option %q: unit %v", s.Key, err)
+		}
 		switch s.Kind {
 		case optString, optInt, optBool:
 		case optChoice:

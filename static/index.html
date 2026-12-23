@@ -301,6 +301,11 @@
   .tabs a { color:var(--ink-muted); text-decoration:none; font-size:14px; padding:0 0 8px; margin-bottom:-1px; border-bottom:2px solid transparent; }
   .tabs a:hover { color:var(--ink); }
   .tabs a[aria-current="page"] { color:var(--ink); border-bottom-color:var(--signal); }
+  .plug-state { font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; }
+  .plug-state.on { color:var(--ok, #1a7f37); border-color:currentColor; }
+  .plug-state.bad { color:var(--bad, #c0392b); border-color:currentColor; }
+  .plug-cmd { font-family:var(--font-mono); font-size:12.5px; background:var(--surface-2); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; white-space:pre; }
+  .plug-ico { display:inline-block; width:18px; text-align:center; margin-inline-end:6px; }
   p.locked { color:var(--ink-muted); font-size:12px; margin:0 0 var(--space-3); }
   .code-out pre { background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-3); font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; }
   #codeForm label { font-size:12px; color:var(--ink-muted); }
@@ -485,6 +490,7 @@
           <button class="btn" id="fCancel" type="button" hidden data-i18n="cancel">Cancel</button>
           <span class="err" id="tgtErr" role="alert"></span>
         </form>
+        <p class="hint" id="plugHint" hidden></p>
         <p class="hint" id="dropHint" hidden data-i18n="dropHint"></p>
         <span class="ok-msg" id="ieMsg" role="status"></span>
         <div class="ie-prev" id="iePreview" hidden>
@@ -520,6 +526,7 @@
         <a href="#/settings/general" data-tab="general" data-i18n="tabGeneral">General</a>
         <a href="#/settings/accounts" data-tab="accounts" data-i18n="tabAccounts">Accounts</a>
         <a href="#/settings/cluster" data-tab="cluster" data-i18n="clTitle">Cluster</a>
+        <a href="#/settings/plugins" data-tab="plugins" data-i18n="tabPlugins">Plugins</a>
         <a href="#/settings/registration" data-tab="registration" data-i18n="regTitle">Registration</a>
         <a href="#/settings/branding" data-tab="branding" id="tabBranding" data-i18n="tabCoffee">Buy me a coffee</a>
       </nav>
@@ -572,6 +579,23 @@
           <span class="err" id="accErr" role="alert"></span>
           <p class="locked" id="accRoleLocked" data-i18n="accReadonlyLocked" hidden></p>
         </form>
+      </div>
+      <div class="card" id="plugCard" data-tab="plugins">
+        <h2 data-i18n="plugTitle">Probe plugins</h2>
+        <p class="hint" data-i18n="plugIntro"></p>
+        <p class="hint" id="plugStatus" style="margin-top:8px"></p>
+        <div class="tw" style="margin-top:10px"><table class="tbl"><thead><tr>
+          <th data-i18n="plugColType">Type</th>
+          <th data-i18n="plugColMeasures">Measures</th>
+          <th data-i18n="plugColNeeds">Needs</th>
+          <th data-i18n="plugColState">State</th>
+        </tr></thead><tbody id="plugBody"></tbody></table></div>
+        <div id="plugRejected" hidden style="margin-top:10px"></div>
+        <h3 style="margin-top:16px" data-i18n="plugInstallTitle">Install</h3>
+        <p class="hint" data-i18n="plugInstall"></p>
+        <pre class="plug-cmd" dir="ltr">plugins/install.sh all
+./fogping --probes</pre>
+        <p class="hint" data-i18n="plugTrust"></p>
       </div>
       <div class="card" id="regCard" data-tab="registration">
         <h2 data-i18n="regTitle">Registration</h2>
@@ -763,7 +787,7 @@ const DICT = {
     waiting: '等待首次同步', justNow: '刚刚',
     codeTTL: '有效期', codeUses: '可加入次数', codeMake: '生成加入码',
     codeOnce: '加入码仅显示一次，有效期至 {0}，可用 {1} 次。请在待加入的主机上执行：',
-    themeDusk: '暮色', themeAqua: '水兰', chartBgTitle: '图表背景', chartBgDark: '深黑', chartBgLight: '浅白', chartBgSlate: '深蓝灰', chartBgForest: '深森绿', chartBgCream: '暖米白', scopeTitle: '图表配色', scopeBlue: '蓝琥珀', scopeCyan: '青色', scopeCold: '冷白', scopePhosphor: '绿磷光', scopeCyanMagenta: '青紫', scopePreview: '预览中：此配色为注册版功能，离开本页或刷新后恢复。申请注册码：route66traffic66@gmail.com', accReadonlyLocked: '只读角色为注册版功能。申请注册码：route66traffic66@gmail.com', regExpiring: '注册码将在 {0} 天后到期，续期请邮件 route66traffic66@gmail.com。', tabGeneral: '常规', tabCoffee: 'Buy me a coffee', tabStyle: '样式与品牌',
+    themeDusk: '暮色', themeAqua: '水兰', chartBgTitle: '图表背景', chartBgDark: '深黑', chartBgLight: '浅白', chartBgSlate: '深蓝灰', chartBgForest: '深森绿', chartBgCream: '暖米白', scopeTitle: '图表配色', scopeBlue: '蓝琥珀', scopeCyan: '青色', scopeCold: '冷白', scopePhosphor: '绿磷光', scopeCyanMagenta: '青紫', scopePreview: '预览中：此配色为注册版功能，离开本页或刷新后恢复。申请注册码：route66traffic66@gmail.com', accReadonlyLocked: '只读角色为注册版功能。申请注册码：route66traffic66@gmail.com', regExpiring: '注册码将在 {0} 天后到期，续期请邮件 route66traffic66@gmail.com。', tabGeneral: '常规', tabCoffee: 'Buy me a coffee', tabPlugins: '插件', plugTitle: '探测插件', plugIntro: '内置 PING、TCP、HTTP。DNS、LDAP、SMTP、SSH、traceroute 是插件，装好并以 --probes 启动后出现在添加目标的类型里。', plugOff: '插件未启用：启动时加 --probes。', plugOn: '插件已启用（--probes）。', plugColType: '类型', plugColMeasures: '测什么', plugColNeeds: '依赖', plugColState: '状态', plugLoaded: '已加载', plugInstalledOff: '已安装，未启用', plugMissing: '未安装', plugRejectedState: '被拒绝', plugRejectedTitle: '被拒绝的插件：', plugInstallTitle: '安装', plugInstall: '在 fogping 目录执行，然后以 --probes 重启。只装单个：plugins/install.sh dns（换成插件名）。', plugTrust: '插件以 fogping 的权限运行，只装可信的插件。界面内不提供一键安装。', plugMore: '更多类型（DNS、LDAP、SMTP、SSH、traceroute）需安装插件，见设置 → 插件。', plugBadge: '插件', plugDns: 'DNS 服务器延迟', plugLdap: 'LDAP 目录：连接、绑定、root DSE，可 TLS', plugSmtp: '邮件服务器问候与 EHLO，可 TLS', plugSsh: 'SSH 服务器问候时间', plugTrace: '到目的地或路径上某台路由器的延迟', tabStyle: '样式与品牌',
     styleTitle: '界面样式', styleHint: '主题仅保存在当前浏览器。', styleLocked: '「暮色」主题为注册版功能。',
     brandLocked: '自定义页眉与页脚为注册版功能。',
     logoTitle: 'Logo', logoHint: '替换顶栏的 FOGPING 字标。支持 PNG、JPEG、GIF，不超过 256 KB；建议高度 48 像素。',
@@ -834,7 +858,7 @@ const DICT = {
     waiting: '初回の同期待ち', justNow: 'たった今',
     codeTTL: '有効期間', codeUses: '参加回数', codeMake: '参加コードを作る',
     codeOnce: '参加コードは今回だけ表示されます。{0} まで有効、{1} 回参加できます。参加するマシンで実行してください：',
-    themeDusk: '夕暮れ', themeAqua: '水藍', chartBgTitle: 'グラフ背景', chartBgDark: '漆黒', chartBgLight: 'ライト', chartBgSlate: 'スレート', chartBgForest: '深緑', chartBgCream: 'クリーム', scopeTitle: 'グラフ配色', scopeBlue: '青/琥珀', scopeCyan: 'シアン', scopeCold: '冷白', scopePhosphor: '蛍光緑', scopeCyanMagenta: 'シアン/マゼンタ', scopePreview: 'プレビュー中：この配色は登録版機能です。ページを離れるか再読み込みすると戻ります。登録キー申請：route66traffic66@gmail.com', accReadonlyLocked: '閲覧専用権限は登録版機能です。登録キー申請：route66traffic66@gmail.com', regExpiring: '登録キーは {0} 日後に期限切れです。更新は route66traffic66@gmail.com へ。', tabGeneral: '一般', tabCoffee: 'Buy me a coffee', tabStyle: 'スタイルとブランド',
+    themeDusk: '夕暮れ', themeAqua: '水藍', chartBgTitle: 'グラフ背景', chartBgDark: '漆黒', chartBgLight: 'ライト', chartBgSlate: 'スレート', chartBgForest: '深緑', chartBgCream: 'クリーム', scopeTitle: 'グラフ配色', scopeBlue: '青/琥珀', scopeCyan: 'シアン', scopeCold: '冷白', scopePhosphor: '蛍光緑', scopeCyanMagenta: 'シアン/マゼンタ', scopePreview: 'プレビュー中：この配色は登録版機能です。ページを離れるか再読み込みすると戻ります。登録キー申請：route66traffic66@gmail.com', accReadonlyLocked: '閲覧専用権限は登録版機能です。登録キー申請：route66traffic66@gmail.com', regExpiring: '登録キーは {0} 日後に期限切れです。更新は route66traffic66@gmail.com へ。', tabGeneral: '一般', tabCoffee: 'Buy me a coffee', tabPlugins: 'プラグイン', plugTitle: 'プローブプラグイン', plugIntro: '内蔵は PING、TCP、HTTP。DNS、LDAP、SMTP、SSH、traceroute はプラグインで、インストールして --probes で起動すると種類に現れます。', plugOff: 'プラグインは無効です。--probes を付けて起動してください。', plugOn: 'プラグインは有効です（--probes）。', plugColType: '種類', plugColMeasures: '計測内容', plugColNeeds: '依存', plugColState: '状態', plugLoaded: '読み込み済み', plugInstalledOff: 'インストール済み・無効', plugMissing: '未インストール', plugRejectedState: '拒否', plugRejectedTitle: '拒否されたプラグイン：', plugInstallTitle: 'インストール', plugInstall: 'fogping ディレクトリで実行し、--probes で再起動。単体は plugins/install.sh dns（名前を置換）。', plugTrust: 'プラグインは fogping の権限で動きます。信頼できるものだけ入れてください。画面内ワンクリックインストールはありません。', plugMore: '他の種類（DNS、LDAP、SMTP、SSH、traceroute）はプラグインが必要です。設定 → プラグインへ。', plugBadge: 'プラグイン', plugDns: 'DNS サーバーの遅延', plugLdap: 'LDAP ディレクトリ：接続、バインド、root DSE、TLS 可', plugSmtp: 'メールサーバーの挨拶と EHLO、TLS 可', plugSsh: 'SSH サーバーの挨拶までの時間', plugTrace: '宛先または経路上のルーターまでの遅延', tabStyle: 'スタイルとブランド',
     styleTitle: '画面スタイル', styleHint: 'テーマはこのブラウザにのみ保存されます。', styleLocked: '「夕暮れ」テーマは登録版の機能です。',
     brandLocked: 'ヘッダーとフッターのカスタマイズは登録版の機能です。',
     logoTitle: 'ロゴ', logoHint: '上部バーの FOGPING ロゴを置き換えます。PNG・JPEG・GIF、256 KB まで。推奨の高さは 48 ピクセルです。',
@@ -905,7 +929,7 @@ const DICT = {
     waiting: 'waiting for its first sync', justNow: 'just now',
     codeTTL: 'Valid for', codeUses: 'Joins', codeMake: 'Make a join code',
     codeOnce: 'The join code is shown this once. Valid until {0}, for {1} join(s). On the host that joins, run:',
-    themeDusk: 'Dusk', themeAqua: 'Aqua', chartBgTitle: 'Chart background', chartBgDark: 'Obsidian', chartBgLight: 'Light', chartBgSlate: 'Slate', chartBgForest: 'Forest', chartBgCream: 'Warm', scopeTitle: 'Chart colours', scopeBlue: 'Blue/amber', scopeCyan: 'Cyan', scopeCold: 'Cold white', scopePhosphor: 'Phosphor', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Previewing: this scheme comes with registration; it reverts when you leave this page or reload. To request a key: route66traffic66@gmail.com', accReadonlyLocked: 'The read-only role comes with registration. To request a key: route66traffic66@gmail.com', regExpiring: 'Your registration key expires in {0} days. To renew, email route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Style and branding',
+    themeDusk: 'Dusk', themeAqua: 'Aqua', chartBgTitle: 'Chart background', chartBgDark: 'Obsidian', chartBgLight: 'Light', chartBgSlate: 'Slate', chartBgForest: 'Forest', chartBgCream: 'Warm', scopeTitle: 'Chart colours', scopeBlue: 'Blue/amber', scopeCyan: 'Cyan', scopeCold: 'Cold white', scopePhosphor: 'Phosphor', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Previewing: this scheme comes with registration; it reverts when you leave this page or reload. To request a key: route66traffic66@gmail.com', accReadonlyLocked: 'The read-only role comes with registration. To request a key: route66traffic66@gmail.com', regExpiring: 'Your registration key expires in {0} days. To renew, email route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabPlugins: 'Plugins', plugTitle: 'Probe plugins', plugIntro: 'PING, TCP and HTTP are built in. DNS, LDAP, SMTP, SSH and traceroute are plugins: install them and start with --probes, and they appear in the target type list.', plugOff: 'Plugins are off: start fogping with --probes.', plugOn: 'Plugins are on (--probes).', plugColType: 'Type', plugColMeasures: 'Measures', plugColNeeds: 'Needs', plugColState: 'State', plugLoaded: 'Loaded', plugInstalledOff: 'Installed, not enabled', plugMissing: 'Not installed', plugRejectedState: 'Refused', plugRejectedTitle: 'Refused plugins:', plugInstallTitle: 'Install', plugInstall: 'Run in the fogping directory, then restart with --probes. One plugin only: plugins/install.sh dns (use its name).', plugTrust: 'A plugin runs with fogping’s own privileges: install only plugins you trust. There is no one-click install in this page.', plugMore: 'More types (DNS, LDAP, SMTP, SSH, traceroute) need a plugin: see Settings → Plugins.', plugBadge: 'plugin', plugDns: 'latency of a DNS server', plugLdap: 'an LDAP directory: connect, bind, root DSE, with TLS', plugSmtp: 'mail server greeting and EHLO, with TLS', plugSsh: 'time for an SSH server to greet', plugTrace: 'latency to the destination or to one router on the path', tabStyle: 'Style and branding',
     styleTitle: 'Page style', styleHint: 'The theme is stored in this browser only.', styleLocked: 'The Dusk theme is a registered feature.',
     brandLocked: 'A custom header and footer are registered features.',
     logoTitle: 'Logo', logoHint: 'Replaces the FOGPING wordmark in the top bar. PNG, JPEG or GIF, up to 256 KB; 48 pixels high is recommended.',
@@ -976,7 +1000,7 @@ const DICT = {
     waiting: 'esperando su primera sincronización', justNow: 'ahora mismo',
     codeTTL: 'Válido durante', codeUses: 'Uniones', codeMake: 'Crear un código de unión',
     codeOnce: 'El código de unión se muestra solo esta vez. Válido hasta {0}, para {1} unión(es). En el equipo que se une, ejecuta:',
-    themeDusk: 'Atardecer', themeAqua: 'Aguamarina', chartBgTitle: 'Fondo del gráfico', chartBgDark: 'Obsidiana', chartBgLight: 'Claro', chartBgSlate: 'Pizarra', chartBgForest: 'Bosque', chartBgCream: 'Cálido', scopeTitle: 'Colores del gráfico', scopeBlue: 'Azul/ámbar', scopeCyan: 'Cian', scopeCold: 'Blanco frío', scopePhosphor: 'Fósforo', scopeCyanMagenta: 'Cian/magenta', scopePreview: 'Vista previa: este esquema es de la versión registrada; se revierte al salir o recargar. Solicita una clave: route66traffic66@gmail.com', accReadonlyLocked: 'El rol de solo lectura es de la versión registrada. Solicita una clave: route66traffic66@gmail.com', regExpiring: 'Tu clave caduca en {0} días. Para renovarla, escribe a route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabStyle: 'Estilo y marca',
+    themeDusk: 'Atardecer', themeAqua: 'Aguamarina', chartBgTitle: 'Fondo del gráfico', chartBgDark: 'Obsidiana', chartBgLight: 'Claro', chartBgSlate: 'Pizarra', chartBgForest: 'Bosque', chartBgCream: 'Cálido', scopeTitle: 'Colores del gráfico', scopeBlue: 'Azul/ámbar', scopeCyan: 'Cian', scopeCold: 'Blanco frío', scopePhosphor: 'Fósforo', scopeCyanMagenta: 'Cian/magenta', scopePreview: 'Vista previa: este esquema es de la versión registrada; se revierte al salir o recargar. Solicita una clave: route66traffic66@gmail.com', accReadonlyLocked: 'El rol de solo lectura es de la versión registrada. Solicita una clave: route66traffic66@gmail.com', regExpiring: 'Tu clave caduca en {0} días. Para renovarla, escribe a route66traffic66@gmail.com.', tabGeneral: 'General', tabCoffee: 'Buy me a coffee', tabPlugins: 'Complementos', plugTitle: 'Complementos de sonda', plugIntro: 'PING, TCP y HTTP están integrados. DNS, LDAP, SMTP, SSH y traceroute son complementos: instálalos e inicia con --probes y aparecerán en la lista de tipos.', plugOff: 'Complementos desactivados: inicia fogping con --probes.', plugOn: 'Complementos activados (--probes).', plugColType: 'Tipo', plugColMeasures: 'Mide', plugColNeeds: 'Necesita', plugColState: 'Estado', plugLoaded: 'Cargado', plugInstalledOff: 'Instalado, no activado', plugMissing: 'No instalado', plugRejectedState: 'Rechazado', plugRejectedTitle: 'Complementos rechazados:', plugInstallTitle: 'Instalar', plugInstall: 'Ejecuta en el directorio de fogping y reinicia con --probes. Uno solo: plugins/install.sh dns (usa su nombre).', plugTrust: 'Un complemento se ejecuta con los privilegios de fogping: instala solo los de confianza. No hay instalación con un clic en esta página.', plugMore: 'Más tipos (DNS, LDAP, SMTP, SSH, traceroute) necesitan un complemento: ver Ajustes → Complementos.', plugBadge: 'complemento', plugDns: 'latencia de un servidor DNS', plugLdap: 'un directorio LDAP: conexión, bind, root DSE, con TLS', plugSmtp: 'saludo y EHLO del servidor de correo, con TLS', plugSsh: 'tiempo hasta el saludo de un servidor SSH', plugTrace: 'latencia al destino o a un router del camino', tabStyle: 'Estilo y marca',
     styleTitle: 'Estilo de página', styleHint: 'El tema se guarda solo en este navegador.', styleLocked: 'El tema Atardecer es una función registrada.',
     brandLocked: 'Un encabezado y un pie personalizados son funciones registradas.',
     logoTitle: 'Logotipo', logoHint: 'Sustituye el logotipo FOGPING de la barra superior. PNG, JPEG o GIF, hasta 256 KB; se recomiendan 48 píxeles de alto.',
@@ -1047,7 +1071,7 @@ const DICT = {
     waiting: 'بانتظار أول مزامنة', justNow: 'الآن',
     codeTTL: 'صالح لمدة', codeUses: 'الانضمامات', codeMake: 'إنشاء رمز انضمام',
     codeOnce: 'يُعرض رمز الانضمام هذه المرة فقط. صالح حتى {0}، لعدد {1} انضمام. على المضيف المنضمّ شغّل:',
-    themeDusk: 'الغسق', themeAqua: 'مائي', chartBgTitle: 'خلفية الرسم', chartBgDark: 'أسود داكن', chartBgLight: 'فاتح', chartBgSlate: 'أردوازي', chartBgForest: 'أخضر غابي', chartBgCream: 'كريمي دافئ', scopeTitle: 'ألوان الرسم', scopeBlue: 'أزرق/كهرماني', scopeCyan: 'سماوي', scopeCold: 'أبيض بارد', scopePhosphor: 'فوسفوري', scopeCyanMagenta: 'سماوي/أرجواني', scopePreview: 'معاينة: هذا المخطط للمسجّلين؛ يعود عند مغادرة الصفحة أو التحديث. لطلب مفتاح: route66traffic66@gmail.com', accReadonlyLocked: 'دور القراءة فقط للمسجّلين. لطلب مفتاح: route66traffic66@gmail.com', regExpiring: 'ينتهي مفتاح التسجيل خلال {0} يومًا. للتجديد راسل route66traffic66@gmail.com.', tabGeneral: 'عام', tabCoffee: 'Buy me a coffee', tabStyle: 'الأسلوب والهوية',
+    themeDusk: 'الغسق', themeAqua: 'مائي', chartBgTitle: 'خلفية الرسم', chartBgDark: 'أسود داكن', chartBgLight: 'فاتح', chartBgSlate: 'أردوازي', chartBgForest: 'أخضر غابي', chartBgCream: 'كريمي دافئ', scopeTitle: 'ألوان الرسم', scopeBlue: 'أزرق/كهرماني', scopeCyan: 'سماوي', scopeCold: 'أبيض بارد', scopePhosphor: 'فوسفوري', scopeCyanMagenta: 'سماوي/أرجواني', scopePreview: 'معاينة: هذا المخطط للمسجّلين؛ يعود عند مغادرة الصفحة أو التحديث. لطلب مفتاح: route66traffic66@gmail.com', accReadonlyLocked: 'دور القراءة فقط للمسجّلين. لطلب مفتاح: route66traffic66@gmail.com', regExpiring: 'ينتهي مفتاح التسجيل خلال {0} يومًا. للتجديد راسل route66traffic66@gmail.com.', tabGeneral: 'عام', tabCoffee: 'Buy me a coffee', tabPlugins: 'الإضافات', plugTitle: 'إضافات القياس', plugIntro: 'PING وTCP وHTTP مدمجة. أما DNS وLDAP وSMTP وSSH وtraceroute فهي إضافات: ثبّتها وشغّل مع --probes لتظهر في قائمة الأنواع.', plugOff: 'الإضافات متوقفة: شغّل fogping مع --probes.', plugOn: 'الإضافات مفعّلة (--probes).', plugColType: 'النوع', plugColMeasures: 'يقيس', plugColNeeds: 'يحتاج', plugColState: 'الحالة', plugLoaded: 'محمّلة', plugInstalledOff: 'مثبّتة، غير مفعّلة', plugMissing: 'غير مثبّتة', plugRejectedState: 'مرفوضة', plugRejectedTitle: 'إضافات مرفوضة:', plugInstallTitle: 'التثبيت', plugInstall: 'نفّذ في مجلد fogping ثم أعد التشغيل مع --probes. واحدة فقط: plugins/install.sh dns (استخدم اسمها).', plugTrust: 'تعمل الإضافة بصلاحيات fogping: ثبّت الموثوقة فقط. لا يوجد تثبيت بنقرة واحدة في هذه الصفحة.', plugMore: 'أنواع أخرى (DNS وLDAP وSMTP وSSH وtraceroute) تحتاج إضافة: انظر الإعدادات ← الإضافات.', plugBadge: 'إضافة', plugDns: 'زمن خادم DNS', plugLdap: 'دليل LDAP: اتصال وربط وroot DSE مع TLS', plugSmtp: 'تحية خادم البريد وEHLO مع TLS', plugSsh: 'زمن تحية خادم SSH', plugTrace: 'الزمن إلى الوجهة أو إلى موجّه على المسار', tabStyle: 'الأسلوب والهوية',
     styleTitle: 'أسلوب الصفحة', styleHint: 'يُحفظ المظهر في هذا المتصفح فقط.', styleLocked: 'مظهر الغسق ميزة للمسجّلين.',
     brandLocked: 'الترويسة والتذييل المخصصان من مزايا التسجيل.',
     logoTitle: 'الشعار', logoHint: 'يستبدل شعار FOGPING في الشريط العلوي. PNG أو JPEG أو GIF، حتى 256 KB؛ ويُنصح بارتفاع 48 بكسل.',
@@ -1118,7 +1142,7 @@ const DICT = {
     waiting: 'en attente de sa première synchro', justNow: 'à l’instant',
     codeTTL: 'Valable', codeUses: 'Arrivées', codeMake: 'Créer un code d’accès',
     codeOnce: 'Le code d’accès n’est montré que cette fois. Valable jusqu’à {0}, pour {1} arrivée(s). Sur l’hôte qui rejoint, lancez :',
-    themeDusk: 'Crépuscule', themeAqua: 'Aqua', chartBgTitle: 'Fond du graphique', chartBgDark: 'Obsidienne', chartBgLight: 'Clair', chartBgSlate: 'Ardoise', chartBgForest: 'Forêt', chartBgCream: 'Crème', scopeTitle: 'Couleurs du graphique', scopeBlue: 'Bleu/ambre', scopeCyan: 'Cyan', scopeCold: 'Blanc froid', scopePhosphor: 'Phosphore', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Aperçu : ce schéma est réservé aux enregistrés ; il se réinitialise en quittant la page ou en rechargeant. Demander une clé : route66traffic66@gmail.com', accReadonlyLocked: 'Le rôle lecture seule est réservé aux enregistrés. Demander une clé : route66traffic66@gmail.com', regExpiring: 'Votre clé expire dans {0} jours. Pour renouveler : route66traffic66@gmail.com.', tabGeneral: 'Général', tabCoffee: 'Buy me a coffee', tabStyle: 'Style et identité',
+    themeDusk: 'Crépuscule', themeAqua: 'Aqua', chartBgTitle: 'Fond du graphique', chartBgDark: 'Obsidienne', chartBgLight: 'Clair', chartBgSlate: 'Ardoise', chartBgForest: 'Forêt', chartBgCream: 'Crème', scopeTitle: 'Couleurs du graphique', scopeBlue: 'Bleu/ambre', scopeCyan: 'Cyan', scopeCold: 'Blanc froid', scopePhosphor: 'Phosphore', scopeCyanMagenta: 'Cyan/magenta', scopePreview: 'Aperçu : ce schéma est réservé aux enregistrés ; il se réinitialise en quittant la page ou en rechargeant. Demander une clé : route66traffic66@gmail.com', accReadonlyLocked: 'Le rôle lecture seule est réservé aux enregistrés. Demander une clé : route66traffic66@gmail.com', regExpiring: 'Votre clé expire dans {0} jours. Pour renouveler : route66traffic66@gmail.com.', tabGeneral: 'Général', tabCoffee: 'Buy me a coffee', tabPlugins: 'Extensions', plugTitle: 'Extensions de sonde', plugIntro: 'PING, TCP et HTTP sont intégrés. DNS, LDAP, SMTP, SSH et traceroute sont des extensions : installez-les et démarrez avec --probes pour les voir dans la liste des types.', plugOff: 'Extensions désactivées : démarrez fogping avec --probes.', plugOn: 'Extensions activées (--probes).', plugColType: 'Type', plugColMeasures: 'Mesure', plugColNeeds: 'Requiert', plugColState: 'État', plugLoaded: 'Chargée', plugInstalledOff: 'Installée, non activée', plugMissing: 'Non installée', plugRejectedState: 'Refusée', plugRejectedTitle: 'Extensions refusées :', plugInstallTitle: 'Installer', plugInstall: 'Exécutez dans le dossier fogping, puis redémarrez avec --probes. Une seule : plugins/install.sh dns (son nom).', plugTrust: 'Une extension tourne avec les privilèges de fogping : n’installez que celles de confiance. Pas d’installation en un clic sur cette page.', plugMore: 'D’autres types (DNS, LDAP, SMTP, SSH, traceroute) demandent une extension : voir Réglages → Extensions.', plugBadge: 'extension', plugDns: 'latence d’un serveur DNS', plugLdap: 'un annuaire LDAP : connexion, bind, root DSE, avec TLS', plugSmtp: 'accueil et EHLO du serveur de messagerie, avec TLS', plugSsh: 'temps avant l’accueil d’un serveur SSH', plugTrace: 'latence vers la destination ou un routeur du chemin', tabStyle: 'Style et identité',
     styleTitle: 'Style de page', styleHint: 'Le thème est stocké dans ce navigateur seulement.', styleLocked: 'Le thème Crépuscule est réservé aux enregistrés.',
     brandLocked: 'Un en-tête et un pied de page personnalisés sont réservés aux enregistrés.',
     logoTitle: 'Logo', logoHint: 'Remplace le logo FOGPING dans la barre du haut. PNG, JPEG ou GIF, 256 Ko max ; 48 pixels de haut recommandés.',
@@ -1189,7 +1213,7 @@ const DICT = {
     waiting: 'ждёт первой синхронизации', justNow: 'только что',
     codeTTL: 'Действует', codeUses: 'Присоединений', codeMake: 'Создать код присоединения',
     codeOnce: 'Код присоединения показан только сейчас. Действует до {0}, на присоединений: {1}. На присоединяющемся хосте выполните:',
-    themeDusk: 'Сумерки', themeAqua: 'Аква', chartBgTitle: 'Фон графика', chartBgDark: 'Обсидиан', chartBgLight: 'Светлый', chartBgSlate: 'Сланец', chartBgForest: 'Лесной', chartBgCream: 'Тёплый', scopeTitle: 'Цвета графика', scopeBlue: 'Синий/янтарь', scopeCyan: 'Циан', scopeCold: 'Холодный белый', scopePhosphor: 'Фосфор', scopeCyanMagenta: 'Циан/пурпур', scopePreview: 'Предпросмотр: эта схема — функция регистрации; сбросится при уходе со страницы или перезагрузке. Запросить ключ: route66traffic66@gmail.com', accReadonlyLocked: 'Роль только для чтения — функция регистрации. Запросить ключ: route66traffic66@gmail.com', regExpiring: 'Ключ регистрации истекает через {0} дн. Продление: route66traffic66@gmail.com.', tabGeneral: 'Общее', tabCoffee: 'Угостить кофе', tabStyle: 'Стиль и брендинг',
+    themeDusk: 'Сумерки', themeAqua: 'Аква', chartBgTitle: 'Фон графика', chartBgDark: 'Обсидиан', chartBgLight: 'Светлый', chartBgSlate: 'Сланец', chartBgForest: 'Лесной', chartBgCream: 'Тёплый', scopeTitle: 'Цвета графика', scopeBlue: 'Синий/янтарь', scopeCyan: 'Циан', scopeCold: 'Холодный белый', scopePhosphor: 'Фосфор', scopeCyanMagenta: 'Циан/пурпур', scopePreview: 'Предпросмотр: эта схема — функция регистрации; сбросится при уходе со страницы или перезагрузке. Запросить ключ: route66traffic66@gmail.com', accReadonlyLocked: 'Роль только для чтения — функция регистрации. Запросить ключ: route66traffic66@gmail.com', regExpiring: 'Ключ регистрации истекает через {0} дн. Продление: route66traffic66@gmail.com.', tabGeneral: 'Общее', tabCoffee: 'Угостить кофе', tabPlugins: 'Плагины', plugTitle: 'Плагины проб', plugIntro: 'PING, TCP и HTTP встроены. DNS, LDAP, SMTP, SSH и traceroute — плагины: установите их и запустите с --probes, и они появятся в списке типов.', plugOff: 'Плагины выключены: запустите fogping с --probes.', plugOn: 'Плагины включены (--probes).', plugColType: 'Тип', plugColMeasures: 'Измеряет', plugColNeeds: 'Нужно', plugColState: 'Состояние', plugLoaded: 'Загружен', plugInstalledOff: 'Установлен, не включён', plugMissing: 'Не установлен', plugRejectedState: 'Отклонён', plugRejectedTitle: 'Отклонённые плагины:', plugInstallTitle: 'Установка', plugInstall: 'Выполните в каталоге fogping и перезапустите с --probes. Один: plugins/install.sh dns (его имя).', plugTrust: 'Плагин работает с правами fogping: ставьте только доверенные. Установки в один клик на этой странице нет.', plugMore: 'Другие типы (DNS, LDAP, SMTP, SSH, traceroute) требуют плагин: см. Настройки → Плагины.', plugBadge: 'плагин', plugDns: 'задержка DNS-сервера', plugLdap: 'каталог LDAP: подключение, bind, root DSE, с TLS', plugSmtp: 'приветствие и EHLO почтового сервера, с TLS', plugSsh: 'время до приветствия SSH-сервера', plugTrace: 'задержка до назначения или маршрутизатора на пути', tabStyle: 'Стиль и брендинг',
     styleTitle: 'Стиль страницы', styleHint: 'Тема хранится только в этом браузере.', styleLocked: 'Тема «Сумерки» — функция регистрации.',
     brandLocked: 'Свои шапка и подвал — функции регистрации.',
     logoTitle: 'Логотип', logoHint: 'Заменяет надпись FOGPING в верхней панели. PNG, JPEG или GIF, до 256 КБ; рекомендуется высота 48 пикселей.',
@@ -1310,6 +1334,7 @@ let cluster = { role: 'standalone' }; // GET /api/cluster
 let reg = {};             // GET /api/registration
 let branding = {};        // GET /api/branding
 let probeTypes = [];
+let pluginInfo = null; // GET /api/plugins
 const series = new Map();
 const seriesKey = (site, it, r) => JSON.stringify([site, it.uid || it.id, it.name, r]);
 const detail = new Map(); // name -> { at, p50recent, base95, avail }
@@ -2052,6 +2077,7 @@ function renderTargets() {
   $('tgtSum').textContent = currentSite > 0 ? T('tgtSumLocal', cfgs.length) : T('tgtSum', cfgs.length);
   $('tgtForm').hidden = !info.editable; $('ieImport').hidden = !info.editable; $('dropHint').hidden = !info.editable;
   $('roHint').hidden = info.editable !== false;
+  renderPlugHint();
 }
 let portTouched = false;
 const schemePort = () => { const e = $('o_scheme'); return e && e.value === 'http' ? 80 : 443; };
@@ -2079,6 +2105,10 @@ function fillForm(t) {
   syncType();
   if (t) $('fHost').focus();
 }
+// A plugin may ship its own labels per language (manifest labels); the
+// built-in dictionary wins, then the plugin's, then its English label.
+const optLabel = s => T('opt_' + s.key) !== 'opt_' + s.key ? T('opt_' + s.key)
+  : (s.labels && (s.labels[lang] || s.labels.en)) || s.label;
 // The type's own options, drawn from the spec the server sent (options.go).
 function drawOptions() {
   const box = $('fOpts'); box.replaceChildren();
@@ -2087,12 +2117,12 @@ function drawOptions() {
     let e;
     if (s.kind === 'bool') {
       e = el('input'); e.type = 'checkbox';
-      const w = el('label', 'chk'); w.append(e, document.createTextNode(T('opt_' + s.key) !== 'opt_' + s.key ? T('opt_' + s.key) : s.label));
+      const w = el('label', 'chk'); w.append(e, document.createTextNode(optLabel(s)));
       e.id = id; e.dataset.key = s.key; e.dataset.kind = s.kind; if (s.help) w.title = s.help;
       e.checked = (s.key in optValues) ? !!optValues[s.key] : !!s.default;
       box.append(w); return;
     }
-    const lab = el('label', 'opt-lab', T('opt_' + s.key) !== 'opt_' + s.key ? T('opt_' + s.key) : s.label); lab.htmlFor = id;
+    const lab = el('label', 'opt-lab', optLabel(s)); lab.htmlFor = id;
     if (s.kind === 'choice') {
       e = el('select', 'field');
       s.choices.forEach(c => { const o = el('option', '', c); o.value = c; e.append(o); });
@@ -2104,7 +2134,7 @@ function drawOptions() {
       e = el('input', 'field mono');
       if (s.kind === 'int') { e.type = 'number'; e.style.width = '96px'; if (s.min != null) e.min = s.min; if (s.max) e.max = s.max; }
       else { e.size = 16; if (s.max_len) e.maxLength = s.max_len; if (s.secret) { e.type = 'password'; e.autocomplete = 'new-password'; } }
-      e.placeholder = s.required ? '' : T('optional').trim();
+      e.placeholder = s.placeholder || (s.required ? '' : T('optional').trim());
     }
     e.id = id; e.dataset.key = s.key; e.dataset.kind = s.kind; e.title = s.help || s.label;
     if (s.required) e.required = true;
@@ -2113,7 +2143,7 @@ function drawOptions() {
     // status below 400) shows its label, not a bare 0.
     if (v !== undefined && v !== null && !(s.kind === 'int' && v === 0 && s.default === 0)) e.value = v;
     if (s.key === 'scheme') e.addEventListener('change', syncPort);
-    box.append(lab, e);
+    box.append(lab, e); if (s.unit) box.append(el('span', 'hint', s.unit));
   });
 }
 function readOptions() {
@@ -2126,7 +2156,12 @@ function readOptions() {
   });
   return out;
 }
-function syncType() { $('fPort').hidden = !typeInfo($('fType').value).uses_port; drawOptions(); syncPort(); }
+function syncType() {
+  const ti = typeInfo($('fType').value);
+  $('fPort').hidden = !ti.uses_port;
+  if (ti.uses_port && ti.default_port && !portTouched) $('fPort').value = ti.default_port;
+  drawOptions(); syncPort();
+}
 $('fType').addEventListener('change', syncType);
 $('fPort').addEventListener('input', () => { portTouched = $('fPort').value !== ''; });
 // Pasting a whole URL into the host field splits it: scheme, host, port
@@ -2290,6 +2325,55 @@ function renderScopeSeg() {
   n.hidden = !scopePreview;
   if (scopePreview) n.textContent = T('scopePreview');
 }
+const PLUG_ICON = { globe: '◎', directory: '▤', mail: '✉', terminal: '›_', route: '⇢', plug: '⚡', activity: '∿' };
+const PLUG_MEASURES = { dns: 'plugDns', ldap: 'plugLdap', smtp: 'plugSmtp', ssh: 'plugSsh', traceroute: 'plugTrace' };
+async function loadPlugins() {
+  try { pluginInfo = await getJSON('/api/plugins'); } catch (e) { pluginInfo = null; }
+  renderPlugins(); renderPlugHint();
+}
+function plugStateOf(type) {
+  if (!pluginInfo) return ['plugMissing', ''];
+  if ((pluginInfo.loaded || []).includes(type)) return ['plugLoaded', 'on'];
+  if ((pluginInfo.rejected || []).some(r => r.name === type)) return ['plugRejectedState', 'bad'];
+  if ((pluginInfo.installed || []).includes(type)) return ['plugInstalledOff', ''];
+  return ['plugMissing', ''];
+}
+function renderPlugins() {
+  const tb = $('plugBody'); if (!tb) return;
+  const off = !pluginInfo || !pluginInfo.enabled;
+  $('plugStatus').textContent = T(off ? 'plugOff' : 'plugOn') +
+    (pluginInfo && pluginInfo.note ? ' ' + pluginInfo.note : '');
+  tb.replaceChildren();
+  for (const o of (pluginInfo && pluginInfo.official) || []) {
+    const tr = el('tr');
+    const tdType = el('td');
+    tdType.append(el('span', 'plug-ico', PLUG_ICON[o.icon] || '⚡'), el('b', '', o.label));
+    const [stateKey, cls] = plugStateOf(o.type);
+    const tdState = el('td'); tdState.append(el('span', 'plug-state ' + cls, T(stateKey)));
+    tr.append(tdType, el('td', '', PLUG_MEASURES[o.type] ? T(PLUG_MEASURES[o.type]) : ''),
+      el('td', 'mono', o.language || ''), tdState);
+    tb.append(tr);
+  }
+  const rej = (pluginInfo && pluginInfo.rejected) || [];
+  const box = $('plugRejected');
+  box.hidden = !rej.length;
+  box.replaceChildren();
+  if (rej.length) {
+    box.append(el('b', '', T('plugRejectedTitle')));
+    for (const r of rej) box.append(el('div', 'hint', r.name + ': ' + r.reason));
+  }
+}
+function renderPlugHint() {
+  const h = $('plugHint'); if (!h) return;
+  const loaded = new Set((pluginInfo && pluginInfo.loaded) || []);
+  const missing = ((pluginInfo && pluginInfo.official) || []).some(o => !loaded.has(o.type));
+  h.hidden = !missing || !info.editable;
+  h.replaceChildren();
+  if (!h.hidden) {
+    const a = el('a', '', T('plugMore')); a.href = '#/settings/plugins';
+    h.append(a);
+  }
+}
 function renderSettings() {
   const theme = document.documentElement.dataset.theme;
   document.querySelectorAll('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === theme)));
@@ -2302,6 +2386,7 @@ function renderSettings() {
   if (info.hot_days) kv(T('sRaw'), T('days', info.hot_days));
   if (info.editable !== undefined) kv(T('sEditable'), info.editable ? T('yes') : T('no'));
   renderAccounts();
+  renderPlugins();
   renderRegistration();
   renderCluster();
 }
@@ -2683,7 +2768,7 @@ $('lang2').addEventListener('change', () => setLang($('lang2').value));
 
 // ---- routing, search, refresh -------------------------------------------------------
 const ROUTES = { '': 'dash', 'targets': 'targets', 'sites': 'sites', 'anomalies': 'anom', 'settings': 'settings' };
-const SET_TABS = ['general', 'accounts', 'cluster', 'registration', 'branding'];
+const SET_TABS = ['general', 'accounts', 'cluster', 'plugins', 'registration', 'branding'];
 let route = 'dash', setTab = 'general';
 function applyRoute() {
   const [page, sub] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
@@ -2843,7 +2928,11 @@ async function start() {
   }
   try { probeTypes = await getJSON('/api/probe-types') || []; } catch (e) { probeTypes = []; }
   const sel = $('fType'); sel.replaceChildren();
-  probeTypes.forEach(p => { const o = el('option', '', p.label); o.value = p.type; sel.append(o); });
+  probeTypes.forEach(p => {
+    const o = el('option', '', p.plugin ? p.label + ' · ' + T('plugBadge') : p.label);
+    o.value = p.type; sel.append(o);
+  });
+  loadPlugins();
   applyRoute();
   await refresh(true);
   if (info.editable) fillForm(null);

@@ -152,6 +152,8 @@ func main() {
 	var probesLoaded []string
 	if *probes {
 		probesLoaded = loadProbes(probesDir)
+	} else {
+		noteProbesDisabled(probesDir) // the UI can still list what is installed
 	}
 	store, err := NewStore(cfg.DataDir, nil)
 	if err != nil {

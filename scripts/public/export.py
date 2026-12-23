@@ -13,7 +13,7 @@ import sys
 import tarfile
 
 PRIVATE = re.compile(
-    r"(_test\.go$|(^|/)testdata/|^browser/|(^|/)test_[^/]+\.(py|rb)$|^scripts/(gocyclo|public/)"
+    r"(_test\.go$|(^|/)testdata/|^browser/|(^|/)test_[^/]+\.(py|rb)$|(^|/)test\.sh$|^scripts/(gocyclo|public/)"
     r"|^\.github/workflows/(quality|staticcheck|fuzz|plugins)\.yml$)"
 )
 
@@ -60,12 +60,12 @@ def main():
         edit(out, makefile, r"^\.PHONY: test clean$", ".PHONY: clean")
     edit(out, "plugins/traceroute/README.md", r"^make test +# cargo test --locked\n", "")
     edit(out, "plugins/traceroute/README.md", r"^The tests send to `127\.0\.0\.1`.*?(?=^## )", "", re.M | re.S)
-    for name in ("plugins/ldap/README.md", "plugins/smtp/README.md", "plugins/dns/README.md"):
+    for name in ("plugins/ldap/README.md", "plugins/smtp/README.md", "plugins/dns/README.md", "plugins/ssh/README.md"):
         path = out / name
         text = path.read_text(encoding="utf-8")
         # Drop each section that describes the tests: a heading with a test command or test file in its body.
         parts = re.split(r"(?m)^(?=## )", text)
-        kept = [p for p in parts if not re.search(r"test_probe|main_test\.go|^make test$", p, re.M)]
+        kept = [p for p in parts if not re.search(r"test_probe|main_test\.go|^make test$|^\./test\.sh$", p, re.M)]
         if len(kept) == len(parts):
             sys.exit(f"{name}: no test section found")
         path.write_text("".join(kept), encoding="utf-8")

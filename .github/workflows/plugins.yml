@@ -28,6 +28,10 @@ jobs:
         run: make -C plugins/ldap test
       - name: dns (Python)
         run: cd plugins/dns && python3 -m unittest test_probe.py
+      - name: smtp prober
+        run: cd plugins/smtp && ruby test_probe.rb
+      - name: ssh prober
+        run: cd plugins/ssh && ./test.sh
       - name: traceroute (Rust)
         run: |
           cd plugins/traceroute

@@ -74,6 +74,8 @@ def main():
     edit(out, "plugins/ldap/go.mod", r"require \(\n\tgithub\.com/go-asn1-ber/asn1-ber (v\S+)\n\tgithub\.com/go-ldap/ldap/v3 (v\S+)\n\)", "require github.com/go-ldap/ldap/v3 v3.4.15")
     edit(out, "plugins/ldap/go.mod", r"^\tgithub\.com/google/uuid ", "\tgithub.com/go-asn1-ber/asn1-ber v1.5.8 // indirect\n\tgithub.com/google/uuid ")
 
+    edit(out, ".github/dependabot.yml", r'  - package-ecosystem: npm\n    directory: "/browser"\n.*?(?=  - package-ecosystem: docker)', "", re.M | re.S)
+
 
 if __name__ == "__main__":
     main()

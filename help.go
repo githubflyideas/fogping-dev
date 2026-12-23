@@ -37,7 +37,9 @@ EXAMPLES
 
   Forgot the password? For a user=/passwd= login, nothing is stored:
   just start again with a new passwd=. Accounts made in the web UI are
-  reset by another admin under Settings → Accounts.
+  reset by another admin under Settings → Accounts, or offline: stop
+  fogping, run ./fogping reset-password USERNAME from this directory,
+  type the new password, then start fogping again.
 
   More ready-made lines:
 
@@ -74,9 +76,9 @@ PING TARGETS SHOW 100% LOSS?
 
 FLAGS
 
-  --edit          deprecated, ignored (accepted so old command lines keep
-                  working): signed-in admins can always change targets;
-                  give everyday viewers a read-only account instead
+  reset-password USERNAME
+                  set a web account's password offline (stop fogping
+                  first; run from the install directory)
   --localhost     listen on 127.0.0.1:8518 instead of all interfaces (0.0.0.0:8518)
   --days=N        days of history to keep (default 93, max 93)
   --version       print the version and exit

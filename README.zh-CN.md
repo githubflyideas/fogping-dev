@@ -35,7 +35,7 @@ fogping 回答的是"这条链路质量怎么样、从什么时候开始变差"�
 **第 1 步 — 下载并启动**（Linux x86-64，一条命令）：
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.8/fogping-v1.9.8-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.9/fogping-v1.9.9-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **第 2 步 — 打开它。** 访问 <http://localhost:8518>。里面已经有一个演示目标
@@ -58,7 +58,8 @@ mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/
 所在机器本机（`http://localhost:8518`，**设置 → 账号**）创建首个
 管理员账号——不能从网络上创建。忘记 `passwd=` 的密码？它没有存储，
 用新的重新启动即可；网页账号的密码由另一位管理员在 **设置 → 账号**
-重置。（旧的 `--edit` 参数仍被接受但会被忽略，旧命令可继续用。）
+重置；也可以停掉 fogping 后在安装目录离线重置：
+`./fogping reset-password 用户名`。
 
 或者使用 Docker（amd64 / arm64 / armv7）——同样的步骤适用；镜像名后面的
 词是 fogping 自己的，所以到了相应步骤时，在末尾加上登录信息：
@@ -129,6 +130,12 @@ JSON 文件迁移，与 pingping 共享——见[指南](docs/GUIDE.md#export-an
 [故障排查](docs/GUIDE.md#troubleshooting) ·
 [HTTP API](docs/API.md)（[OpenAPI 3.1](docs/openapi.yaml)） ·
 [从源码构建](docs/GUIDE.md#build-from-source)
+
+## 赞助商
+
+<a href="SPONSORS.md"><img src="docs/sponsor/sponsor-racks.svg" alt="Example layout of two 46U sponsor racks. Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors. Click for prices and how to rent." width="800"></a>
+
+<sub>示例排布：百度智能云、DuckDB 和 SQLite 只是示例，不是赞助商。</sub>
 
 🌐 [English / 中文 / Español / Français / Português / Deutsch / Русский / 日本語 / 한국어 / Bahasa Indonesia / Tiếng Việt / العربية / हिन्दी / বাংলা / اردو / Türkçe / ไทย](docs/LANGUAGES.md)
 

@@ -23,7 +23,7 @@
 **Шаг 1 — скачайте и запустите** (Linux x86-64, одна команда):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.8/fogping-v1.9.8-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.9/fogping-v1.9.9-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Шаг 2 — откройте.** Перейдите на <http://localhost:8518>. Демо-цель
@@ -51,9 +51,9 @@ mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/
 создать с самой машины, где работает fogping (`http://localhost:8518`,
 **Настройки → Аккаунты**) — никогда из сети. Забыли пароль `passwd=`?
 Он не хранится — запустите снова с новым. Пароль веб-аккаунта сбрасывает
-другой администратор в **Настройки → Аккаунты**. (Старый флаг `--edit`
-принимается и игнорируется, старые командные строки продолжают
-работать.)
+другой администратор в **Настройки → Аккаунты** — или офлайн, при
+остановленном fogping: `./fogping reset-password ПОЛЬЗОВАТЕЛЬ` из
+каталога установки.
 
 Или с Docker (amd64 / arm64 / armv7) — шаги те же; слова после имени
 образа принадлежат самому fogping, поэтому, дойдя до этого шага, добавьте
@@ -128,6 +128,12 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 [устранение неполадок](docs/GUIDE.md#troubleshooting) ·
 [HTTP API](docs/API.md) ([OpenAPI 3.1](docs/openapi.yaml)) ·
 [сборка из исходников](docs/GUIDE.md#build-from-source)
+
+## Спонсоры
+
+<a href="SPONSORS.md"><img src="docs/sponsor/sponsor-racks.svg" alt="Example layout of two 46U sponsor racks. Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors. Click for prices and how to rent." width="800"></a>
+
+<sub>Example layout: Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors.</sub>
 
 🌐 [English / 中文 / Español / Français / Português / Deutsch / Русский / 日本語 / 한국어 / Bahasa Indonesia / Tiếng Việt / العربية / हिन्दी / বাংলা / اردو / Türkçe / ไทย](docs/LANGUAGES.md)
 

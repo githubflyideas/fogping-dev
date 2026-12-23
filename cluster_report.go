@@ -228,20 +228,15 @@ func (c *Cluster) reportOnceContext(ctx context.Context, store *Store) (int, err
 	if resp.StatusCode != http.StatusOK {
 		return 0, fmt.Errorf("leader: %s", apiErrorText(resp.StatusCode, body))
 	}
-	var ack struct {
-		OK       bool `json:"ok"`
-		Accepted *int `json:"accepted"`
-		Dropped  int  `json:"dropped"`
-	}
-	if err := json.Unmarshal(body, &ack); err != nil || !ack.OK || ack.Accepted == nil ||
-		*ack.Accepted < 0 || ack.Dropped < 0 || *ack.Accepted+ack.Dropped != len(payload.Rounds) {
+	accepted, dropped, ok := parseReportAck(body, len(payload.Rounds))
+	if !ok {
 		// The leader counts every round it was sent, kept or dropped; an
 		// answer that does not is not its acknowledgement.
 		// Keep the rounds and send them again.
 		return 0, errors.New("the leader's answer to the report was not understood; the rounds will be sent again")
 	}
-	if ack.Dropped > 0 {
-		log.Printf("cluster: report: leader dropped %d of %d rounds (accepted %d)", ack.Dropped, len(payload.Rounds), *ack.Accepted)
+	if dropped > 0 {
+		log.Printf("cluster: report: leader dropped %d of %d rounds (accepted %d)", dropped, len(payload.Rounds), accepted)
 	}
 	if err := store.markReported(keys); err != nil {
 		// The leader has the data; re-sending is idempotent (REPLACE), so a
@@ -255,6 +250,28 @@ func (c *Cluster) reportOnceContext(ctx context.Context, store *Store) (int, err
 		store.clearReportDropped()
 	}
 	return len(payload.Rounds), nil
+}
+
+// parseReportAck validates the leader's report acknowledgement: each
+// count is bounded by the rounds sent before they are added, so no
+// pair of counts can wrap or otherwise add up to the sent total
+// without each being a real count of those rounds.
+func parseReportAck(body []byte, sent int) (accepted, dropped int, ok bool) {
+	var ack struct {
+		OK       bool `json:"ok"`
+		Accepted *int `json:"accepted"`
+		Dropped  int  `json:"dropped"`
+	}
+	if err := json.Unmarshal(body, &ack); err != nil || !ack.OK || ack.Accepted == nil {
+		return 0, 0, false
+	}
+	if *ack.Accepted < 0 || *ack.Accepted > sent || ack.Dropped < 0 || ack.Dropped > sent {
+		return 0, 0, false
+	}
+	if *ack.Accepted+ack.Dropped != sent {
+		return 0, 0, false
+	}
+	return *ack.Accepted, ack.Dropped, true
 }
 
 const reportDroppedKey = "cluster_report_dropped"

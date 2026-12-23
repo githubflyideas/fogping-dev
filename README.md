@@ -35,7 +35,7 @@ fogping answers "how good is this link, and since when", not "is it up". If you 
 **Step 1 — download and start it** (Linux x86-64, one command):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.8/fogping-v1.9.8-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.9/fogping-v1.9.9-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Step 2 — open it.** Go to <http://localhost:8518>. A demo target
@@ -63,8 +63,8 @@ account can be created from the machine fogping runs on itself
 (`http://localhost:8518`, **Settings → Accounts**) — never from the
 network. Forgot a `passwd=` password? Nothing is stored — start again
 with a new one. A web account's password is reset by another admin under
-**Settings → Accounts**. (The old `--edit` flag is accepted and ignored,
-so old command lines keep working.)
+**Settings → Accounts** — or offline, with fogping stopped:
+`./fogping reset-password USERNAME` from the install directory.
 
 Or with Docker (amd64 / arm64 / armv7) — the same steps apply; the words
 after the image name are fogping's own, so add a login at the end when you
@@ -138,6 +138,12 @@ Everything else lives in the **[full guide](docs/GUIDE.md)**:
 [troubleshooting](docs/GUIDE.md#troubleshooting) ·
 [HTTP API](docs/API.md) ([OpenAPI 3.1](docs/openapi.yaml)) ·
 [build from source](docs/GUIDE.md#build-from-source)
+
+## Sponsors
+
+<a href="SPONSORS.md"><img src="docs/sponsor/sponsor-racks.svg" alt="Example layout of two 46U sponsor racks. Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors. Click for prices and how to rent." width="800"></a>
+
+<sub>Example layout: Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors.</sub>
 
 🌐 **English** · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [العربية](README.ar.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [more languages](docs/LANGUAGES.md)
 

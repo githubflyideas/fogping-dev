@@ -23,7 +23,7 @@ func TestAliasArgs(t *testing.T) {
 		{[]string{"--gen-token=tok.txt"}, []string{"--gen-token=tok.txt"}},
 		{[]string{"user=admin", "passwd=x"}, []string{"user=admin", "passwd=x"}},
 		{[]string{"checkup"}, []string{"checkup"}},
-		{[]string{"--edit", "check"}, []string{"--edit", "check"}},
+		{[]string{"--localhost", "check"}, []string{"--localhost", "check"}},
 	}
 	for _, c := range cases {
 		if got := aliasArgs(c.in); !reflect.DeepEqual(got, c.want) {

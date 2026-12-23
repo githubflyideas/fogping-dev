@@ -28,9 +28,6 @@ func main() {
 		return
 	}
 	localOnly := flag.Bool("localhost", false, "bind 127.0.0.1 only; put Caddy/Nginx in front for auth/TLS")
-	// Deprecated and ignored: admins who sign in can always change
-	// targets now, so old command lines keep working unchanged.
-	edit := flag.Bool("edit", false, "deprecated, ignored: signed-in admins can always change targets")
 	days := flag.Int("days", defaultDays, fmt.Sprintf("days of history to keep (max %d); UI hides windows beyond this", maxDays))
 	showVer := flag.Bool("version", false, "print version")
 	zabbix := flag.Bool("zabbix", false, "serve a read-only GET /api/stats for the Zabbix template (needs FOGPING_ZABBIX_TOKEN)")
@@ -44,6 +41,9 @@ func main() {
 	join := flag.String("join", "", "follow the cluster leader at this address (join code in FOGPING_JOIN_CODE)")
 	nodeName := flag.String("node-name", "", "this follower's name in the cluster (default: the host name)")
 	leave := flag.String("leave", "", "leave the cluster and exit: keep (synced targets become local) or stop")
+	if code, handled := resetPasswordMain(os.Args); handled {
+		os.Exit(code)
+	}
 	args := aliasArgs(os.Args[1:])
 	for _, a := range args {
 		if a == "help" { // `fogping help` would otherwise be rejected as a bad auth arg
@@ -65,9 +65,6 @@ func main() {
 		os.Exit(2)
 	}
 	var err error
-	if *edit {
-		log.Printf("note: --edit is deprecated and ignored; signed-in admins can always change targets (read-only accounts cannot). Remove it from the command line when convenient")
-	}
 	if *showVer {
 		fmt.Println("fogping", version)
 		return

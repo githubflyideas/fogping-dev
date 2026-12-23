@@ -3,6 +3,22 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.9 - 2026-12-23
+
+- **Offline password reset.** `./fogping reset-password USERNAME`, run
+  from the install directory with fogping stopped, sets a web account's
+  password directly in `data/users.json` — the way back in when the only
+  admin password is lost. In a cluster it runs on the leader; a
+  follower's synced account table is refused.
+- **The `--edit` flag is removed.** Signed-in admins can always change
+  targets and read-only accounts cannot; there is no editing switch.
+  `FOGPING_EDIT` is likewise gone from the Docker entrypoint.
+- **Sponsor racks in the READMEs.** All six READMEs carry the two 46U
+  sponsor racks, linking to SPONSORS.md with the tiers and how to rent
+  a slot.
+- **Hardening.** Stricter validation of untrusted input in cluster
+  reporting, and CI/Docker tooling updates.
+
 ## 1.9.8 - 2026-12-23
 
 - **Five chart canvas backgrounds.** Settings → Page style gains a

@@ -136,7 +136,9 @@ the cluster, not to each host:
 - **The leader is the only authority.** Its `users.json` is the one table
   that is written. Account changes — add, role, password reset, delete, and
   changing your own password — are made on the leader, signed in as an
-  admin there.
+  admin there. The offline `./fogping reset-password USERNAME` likewise
+  runs on the leader (with fogping stopped there); on a follower it
+  refuses, since the synced table would be overwritten.
 - **Followers hold a read-only replica.** The same configuration pull that
   brings the targets brings the leader's whole account table, with a version
   number that rises on every account change. The follower replaces its table

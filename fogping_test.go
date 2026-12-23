@@ -230,8 +230,8 @@ func TestReclaimShrinksFile(t *testing.T) {
 }
 
 func TestSplitArgsAnyOrder(t *testing.T) {
-	f, a := splitArgs([]string{"user=admin", "passwd=x", "--edit", "--days", "300", "--localhost=true"})
-	if strings.Join(f, " ") != "--edit --days 300 --localhost=true" || strings.Join(a, " ") != "user=admin passwd=x" {
+	f, a := splitArgs([]string{"user=admin", "passwd=x", "--zabbix", "--days", "300", "--localhost=true"})
+	if strings.Join(f, " ") != "--zabbix --days 300 --localhost=true" || strings.Join(a, " ") != "user=admin passwd=x" {
 		t.Fatalf("flags=%q auth=%q", f, a)
 	}
 }

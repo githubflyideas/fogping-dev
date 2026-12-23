@@ -53,9 +53,8 @@ Everything after the image name is passed to fogping as-is (`--days=30`,
 
 A signed-in admin can always change targets; there is no separate editing
 switch to restart with. For people who only look, make them a read-only
-account under **Settings → Accounts** (see [Accounts](#accounts)). The old
-`--edit` flag (and `FOGPING_EDIT=1`) is accepted and ignored, with a note in
-the log, so old command lines and container setups keep starting. PING targets work without
+account under **Settings → Accounts** (see [Accounts](#accounts)).
+PING targets work without
 extra capabilities on Docker 20.10+; `--user` keeps the mounted directory writable by you.
 
 
@@ -73,10 +72,10 @@ extra capabilities on Docker 20.10+; `--user` keeps the mounted directory writab
 
 ```bash
 sudo mkdir -p /opt/fogping && sudo chown "$USER": /opt/fogping && cd /opt/fogping
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.8/fogping-v1.9.8-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.8/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.8-linux-amd64.tar.gz: OK
-tar --no-same-owner -xzf fogping-v1.9.8-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.9/fogping-v1.9.9-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.9/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.9-linux-amd64.tar.gz: OK
+tar --no-same-owner -xzf fogping-v1.9.9-linux-amd64.tar.gz
 ./fogping --version
 ```
 
@@ -188,10 +187,7 @@ UI. No restart, and no separate editing switch — the account's role decides:
 - with `--localhost` and no login, whoever can reach fogping through the
   proxy in front of it can change targets, so the proxy must handle access.
 
-The old `--edit` flag is deprecated: it is accepted, ignored, and noted in
-the log, so an old command line keeps working — but it no longer makes a
-deployment read-only. Read-only now comes from the account, not the start
-line.
+Read-only comes from the account, not the start line.
 
 History is kept for 93 days by default, which is also the maximum. Keep less with
 `--days` (raw samples are always kept for 2 days; the UI hides range buttons longer
@@ -255,6 +251,20 @@ network, so a fresh install cannot be claimed by whoever finds the port
 first. From then on a login is required. (Behind a reverse proxy, create the
 first admin before putting the proxy in front, or sign in once with a
 `user=`/`passwd=` start line and make the web accounts from there.)
+
+Forgot a web account's password, and no other admin can reset it? Stop
+fogping, then from the install directory run:
+
+```bash
+./fogping reset-password USERNAME
+```
+
+Type the new password twice (it is not echoed), then start fogping again
+and sign in with it. The command edits `data/users.json` directly, so
+fogping must be stopped while it runs — a running server holds the
+account table in memory. In a cluster, run it on the leader; a
+follower's synced copy is refused, because the leader's table would
+overwrite it on the next sync.
 
 In a [cluster](CLUSTER.md), web accounts are managed on the **leader** and
 sync to the followers, where the same people sign in and account changes are
@@ -532,7 +542,7 @@ so it comes back. The old daily table is dropped (hourly data covers the same sp
 | PING targets at 100% loss, log shows `cannot open an ICMP socket` | ICMP permission missing — see [Allow ICMP](#allow-icmp-ping-without-root). |
 | Saving a target says `read-only: configure a login account or restart with --localhost` | No login is configured and fogping is not bound to localhost. Set a login, create the first admin from the machine itself, or use `--localhost` behind a proxy. |
 | Saving a target says `admin account required` | You are signed in with a read-only account. Sign in as an admin to change targets. |
-| The log says `--edit is deprecated and ignored` | An old start line still carries `--edit`. It is harmless; remove it when convenient. Read-only now comes from the account's role. |
+| Forgot the only admin password | Stop fogping, run `./fogping reset-password USERNAME` from the install directory, type the new password, start fogping again. |
 | Account changes say `accounts are managed on the cluster leader` | This host is a cluster follower. Make the change on the leader; it syncs down. |
 | A red bar says `without a login, fogping answers only at localhost, an IP address or a name given with --allow-host` | You opened fogping by a host name and it has no login. Start it with the `--allow-host=` line the bar shows, or set a login. See [reverse proxy](#behind-a-reverse-proxy). |
 | Saving a target says `cross-origin request refused` | Your proxy does not forward `Host` — see [reverse proxy](#behind-a-reverse-proxy). |

@@ -23,7 +23,7 @@
 **Étape 1 — téléchargez et lancez-le** (Linux x86-64, une seule commande) :
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.8/fogping-v1.9.8-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.9/fogping-v1.9.9-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Étape 2 — ouvrez-le.** Allez sur <http://localhost:8518>. Une cible de
@@ -54,8 +54,8 @@ depuis la machine même où tourne fogping (`http://localhost:8518`,
 **Réglages → Comptes**) — jamais depuis le réseau. Mot de passe `passwd=`
 oublié ? Il n'est pas stocké — relancez avec un nouveau. Le mot de passe
 d'un compte Web est réinitialisé par un autre administrateur dans
-**Réglages → Comptes**. (L'ancienne option `--edit` est acceptée et
-ignorée, les anciennes lignes de commande continuent de fonctionner.)
+**Réglages → Comptes** — ou hors ligne, fogping arrêté :
+`./fogping reset-password UTILISATEUR` depuis le répertoire d'installation.
 
 Ou avec Docker (amd64 / arm64 / armv7) — les mêmes étapes s'appliquent ;
 les mots après le nom de l'image sont ceux de fogping, ajoutez donc une
@@ -134,6 +134,12 @@ Tout le reste se trouve dans le **[guide complet](docs/GUIDE.md)** :
 [dépannage](docs/GUIDE.md#troubleshooting) ·
 [API HTTP](docs/API.md) ([OpenAPI 3.1](docs/openapi.yaml)) ·
 [compiler depuis les sources](docs/GUIDE.md#build-from-source)
+
+## Sponsors
+
+<a href="SPONSORS.md"><img src="docs/sponsor/sponsor-racks.svg" alt="Example layout of two 46U sponsor racks. Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors. Click for prices and how to rent." width="800"></a>
+
+<sub>Example layout: Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors.</sub>
 
 🌐 [English / 中文 / Español / Français / Português / Deutsch / Русский / 日本語 / 한국어 / Bahasa Indonesia / Tiếng Việt / العربية / हिन्दी / বাংলা / اردو / Türkçe / ไทย](docs/LANGUAGES.md)
 

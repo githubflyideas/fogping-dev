@@ -23,7 +23,7 @@
 **Paso 1 — descárgala y arráncala** (Linux x86-64, un solo comando):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.8/fogping-v1.9.8-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.9/fogping-v1.9.9-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Paso 2 — ábrela.** Ve a <http://localhost:8518>. Ya hay un objetivo de
@@ -54,8 +54,8 @@ la propia máquina donde corre fogping (`http://localhost:8518`,
 **Ajustes → Cuentas**), nunca desde la red. ¿Olvidaste una contraseña de
 `passwd=`? No se guarda: arráncala de nuevo con una nueva. La contraseña
 de una cuenta web la restablece otro administrador en **Ajustes →
-Cuentas**. (La antigua opción `--edit` se acepta y se ignora, así que las
-líneas de comando viejas siguen funcionando.)
+Cuentas**, o sin conexión, con fogping detenido:
+`./fogping reset-password USUARIO` desde el directorio de instalación.
 
 O con Docker (amd64 / arm64 / armv7): se aplican los mismos pasos; las
 palabras después del nombre de la imagen son de la propia fogping, así
@@ -130,6 +130,12 @@ Todo lo demás está en la **[guía completa](docs/GUIDE.md)**:
 [solución de problemas](docs/GUIDE.md#troubleshooting) ·
 [API HTTP](docs/API.md) ([OpenAPI 3.1](docs/openapi.yaml)) ·
 [compilar desde el código fuente](docs/GUIDE.md#build-from-source)
+
+## Patrocinadores
+
+<a href="SPONSORS.md"><img src="docs/sponsor/sponsor-racks.svg" alt="Example layout of two 46U sponsor racks. Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors. Click for prices and how to rent." width="800"></a>
+
+<sub>Example layout: Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors.</sub>
 
 🌐 [English / 中文 / Español / Français / Português / Deutsch / Русский / 日本語 / 한국어 / Bahasa Indonesia / Tiếng Việt / العربية / हिन्दी / বাংলা / اردو / Türkçe / ไทย](docs/LANGUAGES.md)
 

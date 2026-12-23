@@ -31,7 +31,7 @@ RUN xx-go build -trimpath -tags "timetzdata sqlite_omit_load_extension" \
  && xx-verify --static /out/fogping
 
 # busybox:musl, about 1MB: provides sh (entrypoint script) and wget (health check)
-FROM busybox:1.37-musl
+FROM busybox:1.38-musl
 
 LABEL org.opencontainers.image.title="fogping" \
       org.opencontainers.image.description="SmokePing-like latency monitor: one binary, embedded SQLite, targets edited in the web UI" \

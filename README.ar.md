@@ -22,7 +22,7 @@
 **الخطوة 1 — نزّله وشغّله** (Linux x86-64، بأمر واحد):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.8/fogping-v1.9.8-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.9/fogping-v1.9.9-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **الخطوة 2 — افتحه.** اذهب إلى <http://localhost:8518>. يوجد هدف تجريبي
@@ -48,8 +48,8 @@ mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/
 fogping نفسه (`http://localhost:8518`، **الإعدادات ← الحسابات**) —
 أبدًا من الشبكة. نسيت كلمة مرور `passwd=`؟ لا تُحفظ — شغّله مجددًا
 بكلمة جديدة. وكلمة مرور حساب الويب يعيد تعيينها مشرف آخر في
-**الإعدادات ← الحسابات**. (الخيار القديم `--edit` يُقبل ويُتجاهل،
-فتبقى أسطر الأوامر القديمة تعمل.)
+**الإعدادات ← الحسابات** — أو دون اتصال، مع إيقاف fogping:
+`./fogping reset-password USERNAME` من مجلد التثبيت.
 
 أو باستخدام Docker (amd64 / arm64 / armv7) — تنطبق الخطوات نفسها؛
 الكلمات بعد اسم الصورة هي كلمات fogping نفسه، لذا أضف تسجيل دخول في
@@ -123,6 +123,12 @@ fogping واحد يقيس من مكان واحد. لمراقبة الخدمات 
 [استكشاف الأخطاء](docs/GUIDE.md#troubleshooting) ·
 [واجهة HTTP API](docs/API.md) ([OpenAPI 3.1](docs/openapi.yaml)) ·
 [البناء من المصدر](docs/GUIDE.md#build-from-source)
+
+## الرعاة
+
+<a href="SPONSORS.md"><img src="docs/sponsor/sponsor-racks.svg" alt="Example layout of two 46U sponsor racks. Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors. Click for prices and how to rent." width="800"></a>
+
+<sub>Example layout: Baidu AI Cloud, DuckDB and SQLite are examples, not sponsors.</sub>
 
 🌐 [English / 中文 / Español / Français / Português / Deutsch / Русский / 日本語 / 한국어 / Bahasa Indonesia / Tiếng Việt / العربية / हिन्दी / বাংলা / اردو / Türkçe / ไทย](docs/LANGUAGES.md)
 

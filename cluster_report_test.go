@@ -180,3 +180,38 @@ func TestReportOnceLogsLeaderDropped(t *testing.T) {
 		t.Fatalf("expected dropped-count log line, got %q", buf.String())
 	}
 }
+
+// An ack whose counts exceed the rounds sent is not the leader's
+// acknowledgement, however the numbers add up: the rounds stay unmarked
+// and are sent again.
+func TestReportOnceRejectsAckCountsBeyondSent(t *testing.T) {
+	for _, ack := range []string{
+		`{"ok":true,"accepted":2,"dropped":0}`,
+		`{"ok":true,"accepted":0,"dropped":2}`,
+		`{"ok":true,"accepted":9223372036854775807,"dropped":9223372036854775807}`,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(ack))
+		}))
+		store := newTestStore(t)
+		tgt, err := store.CreateTarget(tcpTarget("alpha"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.EnsureTarget(tgt); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Append(tgt.Name, Round{T: time.Now().Unix() - 10, S: 4, R: 4, MS: []float64{1, 2, 3, 4}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		c := newFollower(clusterFile{Leader: srv.URL, Token: "tok"})
+		if _, err := c.reportOnce(store); err == nil {
+			t.Fatalf("ack %s accepted", ack)
+		}
+		srv.Close()
+	}
+}

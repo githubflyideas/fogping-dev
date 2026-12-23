@@ -4,12 +4,6 @@
 # Command-line args are kept and come last, so they win over env on conflict.
 set -e
 
-# Deprecated: --edit is ignored now (signed-in admins can always change
-# targets). Kept so old container setups keep starting; fogping logs a note.
-case "${FOGPING_EDIT:-}" in
-  1|true|TRUE|yes|on) set -- --edit "$@" ;;
-esac
-
 case "${FOGPING_ZABBIX:-}" in
   1|true|TRUE|yes|on) set -- --zabbix "$@" ;;
 esac

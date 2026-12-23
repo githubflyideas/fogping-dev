@@ -227,7 +227,7 @@ func TestLoginPageLanguages(t *testing.T) {
 		t.Error("the sign-in page must read the console's fp_theme and fp_lang")
 	}
 	keys := []string{"sub", "user", "pass", "go", "wrong", "wait", "s", "m", "caps", "net"}
-	for _, lang := range []string{"en", "zh", "es", "ar", "fr", "ru", "ja"} {
+	for _, lang := range []string{"en", "zh", "es", "ar", "fr", "ru", "ja", "pt", "de", "ko", "id", "vi", "hi", "bn", "ur", "tr", "th"} {
 		m := regexp.MustCompile(`(?m)^  ` + lang + `: \{(.*(?:\n        .*)*)\},`).FindStringSubmatch(src)
 		if m == nil {
 			t.Errorf("no %s entry in the sign-in page", lang)
@@ -239,8 +239,8 @@ func TestLoginPageLanguages(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(src, `dir = lang === 'ar' ? 'rtl'`) {
-		t.Error("Arabic must set dir=rtl")
+	if !strings.Contains(src, `dir = (lang === 'ar' || lang === 'ur') ? 'rtl'`) {
+		t.Error("Arabic and Urdu must set dir=rtl")
 	}
 }
 

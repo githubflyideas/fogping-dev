@@ -9,14 +9,15 @@ import (
 	"testing"
 )
 
-// Pages gzip when accepted.
+// Pages gzip when accepted. The budget covers the seventeen console
+// dictionaries; the page is about 143 KB compressed at the time of writing.
 func TestPageGzip(t *testing.T) {
 	h := page("index.html")
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Accept-Encoding", "gzip")
 	w := httptest.NewRecorder()
 	h(w, req)
-	if w.Header().Get("Content-Encoding") != "gzip" || w.Body.Len() >= 100000 {
+	if w.Header().Get("Content-Encoding") != "gzip" || w.Body.Len() >= 160000 {
 		t.Fatalf("gzip: enc=%q len=%d", w.Header().Get("Content-Encoding"), w.Body.Len())
 	}
 }

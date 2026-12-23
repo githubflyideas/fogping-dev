@@ -7,17 +7,17 @@ import (
 	"testing"
 )
 
-// The six README/UI languages ship in population order, every UI
+// The seventeen UI languages ship in the order of LANGS, every UI
 // dictionary carries the full English key set, and each README carries
 // the logo and the switcher.
-func TestSixLanguagesComplete(t *testing.T) {
-	langs := []string{"en", "zh", "es", "ar", "fr", "ru", "ja"}
+func TestSeventeenLanguagesComplete(t *testing.T) {
+	langs := []string{"en", "zh", "es", "ar", "fr", "ru", "ja", "pt", "de", "ko", "id", "vi", "hi", "bn", "ur", "tr", "th"}
 	b, err := os.ReadFile("static/index.html")
 	if err != nil {
 		t.Fatal(err)
 	}
 	html := string(b)
-	if !strings.Contains(html, "const LANGS = ['en', 'zh', 'es', 'ar', 'fr', 'ru', 'ja'];") {
+	if !strings.Contains(html, "const LANGS = ['en', 'zh', 'es', 'ar', 'fr', 'ru', 'ja', 'pt', 'de', 'ko', 'id', 'vi', 'hi', 'bn', 'ur', 'tr', 'th'];") {
 		t.Error("LANGS order changed")
 	}
 	keys := func(lang string) map[string]bool {

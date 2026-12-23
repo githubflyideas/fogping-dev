@@ -3,6 +3,14 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## Unreleased
+
+- **The console and the sign-in page speak 17 languages.** Português,
+  Deutsch, 한국어, Bahasa Indonesia, Tiếng Việt, हिन्दी, বাংলা, اردو
+  (right-to-left), Türkçe and ไทย join English, 中文, Español, العربية,
+  Français, Русский and 日本語. The new translations have not yet been
+  reviewed by native speakers. The language menu lists all of them.
+
 ## 1.9.18 - 2026-12-24
 
 - **A stalled database now applies backpressure instead of dropping

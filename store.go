@@ -28,9 +28,12 @@ import (
 // one, so it saved no disk, and deriving it from an unaligned window truncated its
 // buckets; it is dropped on startup (see NewStore).
 const (
-	ringCap    = 1440 // in-memory flight recorder, ~24h at 1/min
-	hourlyFrom = 24 * time.Hour
-	bucketSec  = 3600
+	ringCap          = 1440 // in-memory flight recorder, ~24h at 1/min
+	hourlyFrom       = 24 * time.Hour
+	bucketSec        = 3600
+	flushBatchSize   = 500                    // wake writer immediately once this many rounds queue
+	flushInterval    = 500 * time.Millisecond // commit small bursts promptly without holding data
+	maxPendingRounds = 10000                  // hard memory cap if SQLite stays unavailable
 )
 
 type Store struct {
@@ -51,9 +54,15 @@ type Store struct {
 	total    uint64
 	start    time.Time
 
-	flushMu sync.Mutex // one Flush at a time, from taking the batch to committing it
-	wmu     sync.Mutex // guards pending
-	pending []pendingRound
+	flushMu  sync.Mutex // one Flush at a time, from taking the batch to committing it
+	wmu      sync.Mutex // guards pending
+	pending  []pendingRound
+	flushSig chan struct{} // buffered(1): non-blocking wakeup when pending reaches flushBatchSize
+	// Dropped pending rounds are never silent: counted here and logged
+	// (throttled) by noteDropped.
+	droppedPending  atomic.Int64
+	lastDropLog     atomic.Int64 // unix nano
+	lastFlushErrLog atomic.Int64 // unix nano
 }
 
 type pendingRound struct {
@@ -162,6 +171,7 @@ func NewStore(dir string, targets []TargetCfg) (*Store, error) {
 		rings:    map[string][]Round{},
 		ringFrom: map[string]int64{},
 		start:    time.Now(),
+		flushSig: make(chan struct{}, 1),
 	}
 	for _, t := range targets {
 		if err := s.EnsureTarget(t); err != nil {
@@ -331,29 +341,63 @@ func (s *Store) Append(name string, r Round) error {
 
 	s.wmu.Lock()
 	s.pending = append(s.pending, pendingRound{id: id, r: r})
+	dropped := 0
+	if len(s.pending) > maxPendingRounds {
+		// Drop the oldest buffered rounds to keep memory strictly bounded
+		// during prolonged DB stalls; counted and logged, never silent.
+		dropped = len(s.pending) - maxPendingRounds
+		s.pending = s.pending[dropped:]
+	}
 	n := len(s.pending)
 	s.wmu.Unlock()
-	// Batch when rounds arrive in bursts, but never sit on data: with a handful of
-	// targets a size-only threshold would hold writes for minutes, losing them on a
-	// crash and leaving the chart empty right after startup.
-	if n >= 16 {
-		return s.Flush()
+	if dropped > 0 {
+		s.noteDropped(dropped)
+	}
+	// Signal the background flush loop without blocking probe/caller
+	// goroutines on SQLite I/O.
+	if n >= flushBatchSize && s.flushSig != nil {
+		select {
+		case s.flushSig <- struct{}{}:
+		default:
+		}
 	}
 	return nil
 }
 
-// flushLoop commits whatever is buffered every couple of seconds.
+// noteDropped records dropped pending rounds and logs at most once a
+// minute, with the running total, so data loss is always visible.
+func (s *Store) noteDropped(n int) {
+	total := s.droppedPending.Add(int64(n))
+	now := time.Now().UnixNano()
+	last := s.lastDropLog.Load()
+	if now-last < int64(time.Minute) || !s.lastDropLog.CompareAndSwap(last, now) {
+		return
+	}
+	log.Printf("store: dropped %d buffered rounds (pending cap %d, total dropped %d); database unavailable or too slow", n, maxPendingRounds, total)
+}
+
+// flushLoop commits buffered rounds every flushInterval or immediately when
+// flushBatchSize rounds are queued.
 func (s *Store) flushLoop(stop <-chan struct{}) {
-	tick := time.NewTicker(2 * time.Second)
+	tick := time.NewTicker(flushInterval)
 	defer tick.Stop()
+	flush := func() {
+		if err := s.Flush(); err != nil {
+			now := time.Now().UnixNano()
+			last := s.lastFlushErrLog.Load()
+			if now-last >= int64(time.Minute) && s.lastFlushErrLog.CompareAndSwap(last, now) {
+				log.Printf("flush: %v", err)
+			}
+		}
+	}
 	for {
 		select {
 		case <-stop:
 			return // main calls Close, which does the final flush
+		case <-s.flushSig:
+			flush()
 		case <-tick.C:
-			if err := s.Flush(); err != nil {
-				log.Printf("flush: %v", err)
-			}
+			flush()
 		}
 	}
 }
@@ -371,14 +415,18 @@ func (s *Store) Flush() error {
 		return nil
 	}
 	requeue := func(err error) error {
-		const maxPending = 4096
 		s.wmu.Lock()
 		merged := append(batch, s.pending...)
-		if len(merged) > maxPending {
-			merged = merged[len(merged)-maxPending:]
+		dropped := 0
+		if len(merged) > maxPendingRounds {
+			dropped = len(merged) - maxPendingRounds
+			merged = merged[dropped:]
 		}
 		s.pending = merged
 		s.wmu.Unlock()
+		if dropped > 0 {
+			s.noteDropped(dropped)
+		}
 		return err
 	}
 	tx, err := s.db.Begin()

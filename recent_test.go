@@ -21,6 +21,7 @@ func TestRecentReadsTheDatabaseOnlyWhenTheRingFallsShort(t *testing.T) {
 	for i := 0; i < n; i++ {
 		s.Append("fast", Round{T: now - int64(n-i)*30, S: 1, R: 1, MS: []float64{1}})
 	}
+	s.Flush() // production flushes in the background within 500 ms
 	before := s.rawReads.Load()
 	if got := s.Recent("fast", now-600); len(got) != 20 {
 		t.Errorf("last 10 minutes: %d rounds", len(got))

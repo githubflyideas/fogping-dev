@@ -207,6 +207,9 @@ func TestReclaimShrinksFile(t *testing.T) {
 	}
 	for i := 0; i < 60000; i++ {
 		s.Append("R", Round{T: now - int64(i)*60, S: 20, R: 20, MS: ms})
+		if i%5000 == 4999 {
+			s.Flush() // pending is capped; the background flusher does this in production
+		}
 	}
 	s.Flush()
 

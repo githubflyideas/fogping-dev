@@ -3,6 +3,13 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.16 - 2026-12-23
+
+- **Stricter handling of credential headers in HTTP probes.** More
+  header spellings are recognised as credentials (masked in API
+  answers, exports and the editor), and credential headers are not
+  carried across redirects to a different host or from https to http.
+
 ## 1.9.15 - 2026-12-23
 
 - **Plugins load from next to the binary.** `probes/` is looked up first

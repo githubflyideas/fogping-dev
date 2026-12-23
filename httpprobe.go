@@ -164,10 +164,21 @@ func validHeaderName(name string) bool {
 func sensitiveHeader(name string) bool {
 	n := strings.ToLower(name)
 	switch n {
-	case "authorization", "proxy-authorization", "cookie", "x-api-key", "api-key":
+	case "authorization", "proxy-authorization", "cookie", "set-cookie":
 		return true
 	}
-	return strings.Contains(n, "token") || strings.Contains(n, "secret") || strings.Contains(n, "password")
+	// Compare with separators removed so spelling variants match alike:
+	// X-API-Key, X-ApiKey and api_key are the same credential.
+	compact := strings.NewReplacer("-", "", "_", "", ".", "").Replace(n)
+	for _, marker := range []string{
+		"token", "secret", "password", "passwd", "apikey",
+		"accesskey", "session", "credential",
+	} {
+		if strings.Contains(compact, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // validateHTTPAuth checks the headers list and the Basic-auth pair,
@@ -339,6 +350,29 @@ func httpTransport(t TargetCfg, timeout time.Duration) *http.Transport {
 	return tr
 }
 
+// stripSensitiveOnRedirect removes credential headers when a redirect changes
+// host or drops from https to http. Go's net/http strips Authorization and
+// Cookie on cross-domain redirects, but leaves custom keys like X-API-Key.
+func stripSensitiveOnRedirect(req *http.Request, via []*http.Request) {
+	if len(via) == 0 || req.URL == nil {
+		return
+	}
+	prev := via[len(via)-1].URL
+	first := via[0].URL
+	crossHost := (first != nil && !strings.EqualFold(req.URL.Host, first.Host)) ||
+		(prev != nil && !strings.EqualFold(req.URL.Host, prev.Host))
+	downgrade := (first != nil && strings.EqualFold(first.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https")) ||
+		(prev != nil && strings.EqualFold(prev.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https"))
+	if !crossHost && !downgrade {
+		return
+	}
+	for k := range req.Header {
+		if sensitiveHeader(k) {
+			req.Header.Del(k)
+		}
+	}
+}
+
 func httpRound(ctx context.Context, t TargetCfg, packets int, gap, timeout time.Duration) (Round, error) {
 	r := Round{T: time.Now().Unix(), S: packets}
 	follow := t.OptBool("follow_redirects")
@@ -348,13 +382,14 @@ func httpRound(ctx context.Context, t TargetCfg, packets int, gap, timeout time.
 	client := &http.Client{
 		Timeout:   timeout,
 		Transport: httpTransport(t, timeout),
-		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if !follow {
 				return http.ErrUseLastResponse // the redirect itself is the answer
 			}
 			if len(via) >= 5 {
 				return errors.New("stopped after 5 redirects")
 			}
+			stripSensitiveOnRedirect(req, via)
 			return nil
 		},
 	}

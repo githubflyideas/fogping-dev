@@ -380,3 +380,95 @@ func TestHTTPPhases(t *testing.T) {
 		t.Fatalf("500 phases: %+v", r3.Ph)
 	}
 }
+
+func TestHTTPStripSensitiveHeadersOnRedirect(t *testing.T) {
+	var gotAPIKey, gotCookie, gotAuth, gotCustom string
+	dest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAPIKey = r.Header.Get("X-API-Key")
+		gotCookie = r.Header.Get("Cookie")
+		gotAuth = r.Header.Get("Authorization")
+		gotCustom = r.Header.Get("X-Probe-Id")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer dest.Close()
+
+	// Cross-host redirect (different port counts as different Host in URL.Host).
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, dest.URL+"/final", http.StatusFound)
+	}))
+	defer origin.Close()
+
+	tg := httpTarget(t, origin, map[string]any{
+		"scheme":           "http",
+		"follow_redirects": true,
+		"headers":          "X-API-Key: secret-key\nCookie: sid=1\nAuthorization: Bearer tok\nX-Probe-Id: fog-1",
+	})
+	r := httpRoundOf(t, tg)
+	if r.R != r.S || r.R == 0 {
+		t.Fatalf("expected successful follow-redirect probe, got %+v", r)
+	}
+	if gotAPIKey != "" || gotCookie != "" || gotAuth != "" {
+		t.Fatalf("sensitive headers leaked across host redirect: apiKey=%q cookie=%q auth=%q", gotAPIKey, gotCookie, gotAuth)
+	}
+	if gotCustom != "fog-1" {
+		t.Fatalf("non-sensitive header should be preserved, got %q", gotCustom)
+	}
+
+	// Unit-check https -> http downgrade on the same host.
+	req, _ := http.NewRequest("GET", "http://example.com/next", nil)
+	req.Header.Set("X-API-Key", "secret")
+	req.Header.Set("API-Key", "secret2")
+	req.Header.Set("X-Keep", "ok")
+	prev, _ := http.NewRequest("GET", "https://example.com/start", nil)
+	stripSensitiveOnRedirect(req, []*http.Request{prev})
+	if req.Header.Get("X-API-Key") != "" || req.Header.Get("API-Key") != "" {
+		t.Fatalf("sensitive headers leaked on https->http downgrade: %+v", req.Header)
+	}
+	if req.Header.Get("X-Keep") != "ok" {
+		t.Fatalf("non-sensitive header dropped on downgrade: %+v", req.Header)
+	}
+
+	// Same-origin redirect keeps sensitive headers.
+	req2, _ := http.NewRequest("GET", "https://example.com/next", nil)
+	req2.Header.Set("X-API-Key", "keep-me")
+	stripSensitiveOnRedirect(req2, []*http.Request{prev})
+	if req2.Header.Get("X-API-Key") != "keep-me" {
+		t.Fatalf("same-origin redirect should preserve X-API-Key")
+	}
+}
+
+func TestSensitiveHeaderVariants(t *testing.T) {
+	for _, name := range []string{
+		"Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie",
+		"X-API-Key", "API-Key", "X-ApiKey", "Apikey", "api_key",
+		"X-Access-Key", "X-Auth-Token", "X-Custom-Secret",
+		"X-Password", "X-Passwd", "X-Session-Id", "X-Credential",
+	} {
+		if !sensitiveHeader(name) {
+			t.Errorf("sensitiveHeader(%q) = false, want true", name)
+		}
+	}
+	for _, name := range []string{"X-Probe-Id", "Accept", "User-Agent", "X-Request-Id"} {
+		if sensitiveHeader(name) {
+			t.Errorf("sensitiveHeader(%q) = true, want false", name)
+		}
+	}
+	// A -> B -> A: headers copied back from the first request are stripped
+	// again on the hop away from B.
+	req, _ := http.NewRequest("GET", "https://a.example.com/back", nil)
+	req.Header.Set("X-ApiKey", "secret")
+	first, _ := http.NewRequest("GET", "https://a.example.com/start", nil)
+	mid, _ := http.NewRequest("GET", "https://b.example.com/mid", nil)
+	stripSensitiveOnRedirect(req, []*http.Request{first, mid})
+	if req.Header.Get("X-ApiKey") != "" {
+		t.Fatalf("sensitive header restored on A->B->A redirect: %+v", req.Header)
+	}
+	// Subdomain hop strips too.
+	req2, _ := http.NewRequest("GET", "https://www.example.com/next", nil)
+	req2.Header.Set("X-Access-Key", "secret")
+	api, _ := http.NewRequest("GET", "https://api.example.com/start", nil)
+	stripSensitiveOnRedirect(req2, []*http.Request{api})
+	if req2.Header.Get("X-Access-Key") != "" {
+		t.Fatalf("sensitive header leaked to subdomain: %+v", req2.Header)
+	}
+}

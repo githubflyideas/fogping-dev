@@ -1154,7 +1154,7 @@ components:
       required: [enabled, dir, loaded, rejected, installed, official]
       properties:
         enabled: { type: boolean, description: 'External probers load from dir. On by default; false only with --no-probes or --public-only.' }
-        dir: { type: string, description: The directory plugins are loaded from. }
+        dir: { type: string, description: 'The absolute directory plugins are loaded from: probes/ next to the binary first, else in the working directory.' }
         loaded: { type: array, items: { type: string }, description: Types registered from dir at start. }
         rejected:
           type: array

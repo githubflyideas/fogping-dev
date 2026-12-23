@@ -280,7 +280,7 @@ func checkMachine(s setup) []machineCheck {
 	out = append(out, checkRegistration(s.cfg.DataDir, licenseKeys, time.Now()))
 
 	if s.probes {
-		out = append(out, checkProbes(probesDir)...)
+		out = append(out, checkProbes(resolveProbesDir())...)
 	}
 	return out
 }

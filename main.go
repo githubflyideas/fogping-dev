@@ -31,8 +31,8 @@ func main() {
 	days := flag.Int("days", defaultDays, fmt.Sprintf("days of history to keep (max %d); UI hides windows beyond this", maxDays))
 	showVer := flag.Bool("version", false, "print version")
 	zabbix := flag.Bool("zabbix", false, "serve a read-only GET /api/stats for the Zabbix template (needs FOGPING_ZABBIX_TOKEN)")
-	probes := flag.Bool("probes", true, "load external probers from ./probes (the release package ships the five official ones there; see docs/PROBE-PROTOCOL.md)")
-	noProbes := flag.Bool("no-probes", false, "do not load external probers from ./probes")
+	probes := flag.Bool("probes", true, "load external probers from the probes/ directory next to the fogping binary, else ./probes (the release package ships the five official ones next to the binary; see docs/PROBE-PROTOCOL.md)")
+	noProbes := flag.Bool("no-probes", false, "do not load external probers from probes/")
 	trusted := flag.String("trusted-proxy", "", "reverse proxies (addresses or CIDR ranges, comma-separated) whose X-Forwarded-For is believed for login limits (also FOGPING_TRUSTED_PROXY)")
 	allowHost := flag.String("allow-host", "", "host names (comma-separated) answered without a login, e.g. the name a reverse proxy serves (also FOGPING_ALLOW_HOST)")
 	public := flag.Bool("public-only", false, "probe public addresses only; refuse private, loopback, link-local (also FOGPING_PUBLIC_ONLY=1)")
@@ -157,9 +157,9 @@ func main() {
 
 	var probesLoaded []string
 	if st.probes {
-		probesLoaded = loadProbes(probesDir)
+		probesLoaded = loadProbes(resolveProbesDir())
 	} else {
-		noteProbesDisabled(probesDir) // the UI can still list what is installed
+		noteProbesDisabled(resolveProbesDir()) // the UI can still list what is installed
 	}
 	store, err := NewStore(cfg.DataDir, nil)
 	if err != nil {

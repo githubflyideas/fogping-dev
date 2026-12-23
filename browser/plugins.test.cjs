@@ -40,7 +40,7 @@ test('plugins tab discovery and loaded plugin in type list', {timeout: 180000}, 
   const browser = await chromium.launch();
   const errors = [];
   const ALL = ['dns', 'ldap', 'smtp', 'ssh', 'traceroute'];
-  let plugins = {enabled: true, dir: 'probes', loaded: ALL, installed: ALL, rejected: [], official: OFFICIAL};
+  let plugins = {enabled: true, dir: '/opt/fogping/probes', loaded: ALL, installed: ALL, rejected: [], official: OFFICIAL};
   try {
     const page = await browser.newPage({viewport: {width: 1024, height: 768}});
     await page.addInitScript(() => { localStorage.setItem('fp_lang', 'en'); });
@@ -51,6 +51,7 @@ test('plugins tab discovery and loaded plugin in type list', {timeout: 180000}, 
     await page.goto(url + '/#/settings/plugins');
     await page.waitForFunction(() => document.querySelectorAll('#plugBody tr').length === 5);
     assert.match(await page.locator('#plugStatus').textContent(), /--no-probes/);
+    assert.match(await page.locator('#plugStatus').textContent(), /Directory: \/opt\/fogping\/probes \(next to the binary first/);
     assert.match(await page.locator('#plugBody').textContent(), /DNS/);
     assert.doesNotMatch(await page.locator('#plugBody').textContent(), /Not installed|Missing runtime|Refused/);
     assert.match(await page.locator('#plugCard').textContent(), /nothing to install/);

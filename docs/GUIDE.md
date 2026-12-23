@@ -84,10 +84,10 @@ volume; it replaces the image's, under the same rules.
 
 ```bash
 sudo mkdir -p /opt/fogping && sudo chown "$USER": /opt/fogping && cd /opt/fogping
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.14/fogping-v1.9.14-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.14/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.14-linux-amd64.tar.gz: OK
-tar --no-same-owner -xzf fogping-v1.9.14-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.15/fogping-v1.9.15-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.15/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.15-linux-amd64.tar.gz: OK
+tar --no-same-owner -xzf fogping-v1.9.15-linux-amd64.tar.gz
 ./fogping --version
 ```
 
@@ -381,8 +381,11 @@ optional. Files are limited to 1 MB and 500 targets. Full spec:
 
 PING, TCP and HTTP are built in. DNS, LDAP, SMTP, SSH and traceroute are
 plugins: small programs fogping runs once per round. The release package
-ships all five in `probes/`, prebuilt, and fogping loads them by default —
-unpack, run, and the five types are in the target editor; each form comes
+ships all five in `probes/` next to the binary, prebuilt, and fogping
+loads them by default — from wherever you start it (a `probes/` in the
+working directory is only the fallback; Settings → Plugins and the log
+show the absolute directory in use). Unpack, run, and the five types are
+in the target editor; each form comes
 from the plugin's manifest. Settings → Plugins lists the five with their
 state: loaded, missing its runtime, refused (with the reason), installed
 but not enabled, or not installed.
@@ -411,7 +414,7 @@ same rules — no special channel, and no one-click install in the web
 page. Writing your own: [plugins/README.md](../plugins/README.md) and
 [PROBE-PROTOCOL.md](PROBE-PROTOCOL.md). From source,
 `plugins/install.sh all` still installs the official five into
-`./probes/`.
+`./probes/` (the working-directory fallback).
 
 ## Run as a systemd service
 

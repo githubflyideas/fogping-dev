@@ -15,7 +15,7 @@ Unpack it, run it, open the browser. No Perl, no RRDtool, no web server, no conf
 
 - **See the whole distribution, not one number.** Every minute fogping sends 20 probes to each target (by default), so a link that is fast on average but spiky shows up as wide bands even when its average looks fine.
 - **Loss and jitter are marked for you.** Loss bursts and jitter changes are drawn on the chart and listed under Anomalies.
-- **ICMP, TCP and HTTP built in;** DNS, LDAP, SMTP, SSH and traceroute as [plugins](plugins/README.md) that ship in the package in `probes/`, prebuilt and loaded by default — Settings → Plugins shows what is loaded, missing its runtime, or refused and why.
+- **ICMP, TCP and HTTP built in;** DNS, LDAP, SMTP, SSH and traceroute as [plugins](plugins/README.md) that ship in the package in `probes/` next to the binary, prebuilt and loaded by default (wherever you start fogping from; a `probes/` in the working directory is the fallback) — Settings → Plugins shows what is loaded, missing its runtime, or refused and why.
 - **One package to unpack, one file of data.** History stays in an embedded SQLite file for up to 93 days — ranges from 5 minutes to 90 days, plus a search window for any past week. Nothing else to install or back up.
 - **Compare sites on one page.** Run fogping in several places as a [cluster](docs/CLUSTER.md) and see the same target from each of them side by side.
 
@@ -35,7 +35,7 @@ fogping answers "how good is this link, and since when", not "is it up". If you 
 **Step 1 — download and start it** (Linux x86-64, one command):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.14/fogping-v1.9.14-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.15/fogping-v1.9.15-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Step 2 — open it.** Go to <http://localhost:8518>. A demo target

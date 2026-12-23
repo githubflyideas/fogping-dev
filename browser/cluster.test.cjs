@@ -79,6 +79,14 @@ test('follower and leader show and drive the cluster', {timeout: 180000}, async 
     await f.locator('#stopRows tr', {hasText: 'edge-paris'}).getByRole('button', {name: 'Resume'}).click();
     await f.locator('#stopRows tr', {hasText: 'edge-paris'}).waitFor({state: 'detached'});
 
+    // Sites entry says the mode; version sits under the logo.
+    await f.goto(follower + '/#/sites');
+    await f.waitForFunction(() => document.getElementById('sitesNavLabel').textContent.includes('cluster'));
+    assert.match(await f.locator('#sitesNavLabel').textContent(), /Sites \(cluster\)/);
+    const verBox = await f.locator('#ver').boundingBox();
+    const logoBox = await f.locator('#wordmark').boundingBox();
+    assert.ok(verBox.y >= logoBox.y + logoBox.height - 1, 'version under the logo');
+
     await f.goto(follower + '/#/settings/cluster');
     await f.locator('#clInfo dd', {hasText: 'follower'}).waitFor();
     assert.match(await f.locator('#clInfo').textContent(), new RegExp(leader.replace(/[.:/]/g, '\\$&')));
@@ -191,7 +199,7 @@ test('registration turns the extras on and off', {timeout: 180000}, async () => 
     await p.getByRole('button', {name: 'Replace the key…'}).click();
     assert.ok(await p.locator('#regKey').isVisible());
 
-    await p.getByRole('link', {name: 'Cluster'}).click();
+    await p.getByRole('link', {name: 'Cluster', exact: true}).click();
     await p.locator('#clInfo').waitFor();
     assert.match(await p.locator('#clInfo').textContent(), /2 \/ 10/, 'the cluster card follows at once');
 

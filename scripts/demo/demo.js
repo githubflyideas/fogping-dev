@@ -252,7 +252,7 @@
     ] },
   ];
   // The package ships all five in probes/ and loads them by default.
-  const PLUGINS = { enabled: true, dir: 'probes',
+  const PLUGINS = { enabled: true, dir: '/opt/fogping/probes',
     loaded: ['dns', 'ldap', 'smtp', 'ssh', 'traceroute'],
     installed: ['dns', 'ldap', 'smtp', 'ssh', 'traceroute'], rejected: [],
     official: [

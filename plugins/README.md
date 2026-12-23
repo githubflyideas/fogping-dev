@@ -25,7 +25,8 @@ load from a directory that others can write to; see section 8 of
 
 ## Use them
 
-The release package already carries all five in `probes/`, prebuilt, and
+The release package already carries all five in `probes/` next to the
+binary, prebuilt, and
 fogping loads them by default:
 
 ```sh

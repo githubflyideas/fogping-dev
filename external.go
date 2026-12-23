@@ -29,7 +29,7 @@ import (
 )
 
 const (
-	probesDir       = "probes"
+	probesDirName   = "probes"
 	manifestFile    = "manifest.json"
 	probeExecutable = "probe"
 
@@ -125,7 +125,46 @@ var pluginState = struct {
 	loaded   []string
 	rejected []pluginRejection
 	note     string
-}{dir: probesDir}
+}{}
+
+// resolveProbesDir finds the probes directory: first next to the fogping
+// binary (where the release package ships the official five, so unpacking
+// and running from anywhere works), then in the working directory (the
+// Docker image links ./probes in /data, and a probes/ of your own there
+// replaces the image's). The result is absolute, so the log and
+// Settings -> Plugins can say exactly which directory is in use. When
+// neither exists the binary's directory is reported: that is where the
+// package puts it, and where the "does not exist" note should point.
+func resolveProbesDir() string {
+	exeDir := ""
+	if exe, err := os.Executable(); err == nil {
+		if real, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = real
+		}
+		exeDir = filepath.Dir(exe)
+	}
+	cwd, _ := os.Getwd()
+	return resolveProbesDirIn(exeDir, cwd)
+}
+
+func resolveProbesDirIn(exeDir, cwd string) string {
+	for _, base := range []string{exeDir, cwd} {
+		if base == "" {
+			continue
+		}
+		dir := filepath.Join(base, probesDirName)
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+			return dir
+		}
+	}
+	if exeDir != "" {
+		return filepath.Join(exeDir, probesDirName)
+	}
+	if cwd != "" {
+		return filepath.Join(cwd, probesDirName)
+	}
+	return probesDirName
+}
 
 func recordPluginState(enabled bool, dir string, loaded []string, rejected []pluginRejection, note string) {
 	pluginState.Lock()
@@ -158,6 +197,9 @@ func currentPluginStatus() pluginStatus {
 		Official: append([]officialPlugin{}, officialPlugins...),
 	}
 	pluginState.RUnlock()
+	if st.Dir == "" {
+		st.Dir = resolveProbesDir()
+	}
 	st.Installed = installedPlugins(st.Dir)
 	return st
 }
@@ -231,7 +273,9 @@ func loadProbes(dir string) []string {
 	sort.Strings(loaded)
 	recordPluginState(true, dir, loaded, rejected, "")
 	if len(loaded) > 0 {
-		log.Printf("probes: loaded %s", strings.Join(loaded, ", "))
+		log.Printf("probes: loaded %s from %s", strings.Join(loaded, ", "), dir)
+	} else if len(rejected) == 0 {
+		log.Printf("probes: %s holds no plugins; no external probers loaded", dir)
 	}
 	return loaded
 }

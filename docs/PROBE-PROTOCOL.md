@@ -197,7 +197,9 @@ more is not. Lost probes are not listed in `ms`.
 
 ## 8. Running a prober that is its own program
 
-fogping loads external probers from `probes/` by default: the release
+fogping loads external probers from `probes/` next to the binary by
+default (a `probes/` in the working directory is the fallback; the log
+and `GET /api/plugins` report the absolute directory in use): the release
 package ships the five official probers there, prebuilt. `--no-probes`
 turns loading off, and `--public-only` turns it off too (an explicit
 `--probes` with `--public-only` is refused). Either way,
@@ -208,8 +210,8 @@ copied in after start shows as installed and loads at the next start. The
 official five and third-party probers follow exactly the same rules;
 there is no special channel.
 
-**Layout.** Each prober is a directory under `./probes/` (next to where fogping
-is started, like `./data`):
+**Layout.** Each prober is a directory under `probes/` — next to the
+fogping binary first, else in the working directory:
 
 ```
 probes/

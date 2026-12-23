@@ -3,6 +3,17 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.15 - 2026-12-23
+
+- **Plugins load from next to the binary.** `probes/` is looked up first
+  beside the fogping binary (where the package ships the official five),
+  then in the working directory, so starting fogping from anywhere —
+  systemd, another directory — still loads them by default. The log and
+  Settings → Plugins show the absolute directory in use.
+- **The Sites entry says the mode:** Sites (standalone) or
+  Sites (cluster), so a follower is recognisable at a glance.
+- **The version sits under the logo** in the top bar.
+
 ## 1.9.14 - 2026-12-23
 
 - **More time ranges and a search window.** The dashboard ranges now run

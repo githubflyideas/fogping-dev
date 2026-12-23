@@ -209,3 +209,28 @@ echo '{"protocol":"fogping-probe/1","sent":1,"received":1,"ms":[1]}'
 		t.Fatalf("background child %s of the prober is still running", pid)
 	}
 }
+
+func TestResolveProbesDirPrefersBinaryDir(t *testing.T) {
+	exe := t.TempDir()
+	cwd := t.TempDir()
+	if err := os.Mkdir(filepath.Join(cwd, "probes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Only the working directory has one: use it (the Docker /data case).
+	if got := resolveProbesDirIn(exe, cwd); got != filepath.Join(cwd, "probes") {
+		t.Errorf("cwd only: got %s", got)
+	}
+	if err := os.Mkdir(filepath.Join(exe, "probes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Both have one: the binary's own directory wins, wherever fogping
+	// was started from.
+	if got := resolveProbesDirIn(exe, cwd); got != filepath.Join(exe, "probes") {
+		t.Errorf("both: got %s", got)
+	}
+	// Neither: report the binary's directory, where the package puts it.
+	empty := t.TempDir()
+	if got := resolveProbesDirIn(empty, t.TempDir()); got != filepath.Join(empty, "probes") {
+		t.Errorf("neither: got %s", got)
+	}
+}

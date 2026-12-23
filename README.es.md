@@ -3,7 +3,7 @@
 🌐 [English](README.md) · [简体中文](README.zh-CN.md) · **Español** · [العربية](README.ar.md) · [Français](README.fr.md) · [Русский](README.ru.md)
 
 > ### Una herramienta de latencia de red al estilo de SmokePing.
-> **Un solo binario, SQLite integrado, interfaz web: solo descárgala y ejecútala.**
+> **Un solo paquete, SQLite integrado, interfaz web: descárgalo, descomprímelo y ejecútalo.**
 >
 > *🚫 Sin Perl. Sin RRDtool. Sin servidor web. Sin archivos de configuración.*
 
@@ -23,7 +23,7 @@
 **Paso 1 — descárgala y arráncala** (Linux x86-64, un solo comando):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.11/fogping-v1.9.11-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Paso 2 — ábrela.** Ve a <http://localhost:8518>. Ya hay un objetivo de
@@ -67,6 +67,8 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 ```
 
 > El primer comando construye la imagen a partir del código actual. La imagen de Docker Hub ya no se actualiza (se queda en fogping 1.5.1); no la uses.
+
+**Complementos y confianza, sin rodeos:** por defecto fogping ejecuta el código de `probes/`: los cinco complementos oficiales del paquete y cualquier otro que pongas ahí, con las mismas reglas. Un complemento se ejecuta con los privilegios de fogping. fogping rechaza un directorio o archivo de `probes/` que el grupo u otros puedan escribir, o que sea de otra cuenta. Inicia con `--no-probes` para usar solo los tipos integrados. Los complementos DNS, SMTP y SSH son scripts y necesitan python3, ruby y bash en la máquina; sin uno, Ajustes → Complementos lo marca «sin runtime» y su tipo no se ofrece. En la imagen Docker solo funcionan los compilados LDAP y traceroute, por la misma razón.
 
 ## Monitorización multipunto
 
@@ -150,4 +152,4 @@ enlace local, NAT de grado operador, rangos de documentación y la
 dirección de metadatos de la nube (169.254.169.254), comprobándolo en la
 dirección a la que realmente se conecta, de modo que un nombre que se
 resuelve a una dirección privada, el DNS rebinding y las redirecciones
-HTTP también quedan atrapados. No puede combinarse con `--probes`.
+HTTP también quedan atrapados. En este modo los complementos se desactivan; un `--probes` explícito se rechaza.

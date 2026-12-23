@@ -1,15 +1,18 @@
 package main
 
 // External probers: a program in any language that speaks fogping-probe/1
-// (docs/PROBE-PROTOCOL.md). Off unless fogping runs with --probes. Then each
+// (docs/PROBE-PROTOCOL.md). On by default: the release package ships the five
+// official probers in ./probes, and --no-probes turns loading off. Each
 // directory under ./probes that holds a manifest.json and an executable file named
 // `probe` registers one more probe type, through the same registry the built-in
-// ones use. A broken plugin is skipped with a log line; it never stops fogping.
+// ones use — the official five and third-party probers follow exactly the same
+// rules. A broken plugin is skipped with a log line; it never stops fogping.
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -48,6 +51,19 @@ var extSlots = make(chan struct{}, maxConcurrent)
 type pluginRejection struct {
 	Name   string `json:"name"`
 	Reason string `json:"reason"`
+	// Runtime names the interpreter a script prober needs but this machine
+	// does not have (for example "ruby"), so the UI can say "missing
+	// runtime" instead of a plain refusal. Empty for other refusals.
+	Runtime string `json:"runtime,omitempty"`
+}
+
+// missingRuntime is the refusal for a script whose interpreter is absent:
+// the plugin is not registered, so its type is not offered, and the status
+// API carries the interpreter's name.
+type missingRuntime struct{ runtime string }
+
+func (e *missingRuntime) Error() string {
+	return fmt.Sprintf("missing runtime: %s is not installed on this machine", e.runtime)
 }
 
 // officialPlugin is one of the probers that ship with fogping (plugins/),
@@ -97,9 +113,10 @@ func recordPluginState(enabled bool, dir string, loaded []string, rejected []plu
 	pluginState.note = note
 }
 
-// noteProbesDisabled records that fogping started without --probes. Nothing
-// is loaded, but the status API still lists what sits in dir, so the UI can
-// say "installed, restart with --probes" instead of showing nothing.
+// noteProbesDisabled records that fogping started with --no-probes (or with
+// --public-only, which turns probers off). Nothing is loaded, but the status
+// API still lists what sits in dir, so the UI can say "installed, not
+// enabled" instead of showing nothing.
 func noteProbesDisabled(dir string) {
 	recordPluginState(false, dir, nil, nil, "")
 }
@@ -156,7 +173,7 @@ func loadProbes(dir string) []string {
 	if err != nil {
 		var note string
 		if os.IsNotExist(err) {
-			log.Printf("probes: --probes is on but %s/ does not exist; no external probers loaded", dir)
+			log.Printf("probes: %s/ does not exist; no external probers loaded (the release package ships it; --no-probes turns probers off)", dir)
 			note = fmt.Sprintf("%s/ does not exist; no plugins loaded", dir)
 		} else {
 			log.Printf("probes: cannot read %s: %v", dir, err)
@@ -174,7 +191,12 @@ func loadProbes(dir string) []string {
 		name, err := loadProbe(filepath.Join(dir, e.Name()))
 		if err != nil {
 			log.Printf("probes: skipping %s: %v", e.Name(), err)
-			rejected = append(rejected, pluginRejection{Name: e.Name(), Reason: err.Error()})
+			rej := pluginRejection{Name: e.Name(), Reason: err.Error()}
+			var mr *missingRuntime
+			if errors.As(err, &mr) {
+				rej.Runtime = mr.runtime
+			}
+			rejected = append(rejected, rej)
 			continue
 		}
 		loaded = append(loaded, name)
@@ -278,7 +300,74 @@ func inspectProbe(dir string) (*Manifest, string, error) {
 	if why := untrusted(efi); why != "" {
 		return nil, "", fmt.Errorf("%q is %s", probeExecutable, why)
 	}
-	return m, exe, nil
+	return m, exe, checkRuntime(exe)
+}
+
+// probePATH is the PATH a prober runs with (runExternal). An interpreter is
+// looked for exactly where the run would find it, no wider.
+const probePATH = "/usr/local/bin:/usr/bin:/bin"
+
+// checkRuntime refuses a script prober whose interpreter this machine does
+// not have, at load time: the type is then not offered at all, instead of
+// every round failing to start. A compiled prober (no #! line) needs
+// nothing. The check is the same for the official five and third parties.
+func checkRuntime(exe string) error {
+	interp, ok := shebangInterpreter(exe)
+	if !ok {
+		return nil // a compiled binary, or nothing to name
+	}
+	if strings.Contains(interp, "/") {
+		if executableFile(interp) {
+			return nil
+		}
+		return &missingRuntime{runtime: filepath.Base(interp)}
+	}
+	for _, dir := range strings.Split(probePATH, ":") {
+		if executableFile(filepath.Join(dir, interp)) {
+			return nil
+		}
+	}
+	return &missingRuntime{runtime: interp}
+}
+
+func executableFile(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && !fi.IsDir() && fi.Mode().Perm()&0o111 != 0
+}
+
+// shebangInterpreter reads a script's #! line and names its interpreter:
+// "/usr/bin/python3" as written, or the program after env in
+// "#!/usr/bin/env python3" (env's own flags and VAR=value are skipped).
+// ok is false when there is no interpreter to check.
+func shebangInterpreter(exe string) (string, bool) {
+	f, err := os.Open(exe)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	head := make([]byte, 256)
+	n, _ := f.Read(head)
+	line := string(head[:n])
+	if !strings.HasPrefix(line, "#!") {
+		return "", false
+	}
+	if i := strings.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i]
+	}
+	fields := strings.Fields(strings.TrimSpace(line[2:]))
+	if len(fields) == 0 {
+		return "", false // the kernel will refuse it at run time
+	}
+	if filepath.Base(fields[0]) != "env" {
+		return fields[0], true
+	}
+	for _, a := range fields[1:] {
+		if strings.HasPrefix(a, "-") || strings.Contains(a, "=") {
+			continue
+		}
+		return a, true
+	}
+	return "", false
 }
 
 type probeRequest struct {
@@ -332,7 +421,7 @@ func runExternal(ctx context.Context, exe string, t TargetCfg, packets int, gap,
 	defer os.RemoveAll(workdir)
 	cmd := exec.CommandContext(cctx, self, probeExecArg, strconv.Itoa(cpu), exe)
 	cmd.Dir = workdir
-	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin"}
+	cmd.Env = []string{"PATH=" + probePATH}
 	cmd.Stdin = bytes.NewReader(req)
 	out := &capped{max: maxResultBytes}
 	errOut := &capped{max: maxStderrLog}

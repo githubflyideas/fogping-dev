@@ -11,6 +11,7 @@ on:
       - Dockerfile
       - .dockerignore
       - docker/**
+      - plugins/**
       - go.mod
       - go.sum
       - .github/workflows/docker.yml
@@ -89,6 +90,15 @@ jobs:
             -X POST http://127.0.0.1:8518/api/login \
             -d '{"User":"admin","Pass":"pw"}' > /dev/null
           curl -fsS -b /tmp/fp.cookies http://127.0.0.1:8518/api/version | grep -q '"editable":true'
+          # The image carries the five probers: the compiled ldap and
+          # traceroute load; the script ones are refused as missing their
+          # runtime (busybox has no python3, ruby or bash).
+          plugins=$(curl -fsS -b /tmp/fp.cookies http://127.0.0.1:8518/api/plugins)
+          echo "$plugins"
+          echo "$plugins" | grep -q '"loaded":\["ldap","traceroute"\]'
+          echo "$plugins" | grep -q '"runtime":"python3"'
+          echo "$plugins" | grep -q '"runtime":"ruby"'
+          echo "$plugins" | grep -q '"runtime":"bash"'
           docker logs fp
 
       - if: env.PUSH == 'true'

@@ -235,8 +235,26 @@
       { key: 'record', label: 'Record type', kind: 'choice', choices: ['A', 'AAAA', 'MX', 'NS', 'TXT', 'CNAME', 'SOA'], default: 'A' },
       { key: 'require_answer', label: 'Require an answer', kind: 'bool', default: true },
     ] },
+    { type: 'ldap', label: 'LDAP', uses_port: true, plugin: true, icon: 'directory', default_port: 389, options: [
+      { key: 'security', label: 'Security', kind: 'choice', choices: ['none', 'starttls', 'ldaps'], default: 'none' },
+      { key: 'stage', label: 'Measure until', kind: 'choice', choices: ['connect', 'bind', 'rootdse'], default: 'rootdse' },
+    ] },
+    { type: 'smtp', label: 'SMTP', uses_port: true, plugin: true, icon: 'mail', default_port: 25, options: [
+      { key: 'security', label: 'Security', kind: 'choice', choices: ['none', 'starttls', 'tls'], default: 'none' },
+      { key: 'stage', label: 'Measure until', kind: 'choice', choices: ['banner', 'ehlo'], default: 'ehlo' },
+    ] },
+    { type: 'ssh', label: 'SSH', uses_port: true, plugin: true, icon: 'terminal', default_port: 22, options: [
+      { key: 'expect_banner', label: 'Banner starts with', kind: 'string', default: 'SSH-2.0-', placeholder: 'SSH-2.0-' },
+    ] },
+    { type: 'traceroute', label: 'TRACE', uses_port: false, plugin: true, icon: 'route', default_port: 0, options: [
+      { key: 'hop', label: 'Hop', kind: 'int', default: 0, min: 0, max: 64, placeholder: '0' },
+      { key: 'udp_port', label: 'UDP port', kind: 'int', default: 33434, min: 1, max: 65535, placeholder: '33434' },
+    ] },
   ];
-  const PLUGINS = { enabled: true, dir: 'probes', loaded: ['dns'], installed: ['dns'], rejected: [],
+  // The package ships all five in probes/ and loads them by default.
+  const PLUGINS = { enabled: true, dir: 'probes',
+    loaded: ['dns', 'ldap', 'smtp', 'ssh', 'traceroute'],
+    installed: ['dns', 'ldap', 'smtp', 'ssh', 'traceroute'], rejected: [],
     official: [
       { type: 'dns', label: 'DNS', icon: 'globe', language: 'Python 3', default_port: 53 },
       { type: 'ldap', label: 'LDAP', icon: 'directory', language: 'Go', default_port: 389 },

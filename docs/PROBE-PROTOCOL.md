@@ -194,12 +194,16 @@ more is not. Lost probes are not listed in `ms`.
 
 ## 8. Running a prober that is its own program
 
-fogping runs external probers only when started with `--probes`; without it
-nothing under `probes/` is loaded. Either way, `GET /api/plugins` (session)
-reports the state — on or off, what loaded, what was refused and why, and
-which plugin directories are installed — so the UI can show an
-installed-but-off prober instead of nothing. A plugin copied in after start
-shows as installed and loads at the next start.
+fogping loads external probers from `probes/` by default: the release
+package ships the five official probers there, prebuilt. `--no-probes`
+turns loading off, and `--public-only` turns it off too (an explicit
+`--probes` with `--public-only` is refused). Either way,
+`GET /api/plugins` (session) reports the state — on or off, what loaded,
+what was refused and why, and which plugin directories are installed — so
+the UI can show an installed-but-off prober instead of nothing. A plugin
+copied in after start shows as installed and loads at the next start. The
+official five and third-party probers follow exactly the same rules;
+there is no special channel.
 
 **Layout.** Each prober is a directory under `./probes/` (next to where fogping
 is started, like `./data`):
@@ -215,7 +219,12 @@ A directory that breaks any rule is skipped with a log line and never stops
 fogping: no `manifest.json`, an invalid manifest, a directory name different
 from `type`, a `type` already taken (a built-in cannot be replaced), `probe`
 missing, not a regular file, without the execute bit, or writable by group or
-others.
+others. A script prober whose interpreter (its `#!` line) is not installed on
+the machine is refused the same way at load time, with the interpreter named
+(`"runtime"` in the `GET /api/plugins` refusal): its type is not offered,
+instead of every round failing to start. The official DNS, SMTP and SSH
+probers are scripts and need python3, ruby and bash; LDAP and traceroute are
+compiled and need nothing.
 
 **Trust.** A prober is a program that runs with the same privileges as fogping, on
 every round. fogping limits what it can cost (the deadline, the output cap, at most

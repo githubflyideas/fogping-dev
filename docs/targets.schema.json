@@ -29,7 +29,7 @@
         "type": {
           "type": "string",
           "pattern": "^\\s*[A-Za-z][A-Za-z0-9_-]{0,31}\\s*$",
-          "description": "ping | tcp | http (icmp accepted as a synonym for ping; case-insensitive), or the type of an external prober loaded with --probes (docs/PROBE-PROTOCOL.md), such as dns, ssh, smtp or ldap. A type the importing host does not know is refused when imported."
+          "description": "ping | tcp | http (icmp accepted as a synonym for ping; case-insensitive), or the type of an external prober loaded from probes/ (on by default; docs/PROBE-PROTOCOL.md), such as dns, ssh, smtp or ldap. A type the importing host does not know is refused when imported."
         },
         "host": {
           "type": "string",

@@ -9,7 +9,9 @@ import (
 // helpText is written so that someone who never opens the README can copy a line
 // and have fogping running correctly. Keep every command runnable as printed.
 const helpText = `fogping {{VERSION}} — SmokePing-style latency and packet-loss graphs.
-One binary with a built-in database and web UI. No config file.
+One package: the fogping binary, a built-in database and web UI, and the
+five official probe plugins in ./probes (DNS, LDAP, SMTP, SSH, traceroute),
+loaded by default. No config file.
 
 Start it, then open http://<this-server-ip>:8518 in a browser.
 Data is kept in ./data under the directory you start it from:
@@ -56,7 +58,8 @@ EXAMPLES
   Listen on 127.0.0.1 only, when Nginx/Caddy in front of it handles access:
     ./fogping --localhost
 
-  Upgrade: stop it, replace the fogping file, start it again. ./data is kept.
+  Upgrade: stop it, unpack the new package over this directory (the fogping
+  file and ./probes), start it again. ./data is kept.
 
 PING TARGETS SHOW 100% LOSS?
 
@@ -82,7 +85,11 @@ FLAGS
   --localhost     listen on 127.0.0.1:8518 instead of all interfaces (0.0.0.0:8518)
   --days=N        days of history to keep (default 93, max 93)
   --version       print the version and exit
-  --probes        load external probers from ./probes (docs/PROBE-PROTOCOL.md); off by default
+  --probes        load external probers from ./probes (docs/PROBE-PROTOCOL.md);
+                  on by default — the package ships the five official probers
+                  there, and anything else in ./probes loads under the same
+                  rules. A prober runs with fogping's privileges.
+  --no-probes     do not load external probers (built-in PING/TCP/HTTP only)
   --public-only   probe public addresses only; refuse private, loopback and
                   link-local ones (also FOGPING_PUBLIC_ONLY=1)
   --trusted-proxy=LIST  reverse proxies (addresses or CIDRs, comma-separated) whose

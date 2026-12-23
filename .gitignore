@@ -6,3 +6,5 @@
 *.db-shm
 dist-demo/
 coverage.out
+/dist/
+/dist-probes/

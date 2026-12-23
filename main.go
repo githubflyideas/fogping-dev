@@ -31,7 +31,8 @@ func main() {
 	days := flag.Int("days", defaultDays, fmt.Sprintf("days of history to keep (max %d); UI hides windows beyond this", maxDays))
 	showVer := flag.Bool("version", false, "print version")
 	zabbix := flag.Bool("zabbix", false, "serve a read-only GET /api/stats for the Zabbix template (needs FOGPING_ZABBIX_TOKEN)")
-	probes := flag.Bool("probes", false, "load external probers from ./probes (see docs/PROBE-PROTOCOL.md)")
+	probes := flag.Bool("probes", true, "load external probers from ./probes (the release package ships the five official ones there; see docs/PROBE-PROTOCOL.md)")
+	noProbes := flag.Bool("no-probes", false, "do not load external probers from ./probes")
 	trusted := flag.String("trusted-proxy", "", "reverse proxies (addresses or CIDR ranges, comma-separated) whose X-Forwarded-For is believed for login limits (also FOGPING_TRUSTED_PROXY)")
 	allowHost := flag.String("allow-host", "", "host names (comma-separated) answered without a login, e.g. the name a reverse proxy serves (also FOGPING_ALLOW_HOST)")
 	public := flag.Bool("public-only", false, "probe public addresses only; refuse private, loopback, link-local (also FOGPING_PUBLIC_ONLY=1)")
@@ -86,7 +87,12 @@ func main() {
 		return
 	}
 
-	st, problems := prepare(startFlags{days: *days, localOnly: *localOnly, zabbix: *zabbix, probe: *probes, publicOnly: *public},
+	// Probers are on by default; --no-probes (or --probes=false) turns them
+	// off. Whether the user said so matters for --public-only: an explicit
+	// --probes with it is refused, the default simply gives way (prepare).
+	probesSaid := flagSaid("probes", "no-probes")
+	st, problems := prepare(startFlags{days: *days, localOnly: *localOnly, zabbix: *zabbix,
+		probe: *probes && !*noProbes, probeDefaulted: !probesSaid, publicOnly: *public},
 		append(authArgs, flag.Args()...), os.Getenv)
 	publicOnly.Store(st.publicOnly)
 	tp := *trusted
@@ -150,7 +156,7 @@ func main() {
 	}
 
 	var probesLoaded []string
-	if *probes {
+	if st.probes {
 		probesLoaded = loadProbes(probesDir)
 	} else {
 		noteProbesDisabled(probesDir) // the UI can still list what is installed
@@ -217,6 +223,20 @@ func main() {
 		log.Printf("close: %v", err)
 	}
 	log.Printf("fogping shut down")
+}
+
+// flagSaid reports whether any of the named flags was given on the
+// command line, as opposed to left at its default.
+func flagSaid(names ...string) bool {
+	said := false
+	flag.Visit(func(f *flag.Flag) {
+		for _, n := range names {
+			if f.Name == n {
+				said = true
+			}
+		}
+	})
+	return said
 }
 
 // wireClusterAccounts connects the account table to the cluster role:

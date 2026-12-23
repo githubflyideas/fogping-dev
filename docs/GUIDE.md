@@ -58,6 +58,15 @@ account under **Settings → Accounts** (see [Accounts](#accounts)).
 PING targets work without
 extra capabilities on Docker 20.10+; `--user` keeps the mounted directory writable by you.
 
+The image carries the five official probe plugins and loads them by
+default, like the release package — with one difference: only the
+compiled LDAP and traceroute plugins work in the image. DNS, SMTP and
+SSH are scripts and the image has no python3, ruby or bash, so
+Settings → Plugins marks them "missing runtime" and their types are not
+offered. `--no-probes` (after the image name) turns plugins off. To use
+your own plugins, put a `probes/` directory of your own in the data
+volume; it replaces the image's, under the same rules.
+
 
 ## Requirements
 
@@ -67,20 +76,24 @@ extra capabilities on Docker 20.10+; `--user` keeps the mounted directory writab
   TCP targets need no special permission.
 - TCP port 8518 reachable from your browser — or `--localhost` plus a reverse proxy.
   The port is fixed at 8518.
-- Nothing else: no database server, no runtime, no web server.
+- Nothing else for the built-in types: no database server, no web server.
+  The bundled DNS, SMTP and SSH plugins are scripts and need python3,
+  ruby and bash; without them those three types are simply not offered.
 
 ## Install
 
 ```bash
 sudo mkdir -p /opt/fogping && sudo chown "$USER": /opt/fogping && cd /opt/fogping
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.11/fogping-v1.9.11-linux-amd64.tar.gz
-wget https://github.com/githubflyideas/fogping/releases/download/v1.9.11/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.11-linux-amd64.tar.gz: OK
-tar --no-same-owner -xzf fogping-v1.9.11-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz
+wget https://github.com/githubflyideas/fogping/releases/download/v1.9.12/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS     # expect: fogping-v1.9.12-linux-amd64.tar.gz: OK
+tar --no-same-owner -xzf fogping-v1.9.12-linux-amd64.tar.gz
 ./fogping --version
 ```
 
-The tarball contains only `fogping` and `LICENSE`. Everything fogping writes goes
+The tarball is one package: `fogping`, `LICENSE`, and `probes/` with the five
+official probe plugins prebuilt, loaded by default (`--no-probes` turns them
+off; see [Probe plugins](#probe-plugins)). Everything fogping writes goes
 into one directory it creates where you start it: `data/` — so the start
 directory must be writable by the user fogping runs as.
 (The systemd section below hands it to a dedicated user.)
@@ -362,21 +375,36 @@ optional. Files are limited to 1 MB and 500 targets. Full spec:
 ## Probe plugins
 
 PING, TCP and HTTP are built in. DNS, LDAP, SMTP, SSH and traceroute are
-plugins: small programs fogping runs once per round. Settings → Plugins
-lists the five official ones with their state — loaded, installed but not
-enabled, refused (with the reason) or not installed — and the install
-commands:
+plugins: small programs fogping runs once per round. The release package
+ships all five in `probes/`, prebuilt, and fogping loads them by default —
+unpack, run, and the five types are in the target editor; each form comes
+from the plugin's manifest. Settings → Plugins lists the five with their
+state: loaded, missing its runtime, refused (with the reason), installed
+but not enabled, or not installed.
+
+The DNS, SMTP and SSH plugins are scripts and need python3, ruby and bash
+on the machine. When one is missing, that plugin is marked "missing
+runtime" and its type is not offered; LDAP and traceroute are compiled
+and need nothing. In the Docker image only the compiled two work — the
+image has no python3, ruby or bash, so the script three show as missing
+their runtime there.
+
+A plugin runs with fogping's own privileges, and by default fogping
+executes the code in `probes/`. It refuses a `probes/` directory, plugin
+directory or `probe` file that group or others can write to, or that
+another account owns. Put only plugins you trust there. To run with the
+built-in types only:
 
 ```sh
-plugins/install.sh all        # or one: plugins/install.sh dns
-./fogping --probes            # plugins load only with this flag
+./fogping --no-probes
 ```
 
-Then pick the new type in the target editor; its form comes from the
-plugin's manifest. A plugin runs with fogping's own privileges, so install
-only plugins you trust; there is no one-click install in the web page.
-Writing your own: [plugins/README.md](../plugins/README.md) and
-[PROBE-PROTOCOL.md](PROBE-PROTOCOL.md).
+Your own plugin goes in the same `probes/` directory under exactly the
+same rules — no special channel, and no one-click install in the web
+page. Writing your own: [plugins/README.md](../plugins/README.md) and
+[PROBE-PROTOCOL.md](PROBE-PROTOCOL.md). From source,
+`plugins/install.sh all` still installs the official five into
+`./probes/`.
 
 ## Run as a systemd service
 

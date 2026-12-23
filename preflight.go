@@ -35,21 +35,26 @@ import (
 
 // setup is everything the command line and the environment decided.
 type setup struct {
-	cfg          *Config
-	users        map[string]string
-	userStore    *UserStore
-	localOnly    bool
-	probes       bool
-	publicOnly   bool // probes may only reach public addresses
-	cliPasswd    bool // a password was given on the command line (visible in ps)
-	tokenIgnored bool // a Zabbix token is set but --zabbix was not given
+	cfg             *Config
+	users           map[string]string
+	userStore       *UserStore
+	localOnly       bool
+	probes          bool
+	probesOffPublic bool // probers gave way to --public-only (they were only on by default)
+	publicOnly      bool // probes may only reach public addresses
+	cliPasswd       bool // a password was given on the command line (visible in ps)
+	tokenIgnored    bool // a Zabbix token is set but --zabbix was not given
 }
 
 // startFlags are the parsed flags prepare works from.
 type startFlags struct {
 	days                     int
 	localOnly, zabbix, probe bool
-	publicOnly               bool
+	// probeDefaulted: probers are on only because that is the default, the
+	// user did not ask for them. --public-only then turns them off quietly
+	// instead of refusing to start; an explicit --probes is refused.
+	probeDefaulted bool
+	publicOnly     bool
 }
 
 // prepare turns flags, key=value arguments and the environment into a setup. It
@@ -84,7 +89,12 @@ func prepare(f startFlags, args []string, getenv func(string) string) (setup, []
 	s.cfg.LocalOnly = f.localOnly
 	s.publicOnly = f.publicOnly || getenv("FOGPING_PUBLIC_ONLY") == "1"
 	if s.publicOnly && s.probes {
-		problems = append(problems, errors.New("--public-only cannot be combined with --probes: an external prober can reach any address"))
+		if f.probeDefaulted {
+			s.probes = false
+			s.probesOffPublic = true
+		} else {
+			problems = append(problems, errors.New("--public-only cannot be combined with --probes: an external prober can reach any address (drop --probes, or add --no-probes)"))
+		}
 	}
 	us, err := openUserStore(filepath.Join(s.cfg.DataDir, "users.json"))
 	if err != nil {
@@ -140,8 +150,10 @@ func securitySummary(s setup, probesLoaded []string) []string {
 		line(true, "account", "running as root: a flaw anywhere is a flaw with full control of this machine; use an ordinary account")
 	}
 	switch {
+	case s.probesOffPublic:
+		line(false, "probes", "off (--public-only: external probers are not loaded)")
 	case !s.probes:
-		line(false, "probes", "off (external probers are not loaded)")
+		line(false, "probes", "off (--no-probes: external probers are not loaded)")
 	case len(probesLoaded) == 0:
 		line(false, "probes", "on, none loaded")
 	default:
@@ -340,7 +352,7 @@ func databaseVersion(dir string) (int, error) {
 	return v, nil
 }
 
-// checkProbes reports on each plugin directory exactly as --probes would treat it.
+// checkProbes reports on each plugin directory exactly as the loader would treat it.
 // A plugin that would be skipped is reported but does not stop fogping, so it is a
 // warning, not a failure.
 func checkProbes(dir string) []machineCheck {

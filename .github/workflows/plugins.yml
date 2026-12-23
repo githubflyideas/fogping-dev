@@ -9,9 +9,9 @@ name: plugins
 on:
   push:
     branches: [main]
-    paths: ['plugins/**', 'docs/conformance/**', 'external*.go', 'manifest.go', 'result.go', 'options.go', 'plugins_test.go']
+    paths: ['plugins/**', 'docs/conformance/**', 'external*.go', 'manifest.go', 'result.go', 'options.go', 'plugins_test.go', 'scripts/build-probes.sh', '.goreleaser.yaml']
   pull_request:
-    paths: ['plugins/**', 'docs/conformance/**', 'external*.go', 'manifest.go', 'result.go', 'options.go', 'plugins_test.go']
+    paths: ['plugins/**', 'docs/conformance/**', 'external*.go', 'manifest.go', 'result.go', 'options.go', 'plugins_test.go', 'scripts/build-probes.sh', '.goreleaser.yaml']
   workflow_dispatch:
 
 permissions:
@@ -35,3 +35,15 @@ jobs:
           cargo clippy --locked -- -D warnings
       - name: all five through fogping
         run: go test -count=1 -v -run 'TestPlugin|Conformance|External' ./...
+      # The release package tree: ldap and traceroute compiled static at the
+      # baseline CPU, the three scripts copied. Same script goreleaser runs.
+      - name: build the package probes tree
+        run: |
+          sudo apt-get update && sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          scripts/build-probes.sh /tmp/dist-probes
+          for p in dns ldap smtp ssh traceroute; do
+            test -x "/tmp/dist-probes/probes/$p/probe"
+            test -f "/tmp/dist-probes/probes/$p/manifest.json"
+          done
+          file /tmp/dist-probes/probes/ldap/probe /tmp/dist-probes/probes/traceroute/probe

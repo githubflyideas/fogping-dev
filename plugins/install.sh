@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Install official probers into the directory fogping reads with --probes.
+# Install official probers into the directory fogping loads by default.
+# (The release package already ships them in probes/, prebuilt; this is
+# for building from source.)
 #
 #   ./install.sh [-d DIR] NAME...     install the named probers (default DIR: ./probes)
 #   ./install.sh [-d DIR] all         install every prober in this directory

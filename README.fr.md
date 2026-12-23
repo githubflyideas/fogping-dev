@@ -3,7 +3,7 @@
 🌐 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [العربية](README.ar.md) · **Français** · [Русский](README.ru.md)
 
 > ### Un outil de latence réseau dans l'esprit de SmokePing.
-> **Un seul binaire, SQLite intégré, interface Web — téléchargez et lancez.**
+> **Un seul paquet, SQLite intégré, interface Web — téléchargez, décompressez et lancez.**
 >
 > *🚫 Pas de Perl. Pas de RRDtool. Pas de serveur Web. Pas de fichiers de configuration.*
 
@@ -23,7 +23,7 @@
 **Étape 1 — téléchargez et lancez-le** (Linux x86-64, une seule commande) :
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.11/fogping-v1.9.11-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Étape 2 — ouvrez-le.** Allez sur <http://localhost:8518>. Une cible de
@@ -67,6 +67,8 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 ```
 
 > La première commande construit l’image à partir du code actuel. L’image de Docker Hub n’est plus mise à jour (elle reste à fogping 1.5.1) ; ne l’utilisez pas.
+
+**Extensions et confiance, sans détour :** par défaut, fogping exécute le code de `probes/` — les cinq extensions officielles du paquet et tout ce que vous y mettez, avec les mêmes règles. Une extension tourne avec les privilèges de fogping. fogping refuse un dossier ou un fichier de `probes/` que le groupe ou d'autres peuvent écrire, ou qui appartient à un autre compte. Démarrez avec `--no-probes` pour les seuls types intégrés. Les extensions DNS, SMTP et SSH sont des scripts et demandent python3, ruby et bash sur la machine ; sans l'un d'eux, Réglages → Extensions la marque « runtime manquant » et son type n'est pas proposé. Dans l'image Docker, seules les extensions compilées LDAP et traceroute fonctionnent, pour la même raison.
 
 ## Surveillance multipoint
 
@@ -154,4 +156,4 @@ privées, de liaison locale, le NAT de niveau opérateur, les plages de
 documentation et l'adresse de métadonnées cloud (169.254.169.254) sont
 refusés, vérifiés sur l'adresse réellement connectée, de sorte qu'un nom
 qui se résout en adresse privée, le DNS rebinding et les redirections
-HTTP sont aussi interceptés. Il ne peut pas être combiné avec `--probes`.
+HTTP sont aussi interceptés. Dans ce mode les extensions sont désactivées ; un `--probes` explicite est refusé.

@@ -161,3 +161,45 @@ func TestPluginDefaultPort(t *testing.T) {
 	}
 	t.Fatal("word not in probeTypes")
 }
+
+// A script prober whose interpreter is absent is refused at load time with
+// the runtime named, and its type is not offered. A script whose
+// interpreter exists, and a compiled prober, load as before.
+func TestMissingRuntimeRefusedAtLoad(t *testing.T) {
+	savePluginState(t)
+	root := t.TempDir()
+	plugin(t, root, "noruby", "", `echo hi`, 0o755)
+	// Point the script at an interpreter no machine has.
+	probe := filepath.Join(root, "noruby", "probe")
+	if err := os.WriteFile(probe, []byte("#!/usr/bin/env fogping-no-such-runtime\necho hi\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	plugin(t, root, "withsh", "", `echo '{"protocol":"fogping-probe/1","error":"x"}'`, 0o755)
+	if got := loadProbes(root); len(got) != 1 || got[0] != "withsh" {
+		t.Fatalf("loaded %v, want only withsh", got)
+	}
+	if _, ok := proberFor("noruby"); ok {
+		t.Fatal("noruby type offered despite missing runtime")
+	}
+	st := currentPluginStatus()
+	if len(st.Rejected) != 1 || st.Rejected[0].Name != "noruby" ||
+		st.Rejected[0].Runtime != "fogping-no-such-runtime" ||
+		!strings.Contains(st.Rejected[0].Reason, "missing runtime") {
+		t.Fatalf("rejected: %+v", st.Rejected)
+	}
+	// An absolute interpreter path that does not exist is named by its base.
+	if err := os.WriteFile(probe, []byte("#!/opt/nope/ruby\necho hi\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := inspectProbe(filepath.Join(root, "noruby")); err == nil ||
+		!strings.Contains(err.Error(), "missing runtime: ruby") {
+		t.Fatalf("absolute interpreter: %v", err)
+	}
+	// No #! line: a compiled prober needs no runtime.
+	if err := os.WriteFile(probe, []byte("\x7fELF-not-really"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := inspectProbe(filepath.Join(root, "noruby")); err != nil {
+		t.Fatalf("compiled prober refused: %v", err)
+	}
+}

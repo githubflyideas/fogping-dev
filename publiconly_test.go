@@ -124,3 +124,25 @@ func containsStr(s, sub string) bool {
 	}
 	return false
 }
+
+// Probers are on by default, so --public-only alone must still start: the
+// default gives way. Only an explicit --probes is refused (above).
+func TestPublicOnlyTurnsDefaultProbersOff(t *testing.T) {
+	st, problems := prepare(startFlags{days: 30, probe: true, probeDefaulted: true, publicOnly: true},
+		nil, func(string) string { return "" })
+	if len(problems) != 0 {
+		t.Fatalf("--public-only with default probers refused: %v", problems)
+	}
+	if st.probes || !st.probesOffPublic {
+		t.Fatalf("probes=%v offPublic=%v, want off for public-only", st.probes, st.probesOffPublic)
+	}
+	found := false
+	for _, l := range securitySummary(st, nil) {
+		if containsStr(l, "probes") && containsStr(l, "--public-only") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("security summary does not say probers are off for --public-only")
+	}
+}

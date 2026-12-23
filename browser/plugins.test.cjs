@@ -1,6 +1,7 @@
-// Browser test for the Plugins settings tab: the official five are
-// discoverable with no plugin installed, and a loaded plugin shows in
-// the type list with its badge and default port.
+// Browser test for the Plugins settings tab: the five official plugins
+// ship in the package and load by default; a missing runtime and the
+// --no-probes state are shown as such; a loaded plugin shows in the type
+// list with its badge and default port.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -38,7 +39,8 @@ test('plugins tab discovery and loaded plugin in type list', {timeout: 180000}, 
   const {child, url} = await startServer();
   const browser = await chromium.launch();
   const errors = [];
-  let plugins = {enabled: false, dir: 'probes', loaded: [], installed: [], rejected: [], official: OFFICIAL};
+  const ALL = ['dns', 'ldap', 'smtp', 'ssh', 'traceroute'];
+  let plugins = {enabled: true, dir: 'probes', loaded: ALL, installed: ALL, rejected: [], official: OFFICIAL};
   try {
     const page = await browser.newPage({viewport: {width: 1024, height: 768}});
     await page.addInitScript(() => { localStorage.setItem('fp_lang', 'en'); });
@@ -48,12 +50,24 @@ test('plugins tab discovery and loaded plugin in type list', {timeout: 180000}, 
     });
     await page.goto(url + '/#/settings/plugins');
     await page.waitForFunction(() => document.querySelectorAll('#plugBody tr').length === 5);
-    assert.match(await page.locator('#plugStatus').textContent(), /--probes/);
+    assert.match(await page.locator('#plugStatus').textContent(), /--no-probes/);
     assert.match(await page.locator('#plugBody').textContent(), /DNS/);
-    assert.match(await page.locator('#plugBody').textContent(), /Not installed/);
-    assert.match(await page.locator('#plugCard').textContent(), /plugins\/install\.sh all/);
+    assert.doesNotMatch(await page.locator('#plugBody').textContent(), /Not installed|Missing runtime|Refused/);
+    assert.match(await page.locator('#plugCard').textContent(), /nothing to install/);
 
-    // Targets page points at the tab while official plugins are missing.
+    // All five loaded: no hint on the targets page.
+    await page.goto(url + '/#/targets');
+    await page.waitForFunction(() => document.getElementById('plugHint').hidden);
+
+    // Missing runtime: marked with the interpreter named, and the
+    // targets page points at the tab.
+    plugins = {enabled: true, dir: 'probes', loaded: ['ldap', 'traceroute'], installed: ALL,
+      rejected: [{name: 'smtp', reason: 'missing runtime: ruby is not installed on this machine', runtime: 'ruby'}],
+      official: OFFICIAL};
+    await page.reload(); // plugin state is read at page load
+    await page.goto(url + '/#/settings/plugins');
+    await page.waitForFunction(() => document.querySelector('#plugBody').textContent.includes('Missing runtime'));
+    assert.match(await page.locator('#plugBody').textContent(), /Missing runtime \(ruby\)/);
     await page.goto(url + '/#/targets');
     await page.waitForFunction(() => !document.getElementById('plugHint').hidden);
     assert.match(await page.locator('#plugHint').textContent(), /DNS/);
@@ -82,6 +96,12 @@ test('plugins tab discovery and loaded plugin in type list', {timeout: 180000}, 
     await page.goto(url + '/#/settings/plugins');
     await page.waitForFunction(() => document.querySelector('#plugBody').textContent.includes('Loaded'));
     assert.match(await page.locator('#plugRejected').textContent(), /smtp/);
+
+    // --no-probes: installed but not enabled, and the status line says so.
+    plugins = {enabled: false, dir: 'probes', loaded: [], installed: ALL, rejected: [], official: OFFICIAL};
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('#plugBody').textContent.includes('Installed, not enabled'));
+    assert.match(await page.locator('#plugStatus').textContent(), /Plugins are off/);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

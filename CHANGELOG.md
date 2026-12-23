@@ -3,6 +3,31 @@
 All notable changes to fogping are documented here. Releases before this
 file was added are described on the GitHub Releases page.
 
+## 1.9.12 - 2026-12-23
+
+- **The five probe plugins ship in the package, on by default.** The
+  release tarball is one package: the fogping binary, LICENSE, and
+  `probes/` with DNS, LDAP, SMTP, SSH and traceroute prebuilt (LDAP and
+  traceroute compiled static at the baseline CPU, like fogping itself).
+  Unpack and run, and the five types are in the target editor.
+  `--no-probes` turns plugins off; `--public-only` turns them off too,
+  and an explicit `--probes` with `--public-only` is refused. Plainly:
+  by default fogping executes the code in `probes/` with its own
+  privileges, and it refuses a `probes/` directory or file that group
+  or others can write to, or that another account owns. Third-party
+  plugins in the same directory follow exactly the same rules.
+- **Missing runtimes are said out loud.** The DNS, SMTP and SSH plugins
+  are scripts and need python3, ruby and bash. When one is absent, the
+  plugin is refused at load time, Settings → Plugins marks it "missing
+  runtime" with the interpreter named (`"runtime"` in
+  `GET /api/plugins`), and its type is not offered — instead of every
+  round failing to start.
+- **Docker image carries the plugins too.** Only the compiled LDAP and
+  traceroute plugins work in the image; it has no python3, ruby or
+  bash, so the script three show as missing their runtime there.
+- The demo shows all five plugins loaded, and the READMEs, guide and
+  plugin docs describe the one-package install.
+
 ## 1.9.11 - 2026-12-23
 
 - **Plugins are visible in the UI.** Settings gains a Plugins tab: the

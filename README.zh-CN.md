@@ -2,8 +2,8 @@
 
 <p align="center">🌐 <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="README.es.md">Español</a> · <a href="README.ar.md">العربية</a> · <a href="README.fr.md">Français</a> · <a href="README.ru.md">Русский</a></p>
 
-<p align="center"><strong>一个二进制文件，画出 SmokePing 式的延迟和丢包图。</strong><br>
-下载 4.5 MB，运行，打开浏览器即可。不用 Perl，不用 RRDtool，不用 Web 服务器，不用配置文件。</p>
+<p align="center"><strong>一个包解压即跑，画出 SmokePing 式的延迟和丢包图。</strong><br>
+解压，运行，打开浏览器即可。不用 Perl，不用 RRDtool，不用 Web 服务器，不用配置文件。</p>
 
 <p align="center"><a href="https://githubflyideas.github.io/fogping/"><strong>▶ 在线演示</strong></a> · <a href="#快速开始">快速开始</a> · <a href="docs/GUIDE.md">指南</a> · <a href="docs/CLUSTER.md">集群</a></p>
 
@@ -15,14 +15,14 @@
 
 - **看整个分布，而不只是一个平均值。** fogping 默认每分钟向每个目标发 20 个探测包，平均值正常但抖动大的链路会显示成很宽的带。
 - **丢包和抖动自动标出。** 丢包突发和抖动变化会画在图上，并列在“异常”页里。
-- **自带 ICMP、TCP、HTTP；** DNS、LDAP、SMTP、SSH、traceroute 以[插件](plugins/README.md)提供——设置 → 插件里能看到装没装、加载没加载、被拒原因和安装命令。
-- **一个文件运行，一个文件存数据。** 历史保存在内嵌的 SQLite 文件里，最长 93 天，不用另装或另备份别的东西。
+- **内置 ICMP、TCP、HTTP；** DNS、LDAP、SMTP、SSH、traceroute 是[插件](plugins/README.md)，随包在 `probes/` 里预编译好、默认加载——设置 → 插件里能看到加载状态、缺运行时或被拒原因。
+- **一个包解压即跑，一个文件存数据。** 历史保存在内嵌的 SQLite 文件里，最长 93 天，不用另装或另备份别的东西。
 - **一页对比多个地点。** 在几个地方运行 fogping 组成[集群](docs/CLUSTER.md)，同一个目标从各地测到的结果并排显示。
 
 | | fogping | SmokePing | Uptime Kuma | gping |
 |---|---|---|---|---|
 | 延迟分布随时间变化（"烟雾图"） | ✅ | ✅ | 单条线 | 只有实时 |
-| 安装 | 一个二进制 | Perl、RRDtool、Web 服务器 | Node.js 或 Docker | 一个二进制 |
+| 安装 | 一个包，解压即跑 | Perl、RRDtool、Web 服务器 | Node.js 或 Docker | 一个二进制 |
 | Web 界面 | 内置 | CGI | 内置 | 终端 |
 | 历史 | 93 天，SQLite | RRD 文件 | 数据库 | 无 |
 | 多个测量点 | 内置集群 | 主/从 | — | — |
@@ -35,7 +35,7 @@ fogping 回答的是"这条链路质量怎么样、从什么时候开始变差"�
 **第 1 步 — 下载并启动**（Linux x86-64，一条命令）：
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.11/fogping-v1.9.11-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **第 2 步 — 打开它。** 访问 <http://localhost:8518>。里面已经有一个演示目标
@@ -70,6 +70,13 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 ```
 
 > 第一条命令用当前源码构建镜像。Docker Hub 上的镜像已停止更新（停留在 fogping 1.5.1），请不要使用。
+
+**插件与信任，说清楚：** fogping 默认就会执行 `probes/` 里的代码——包内
+官方五插件，以及你放进去的任何插件，规则相同。插件以 fogping 的权限
+运行。fogping 拒绝加载组或其他人可写的 `probes/` 目录或文件，也拒绝
+他人拥有的。只用内置类型就加 `--no-probes`。DNS、SMTP、SSH 插件是脚本，
+需要本机有 python3、ruby、bash；缺哪个，设置 → 插件就标“缺运行时”，
+该类型不提供。Docker 镜像里因此只有编译好的 LDAP、traceroute 插件能用。
 
 ## 多个地点
 
@@ -147,4 +154,4 @@ JSON 文件迁移，与 pingping 共享——见[指南](docs/GUIDE.md#export-an
 `--public-only`（或 `FOGPING_PUBLIC_ONLY=1`）使 fogping 仅探测公共互联网
 地址。回环、私有、链路本地、运营商级 NAT、文档范围以及云元数据地址
 （169.254.169.254）都会被拒绝，并按实际连接的地址检查，因此解析到私有
-地址的名称、DNS 重绑定和 HTTP 重定向也会被拦截。它不能与 `--probes` 组合使用。
+地址的名称、DNS 重绑定和 HTTP 重定向也会被拦截。此模式下插件关闭；显式加 `--probes` 会被拒绝。

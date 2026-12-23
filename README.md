@@ -2,8 +2,8 @@
 
 <p align="center">🌐 <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.es.md">Español</a> · <a href="README.ar.md">العربية</a> · <a href="README.fr.md">Français</a> · <a href="README.ru.md">Русский</a></p>
 
-<p align="center"><strong>SmokePing-style latency and packet-loss graphs from a single binary.</strong><br>
-A 4.5 MB download: run it and open the browser. No Perl, no RRDtool, no web server, no config files.</p>
+<p align="center"><strong>SmokePing-style latency and packet-loss graphs from one package.</strong><br>
+Unpack it, run it, open the browser. No Perl, no RRDtool, no web server, no config files.</p>
 
 <p align="center"><a href="https://githubflyideas.github.io/fogping/"><strong>▶ Live demo</strong></a> · <a href="#quick-start">Quick start</a> · <a href="docs/GUIDE.md">Guide</a> · <a href="docs/CLUSTER.md">Clusters</a></p>
 
@@ -15,14 +15,14 @@ A 4.5 MB download: run it and open the browser. No Perl, no RRDtool, no web serv
 
 - **See the whole distribution, not one number.** Every minute fogping sends 20 probes to each target (by default), so a link that is fast on average but spiky shows up as wide bands even when its average looks fine.
 - **Loss and jitter are marked for you.** Loss bursts and jitter changes are drawn on the chart and listed under Anomalies.
-- **ICMP, TCP and HTTP out of the box;** DNS, LDAP, SMTP, SSH and traceroute as [plugins](plugins/README.md) — Settings → Plugins shows what is installed, loaded or refused, and how to install them.
-- **One file to run, one file of data.** History stays in an embedded SQLite file for up to 93 days. Nothing else to install or back up.
+- **ICMP, TCP and HTTP built in;** DNS, LDAP, SMTP, SSH and traceroute as [plugins](plugins/README.md) that ship in the package in `probes/`, prebuilt and loaded by default — Settings → Plugins shows what is loaded, missing its runtime, or refused and why.
+- **One package to unpack, one file of data.** History stays in an embedded SQLite file for up to 93 days. Nothing else to install or back up.
 - **Compare sites on one page.** Run fogping in several places as a [cluster](docs/CLUSTER.md) and see the same target from each of them side by side.
 
 | | fogping | SmokePing | Uptime Kuma | gping |
 |---|---|---|---|---|
 | Latency spread over time ("smoke") | ✅ | ✅ | one line | live only |
-| Install | one binary | Perl, RRDtool, web server | Node.js or Docker | one binary |
+| Install | one package, unpack and run | Perl, RRDtool, web server | Node.js or Docker | one binary |
 | Web UI | built in | CGI | built in | terminal |
 | History | 93 days, SQLite | RRD files | database | none |
 | Several vantage points | built-in cluster | master/slave | — | — |
@@ -35,7 +35,7 @@ fogping answers "how good is this link, and since when", not "is it up". If you 
 **Step 1 — download and start it** (Linux x86-64, one command):
 
 ```bash
-mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.11/fogping-v1.9.11-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
+mkdir -p ~/fogping && cd ~/fogping && curl -L https://github.com/githubflyideas/fogping/releases/download/v1.9.12/fogping-v1.9.12-linux-amd64.tar.gz | tar --no-same-owner -xz && ./fogping
 ```
 
 **Step 2 — open it.** Go to <http://localhost:8518>. A demo target
@@ -76,6 +76,17 @@ docker run -d --name fogping --restart unless-stopped -p 8518:8518 -v fogping_da
 ```
 
 > The first command builds the image from the current source. The image on Docker Hub is no longer updated (it stays at fogping 1.5.1); do not use it.
+
+**Plugins and trust, plainly:** by default fogping executes the code in
+`probes/` — the five official plugins in the package, and anything else
+you put there, under the same rules. A plugin runs with fogping's own
+privileges. fogping refuses a `probes/` directory or file that group or
+others can write to, or that another account owns. Start with
+`--no-probes` for the built-in types only. The DNS, SMTP and SSH plugins
+are scripts and need python3, ruby and bash on the machine; without one,
+Settings → Plugins marks it "missing runtime" and its type is not
+offered. In the Docker image only the compiled LDAP and traceroute
+plugins work, for the same reason.
 
 ## Several locations
 
@@ -156,4 +167,4 @@ License: Apache 2.0
 addresses only. Loopback, private, link-local, carrier-grade NAT, documentation
 ranges and the cloud metadata address (169.254.169.254) are refused, checked on the
 address actually connected to, so a name that resolves to a private address, DNS
-rebinding and HTTP redirects are caught too. It cannot be combined with `--probes`.
+rebinding and HTTP redirects are caught too. Plugins are turned off in this mode; an explicit `--probes` with it is refused.

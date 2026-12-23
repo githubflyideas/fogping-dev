@@ -25,23 +25,32 @@ load from a directory that others can write to; see section 8 of
 
 ## Use them
 
+The release package already carries all five in `probes/`, prebuilt, and
+fogping loads them by default:
+
 ```sh
-plugins/install.sh ldap dns smtp ssh traceroute     # or: plugins/install.sh all
-./fogping --probes --localhost               # probes are off unless you say so
+./fogping --localhost     # the five types are in the target editor
+./fogping --no-probes     # built-in types only
 ```
 
-`install.sh` copies each prober into `./probes/<name>/`. Open the editor, pick the
-new type in the type menu, and fill in its own options. The form is built from the
-prober's manifest, so there is nothing to configure in fogping itself. Each
-manifest also declares an icon, its label in the UI's languages and a
-`default_port` (dns 53, ldap 389, smtp 25, ssh 22; traceroute takes no port),
-so a new target starts with the right port already filled in. The UI shows
-the plugin state — installed, loaded, or refused with the reason — from
-`GET /api/plugins`, including before `--probes` is switched on.
+Open the editor, pick the new type in the type menu, and fill in its own
+options. The form is built from the prober's manifest, so there is nothing
+to configure in fogping itself. Each manifest also declares an icon, its
+label in the UI's languages and a `default_port` (dns 53, ldap 389, smtp
+25, ssh 22; traceroute takes no port), so a new target starts with the
+right port already filled in. The UI shows the plugin state — loaded,
+missing its runtime, installed but not enabled, or refused with the
+reason — from `GET /api/plugins`.
 
-Needs: Go for `ldap`, Python 3 for `dns`, Ruby for `smtp`, Bash 5 and GNU
-coreutils for `ssh`, Rust (cargo) for `traceroute` (Linux). Only the compiled ones
-are built at install time.
+At run time the script probers need Python 3 (`dns`), Ruby (`smtp`) and
+Bash 5 with GNU coreutils (`ssh`) on the machine; when one is missing,
+fogping marks that plugin "missing runtime" and does not offer its type.
+`ldap` and `traceroute` are compiled and need nothing. In the Docker
+image only those two work, for the same reason.
+
+From source, `plugins/install.sh all` (or one name) still copies the
+probers into `./probes/<name>/`, building the compiled ones; that needs
+Go for `ldap` and Rust (cargo) for `traceroute` (Linux).
 
 ## What a prober is
 
@@ -114,8 +123,9 @@ prober that works and one you can leave running.
 3. Write `probe`. Start from the prober closest to what you need, and keep its
    structure: read request, validate, measure, answer.
 4. Run it by hand: `echo '{...}' | ./probe`. Each README here shows how.
-5. Test it against a fake server, as every prober here does. Then install it and
-   run fogping with `--probes`.
+5. Test it against a fake server, as every prober here does. Then put it in
+   `probes/` and restart fogping; it loads by default, under the same rules
+   as the official five.
 6. Check your manifest and answers against the shared vectors in
    [docs/conformance/](../docs/conformance), in the language of your choice.
 

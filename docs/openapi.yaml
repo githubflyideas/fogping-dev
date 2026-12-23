@@ -1153,7 +1153,7 @@ components:
       type: object
       required: [enabled, dir, loaded, rejected, installed, official]
       properties:
-        enabled: { type: boolean, description: fogping was started with --probes. }
+        enabled: { type: boolean, description: 'External probers load from dir. On by default; false only with --no-probes or --public-only.' }
         dir: { type: string, description: The directory plugins are loaded from. }
         loaded: { type: array, items: { type: string }, description: Types registered from dir at start. }
         rejected:
@@ -1165,6 +1165,7 @@ components:
             properties:
               name: { type: string }
               reason: { type: string }
+              runtime: { type: string, description: 'Present when a script prober was refused because this interpreter (python3, ruby, bash, ...) is not installed; its type is not offered.' }
         installed:
           type: array
           items: { type: string }

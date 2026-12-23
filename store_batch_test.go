@@ -134,6 +134,61 @@ func TestFailedFlushKeepsEveryRound(t *testing.T) {
 	}
 }
 
+// A waiter on a full buffer must stay waiting while a flush fails and its
+// batch goes back whole; only a committed flush frees space for it, and its
+// round is then stored, not lost.
+func TestFailedFlushKeepsWaiterWaitingUntilCommit(t *testing.T) {
+	target := TargetCfg{Name: "retry-target", Host: "127.0.0.1", Type: "icmp"}
+	s, err := NewStore(t.TempDir(), []TargetCfg{target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now().Unix()
+	fill(t, s, target.Name, now)
+	done := waiting(t, s, target.Name, now+maxPendingRounds)
+
+	// Fail the flush on its last row, so it spends real time inserting
+	// before the batch goes back; dropping the trigger lets it succeed.
+	if _, err := s.db.Exec(`CREATE TRIGGER fail_last_round BEFORE INSERT ON rounds
+		WHEN NEW.t = ` + itoa64(now+maxPendingRounds-1) + `
+		BEGIN SELECT RAISE(ABORT, 'flush held'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Flush(); err == nil {
+		t.Fatal("expected Flush to fail on the held round")
+	}
+	select {
+	case <-done:
+		t.Fatal("Append woke although the flush failed and the buffer is still full")
+	case <-time.After(300 * time.Millisecond):
+	}
+	s.wmu.Lock()
+	n, waiters := len(s.pending), s.waiters
+	s.wmu.Unlock()
+	if n != maxPendingRounds || waiters != 1 {
+		t.Fatalf("expected %d rounds requeued with 1 waiter, got %d rounds and %d waiters", maxPendingRounds, n, waiters)
+	}
+
+	if _, err := s.db.Exec(`DROP TRIGGER fail_last_round`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Append still waiting after the flush committed")
+	}
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if got := stored(t, s); got != maxPendingRounds+1 {
+		t.Fatalf("expected every round stored (%d), got %d", maxPendingRounds+1, got)
+	}
+}
+
 func TestCloseReleasesWaitingAppend(t *testing.T) {
 	dir := t.TempDir()
 	target := TargetCfg{Name: "closing-target", Host: "127.0.0.1", Type: "icmp"}
@@ -144,17 +199,26 @@ func TestCloseReleasesWaitingAppend(t *testing.T) {
 	now := time.Now().Unix()
 	fill(t, s, target.Name, now)
 	done := waiting(t, s, target.Name, now+maxPendingRounds)
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
+	done2 := waiting(t, s, target.Name, now+maxPendingRounds+1)
+	closed := make(chan error, 1)
+	go func() { closed <- s.Close() }()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close hung with Append callers waiting on a full buffer")
 	}
 	<-done
+	<-done2
 	again, err := NewStore(dir, []TargetCfg{target})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer again.Close()
-	if got := stored(t, again); got != maxPendingRounds+1 {
-		t.Fatalf("expected every round on disk after Close (%d), got %d", maxPendingRounds+1, got)
+	if got := stored(t, again); got != maxPendingRounds+2 {
+		t.Fatalf("expected every round on disk after Close (%d), got %d", maxPendingRounds+2, got)
 	}
 }
 

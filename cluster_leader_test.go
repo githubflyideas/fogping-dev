@@ -281,3 +281,33 @@ func TestUpdateTargetReportsStoppedSyncedConflict(t *testing.T) {
 		t.Fatalf("err=%v want errNameSynced", err)
 	}
 }
+
+// Deleting a revoked node's record removes only the tombstone: a live node
+// is never deleted by it, and a missing id is not found.
+func TestDeleteRevokedNodeOnlyDeletesTombstone(t *testing.T) {
+	s := newTestStore(t)
+	live, err := s.addNode("live-1", sha256Hex("tok-live"), time.Now(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead, err := s.addNode("dead-1", sha256Hex("tok-dead"), time.Now(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.deleteRevokedNode(live); !errors.Is(err, errNotFound) {
+		t.Fatalf("deleting a live node: %v, want not found", err)
+	}
+	if err := s.revokeNode(dead); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.deleteRevokedNode(dead); err != nil {
+		t.Fatalf("deleting the tombstone: %v", err)
+	}
+	if err := s.deleteRevokedNode(dead); !errors.Is(err, errNotFound) {
+		t.Fatalf("deleting it twice: %v, want not found", err)
+	}
+	nodes, err := s.clusterNodes()
+	if err != nil || len(nodes) != 1 || nodes[0].ID != live || nodes[0].Revoked {
+		t.Fatalf("nodes after: %+v %v", nodes, err)
+	}
+}

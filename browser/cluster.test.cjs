@@ -53,6 +53,13 @@ test('follower and leader show and drive the cluster', {timeout: 180000}, async 
       const hourly = buildModel({tier:'hourly', buckets:[{n:1,sent:2,loss:0},{n:1,sent:18,loss:100}]},0,7200,60);
       return [quant([10,90],.5), raw.stats.jitter, hourly.stats.loss];
     }), [10,40,90]);
+    // Loss bars are per round, not pooled: a full-loss round keeps 100%.
+    assert.deepEqual(await f.evaluate(() => {
+      const m = buildModel({tier:'raw', rounds:[
+        {t:60,s:4,r:4,ms:[10,10,10,10]}, {t:120,s:4,r:0,ms:[],b:true},
+        {t:180,s:4,r:2,ms:[10,10]}]},0,3600,60);
+      return m.lossRounds;
+    }), [{t:120,loss:100,down:true,burst:true},{t:180,loss:50,down:false,burst:false}]);
     assert.ok(await f.locator('#thOrigin').isVisible(), 'source column on a follower');
     assert.equal(await row(f, 'edge-tokyo').locator('.tag').textContent(), 'leader');
     assert.equal(await row(f, 'office-gw').locator('.tag').textContent(), 'this host');
@@ -83,6 +90,11 @@ test('follower and leader show and drive the cluster', {timeout: 180000}, async 
     await f.goto(follower + '/#/sites');
     await f.waitForFunction(() => document.getElementById('sitesNavLabel').textContent.includes('cluster'));
     assert.match(await f.locator('#sitesNavLabel').textContent(), /Sites \(cluster\)/);
+    // The sites table shows status, role, version, last report and targets.
+    const siteHead = await f.locator('[data-page="sites"] thead').textContent();
+    for (const col of ['Site','Status','Role','Version','Last report','Targets'])
+      assert.ok(siteHead.includes(col), 'sites column ' + col + ' in: ' + siteHead);
+    assert.ok((await f.locator('#siteRows tr').first().locator('td').count()) >= 6, 'site row cells');
     const verBox = await f.locator('#ver').boundingBox();
     const logoBox = await f.locator('#wordmark').boundingBox();
     assert.ok(verBox.y >= logoBox.y + logoBox.height - 1, 'version under the logo');

@@ -43,6 +43,9 @@ test('http form port defaults follow the scheme', {timeout: 180000}, async () =>
     });
     await page.goto(url + '/#/targets');
     await page.locator('#fType').waitFor();
+    // The console finishes its start-up requests before it resets the form;
+    // selecting a type earlier can be overwritten by that reset.
+    await page.waitForLoadState('networkidle');
     await page.selectOption('#fType', 'http');
     assert.equal(await page.locator('#fPort').inputValue(), '443');
     assert.equal(await page.locator('#o_expect_status').inputValue(), '');

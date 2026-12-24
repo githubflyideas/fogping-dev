@@ -105,6 +105,15 @@ test('chart tooltip follows the crosshair and anomalies stay in window', {timeou
         bg: getComputedStyle(s).backgroundColor,
       };
     });
+    // Consecutive loss rounds stay separate bars with a gap between
+    // them, never one merged red wall (6h window, one round a minute).
+    const bars = await page.evaluate(() => [...document.querySelector('.fp svg').querySelectorAll('.loss-bar')]
+      .map(r => ({x: Number(r.getAttribute('x')), w: Number(r.getAttribute('width'))}))
+      .sort((a, b) => a.x - b.x));
+    assert.ok(bars.length >= 10, `loss bars: ${bars.length}`);
+    for (let i = 1; i < bars.length; i++)
+      assert.ok(bars[i].x - (bars[i - 1].x + bars[i - 1].w) >= 0.85,
+        `gap between loss bars ${i - 1} and ${i}: ${JSON.stringify(bars)}`);
     assert.ok(scope.scatter >= 1 && scope.dots > 100, `smoke scatter: ${JSON.stringify(scope)}`);
     assert.equal(scope.polygons, 0, 'fog polygons are gone');
     assert.match(scope.legend, /samples/);

@@ -8,7 +8,8 @@ file was added are described on the GitHub Releases page.
 - **The console and the sign-in page speak 17 languages.** Português,
   Deutsch, 한국어, Bahasa Indonesia, Tiếng Việt, हिन्दी, বাংলা, اردو
   (right-to-left), Türkçe and ไทย join English, 中文, Español, العربية,
-  Français, Русский and 日本語. The new translations have not yet been
+  Français, Русский and 日本語. The Hindi, Bengali, Urdu, Thai and
+  Vietnamese texts have had a review pass; the rest have not yet been
   reviewed by native speakers. The language menu lists all of them.
 - **Backpressure waiters wake only once a flush has committed.** Probes
   waiting on a full buffer are no longer woken when a flush merely
